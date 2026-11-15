@@ -20,9 +20,11 @@ El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para ar
 
 ## Qué incluye
 
-- Hero con escultura modular de Three.js, iluminación procedural, respuesta al cursor y separación de módulos al desplazar la página.
+- Navbar flotante y compacto, con el nombre IROS en mayúsculas.
+- Hero compacto con una tienda de Three.js a todo el ancho, detrás del contenido. La acción se concentra a la derecha en escritorio para mantener el texto legible.
+- Escena silenciosa en primera persona de 25 segundos: entrada, selección de productos, pedido por voz a Roni, presentación y escaneo del QR, y confirmación simultánea en ambos celulares. Geometría e interfaces procedurales, sin modelos, videos ni recursos externos.
 - GSAP y ScrollTrigger para entradas y transiciones, sin sustituir el desplazamiento nativo.
-- Pausa del movimiento y respeto por `prefers-reduced-motion`. El renderer se detiene fuera de pantalla y con la pestaña oculta; hay una alternativa CSS si no existe WebGL.
+- Pausa del movimiento y respeto por `prefers-reduced-motion`, que muestra la confirmación como escena estática. El renderer se detiene fuera de pantalla y con la pestaña oculta; hay una alternativa CSS de la tienda y los dos celulares si no existe WebGL.
 - Demo local con cantidades, total, QR ilustrativo, vista de cliente, confirmación simulada y reinicio.
 - Selector accesible de Roni/Eliot, menú móvil y acordeón con el runtime de OSBI.
 - Layout adaptable a móvil, tablet y escritorio.
@@ -33,7 +35,7 @@ La landing no implementa autenticación, inferencia de IA, Firebase ni Google Pa
 
 ## Dirección visual y referencias
 
-Una identidad propia: marfil, coral, verde suave y tipografía Inter, con composiciones editoriales y una escultura de veinte módulos inspirada en la idea de conectar personas y comercios.
+Una identidad propia: marfil, coral, verde suave y tipografía Inter, con composiciones editoriales y una tienda simplificada que explica cómo Iros conecta a clientes y negocios.
 
 - [Resend](https://resend.com/home): presencia de un objeto 3D en el hero y jerarquía del mensaje.
 - [Lusion](https://lusion.co/): materiales, luz e interacción como parte de la identidad.
@@ -55,9 +57,9 @@ La carga completa de utilidades OSBI se conserva de acuerdo con la extensión. F
 
 - Flask/Jinja: página principal y `/health` correctos; recursos locales, fuente Inter y compresión gzip de OSBI verificados.
 - Sintaxis de ambos scripts comprobada con Node.
-- Escena Three.js renderizada en navegador; sin errores ni advertencias de la landing en la consola después del ajuste de iluminación.
-- Layouts revisados en contenedores de 1440 y 390 píxeles; sin desbordamiento horizontal en ambos documentos.
+- Escena Three.js revisada en navegador: entrada, productos, pedido a Roni, QR y confirmación en ambos celulares; sin errores ni advertencias en la revisión final.
+- Layouts revisados con viewports de 320, 390, 780 y 1440 píxeles; sin desbordamiento horizontal en la revisión final.
 - Carrito vacío bloqueado, total de dos cafés y un croissant de $190.00, recorrido completo y reinicio comprobados.
 - Selector Roni/Eliot, navegación de pestañas con flechas, acordeón OSBI, pausa de movimiento y menú móvil con cierre mediante Escape comprobados.
 
-La revisión a distintos tamaños se realizó con contenedores iframe locales; no sustituye una prueba en dispositivos físicos ni una auditoría completa de accesibilidad o rendimiento.
+La revisión a distintos tamaños se realizó con el navegador local; no sustituye una prueba en dispositivos físicos ni una auditoría completa de accesibilidad o rendimiento.

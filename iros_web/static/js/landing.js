@@ -57,7 +57,7 @@
   document.addEventListener('click', (event) => {
     if (!mobileMenu.hidden && !event.target.closest('.site-header')) closeMenu();
   });
-  window.matchMedia('(min-width: 641px)').addEventListener('change', (event) => { if (event.matches) closeMenu(); });
+  window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => { if (event.matches) closeMenu(); });
 
   // Deliberately local, illustrative demo: no account, payment SDK, or network request.
   const quantities = { coffee: 1, pastry: 1 };
