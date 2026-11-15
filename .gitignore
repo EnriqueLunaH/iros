@@ -90,3 +90,6 @@ instance/
 *.orig
 *.rej
 /iros_web/static/.qa/
+
+# Local OSBI reference documents; never publish this directory.
+osbi/

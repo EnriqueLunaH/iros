@@ -1,0 +1,16 @@
+{# Compositions of the Button, Card grid and Product card patterns in components-v1.md. #}
+{% set focus = 'outline-2 outline-solid outline-transparent outline-offset-2 focus-visible-outline-primary' %}
+{% macro link(href, label, primary=false, class_name='') -%}
+<a href="{{ href }}" class="d-inline-flex ai-center jc-center gap-sm px-lg py-md fw-600 fs-sm rounded-lg decoration-none transition-colors duration-150 {{ 'bg-primary text-inverse hover-bg-gray-900' if primary else 'text-main hover-bg-surface' }} {{ focus }} {{ class_name }}">{{ label }}<span aria-hidden="true">↗</span></a>
+{%- endmacro %}
+{% macro eyebrow(label) -%}<p class="m-0 mb-lg fs-xs fw-600 tracking-wider text-uppercase text-primary">{{ label }}</p>{%- endmacro %}
+{% macro summary(id) -%}
+<div class="border-1 border-solid border-subtle rounded-lg p-lg bg-base">
+  <p class="m-0 mb-md fw-600">Café de la esquina</p>
+  <ul class="list-none m-0 p-0 d-flex fd-col gap-sm fs-sm">
+    <li data-summary-row="coffee" class="d-flex jc-between gap-md"><span><span data-count="coffee">1</span> × Café de especialidad</span><span data-line-total="coffee" class="whitespace-nowrap">$65.00</span></li>
+    <li data-summary-row="pastry" class="d-flex jc-between gap-md"><span><span data-count="pastry">1</span> × Croissant de almendra</span><span data-line-total="pastry" class="whitespace-nowrap">$60.00</span></li>
+  </ul>
+  <div class="mt-lg pt-md border-t-1 border-t-solid border-subtle d-flex ai-center jc-between gap-md"><span class="fs-sm">Total · MXN</span><strong class="fs-2xl fv-tabular-nums" data-total>$125.00</strong></div>
+</div>
+{%- endmacro %}

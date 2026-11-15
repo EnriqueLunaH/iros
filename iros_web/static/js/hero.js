@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 
 const container = document.querySelector('#hero-art');
 const canvas = document.querySelector('#iros-canvas');
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const desktop = window.matchMedia(`(min-width: ${BREAKPOINTS.lg})`);
 const captions = [
   'Entra a tu tienda de siempre.',
   'Elige lo que necesitas.',
@@ -289,7 +291,7 @@ function buildShop() {
     currentStep = index; container.dataset.step = String(index + 1);
     document.querySelector('#scene-step').textContent = `0${index + 1} / 05`;
     document.querySelector('#scene-caption').textContent = captions[index];
-    document.querySelectorAll('.scene-progress span').forEach((item, i) => item.classList.toggle('is-active', i <= index));
+    document.querySelectorAll('.scene-progress span').forEach((item, i) => { item.classList.toggle('bg-primary', i <= index); item.classList.toggle('bg-gray-200', i > index); });
   }
   function update(t) {
     const enter = ease(0, 3.5, t), approach = ease(7, 10.5, t);
@@ -348,9 +350,10 @@ function buildShop() {
   function resize() {
     const { width, height } = container.getBoundingClientRect();
     if (!width || !height) return;
-    const mobile = window.innerWidth <= 640;
+    const mobile = !desktop.matches;
     const compact = !mobile && window.innerWidth <= 1150;
     customerX = compact ? .23 : .53;
+    camera.fov = mobile ? 52 : 44;
     renderer.setSize(width, height, false); camera.aspect = width / height;
     camera.setViewOffset(width, height, mobile ? 0 : -width * (compact ? .23 : .245), 0, width, height);
     speech.position.y = mobile ? 2.65 : 2.97;
@@ -394,6 +397,6 @@ catch (error) {
   container.dataset.renderer = 'fallback';
   document.querySelector('#scene-step').textContent = '05 / 05';
   document.querySelector('#scene-caption').textContent = captions[4];
-  document.querySelectorAll('.scene-progress span').forEach((item) => item.classList.add('is-active'));
+  document.querySelectorAll('.scene-progress span').forEach((item) => { item.classList.add('bg-primary'); item.classList.remove('bg-gray-200'); });
   console.warn('Iros: se muestra la escena alternativa.', error.message);
 }

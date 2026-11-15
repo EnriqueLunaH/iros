@@ -1,154 +1,119 @@
-(() => {
-  'use strict';
+import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
+import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
+import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = reducedMotion.matches;
-  const motionButton = document.querySelector('.motion-toggle');
-  const gsap = window.gsap;
-  const scrollTrigger = window.ScrollTrigger;
+// OSBI controllers own navigation, tabs and Accordion (Flask auto-initializes it).
+const [navigation] = new Drawer('#site-nav-open', { unlockCondition: BREAKPOINTS.lg }).init();
+const navTrigger = document.querySelector('#site-nav-open');
+const navPanel = document.querySelector('#site-nav-panel');
+navPanel.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', () => navigation.close()));
 
-  function setMotion(value) {
-    paused = value;
-    document.body.classList.toggle('motion-paused', paused);
-    motionButton.setAttribute('aria-pressed', String(paused));
-    motionButton.querySelector('span').textContent = paused ? 'Activar movimiento' : 'Pausar movimiento';
-    window.dispatchEvent(new CustomEvent('iros:motion', { detail: { paused } }));
-    if (paused && gsap) {
-      gsap.getTweensOf('.hero-line, .hero-description, .hero-actions, .hero-footnote, .reveal').forEach((tween) => tween.progress(1));
-      if (scrollTrigger) scrollTrigger.getAll().forEach((trigger) => trigger.kill());
-      gsap.set('.reveal', { clearProps: 'opacity,transform' });
-    }
-  }
+// OSBI Drawer deliberately does not isolate focus. This page adapter supplies
+// inert backgrounds and a keyboard loop while its mobile navigation is open.
+const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a')];
+function syncNavigation() {
+  const open = navTrigger.getAttribute('aria-expanded') === 'true';
+  backgroundRegions.forEach(region => { region.inert = open; });
+}
+new MutationObserver(syncNavigation).observe(navTrigger, { attributes: true, attributeFilter: ['aria-expanded'] });
+navPanel.addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || navTrigger.getAttribute('aria-expanded') !== 'true') return;
+  const items = [...navPanel.querySelectorAll('button, a[href]')].filter(item => item.getClientRects().length);
+  const first = items[0], last = items.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
 
-  motionButton.addEventListener('click', () => setMotion(!paused));
-  reducedMotion.addEventListener('change', (event) => setMotion(event.matches));
-  setMotion(paused);
+const tabGroup = document.querySelector('#assistant-tabs');
+const tabs = [...tabGroup.querySelectorAll('[role="tab"]')];
+function syncTabStops() {
+  tabs.forEach(tab => { tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+}
+new Tabs('#assistant-tabs', {
+  ui: { tab: { active: ['bg-primary', 'text-inverse'], inactive: ['bg-base', 'text-main'] } },
+  onTabChange: syncTabStops,
+}).init();
+syncTabStops();
+tabGroup.addEventListener('keydown', event => {
+  const index = tabs.indexOf(event.target);
+  if (index < 0) return;
+  let next;
+  if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = tabs.length - 1;
+  else return;
+  event.preventDefault(); tabs[next].click(); tabs[next].focus();
+});
 
-  if (gsap && scrollTrigger && !paused) {
-    gsap.registerPlugin(scrollTrigger);
-    gsap.from('.hero-line', { y: 45, opacity: 0, duration: 1.1, stagger: 0.14, ease: 'power3.out', clearProps: 'opacity,transform' });
-    gsap.from('.hero-description, .hero-actions, .hero-footnote', { y: 20, opacity: 0, duration: 0.85, delay: 0.3, stagger: 0.12, ease: 'power2.out', clearProps: 'opacity,transform' });
-    document.querySelectorAll('.reveal').forEach((element) => {
-      gsap.from(element, {
-        y: 28, opacity: 0, duration: 0.85, ease: 'power2.out', clearProps: 'opacity,transform',
-        scrollTrigger: { trigger: element, start: 'top 93%', once: true },
-      });
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const motionButton = document.querySelector('.motion-toggle');
+function setMotion(paused) {
+  document.body.classList.toggle('motion-paused', paused);
+  motionButton.setAttribute('aria-pressed', String(paused));
+  motionButton.querySelector('span').textContent = paused ? 'Activar movimiento' : 'Pausar movimiento';
+  window.dispatchEvent(new CustomEvent('iros:motion', { detail: { paused } }));
+}
+motionButton.addEventListener('click', () => setMotion(motionButton.getAttribute('aria-pressed') !== 'true'));
+motionPreference.addEventListener('change', event => setMotion(event.matches));
+setMotion(motionPreference.matches);
+
+// Illustrative application behavior. No account, payment SDK or network request.
+const products = { coffee: { quantity: 1, price: 65 }, pastry: { quantity: 1, price: 60 } };
+const money = value => '$' + value.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const createQr = document.querySelector('#create-qr');
+const live = document.querySelector('.demo-live');
+function updateTotal() {
+  let total = 0;
+  for (const [key, product] of Object.entries(products)) {
+    total += product.price * product.quantity;
+    document.querySelector(`#${key}-quantity`).textContent = product.quantity;
+    document.querySelector(`[data-quantity="${key}"][data-delta="-1"]`).disabled = product.quantity === 0;
+    document.querySelector(`[data-quantity="${key}"][data-delta="1"]`).disabled = product.quantity === 9;
+    document.querySelectorAll(`[data-count="${key}"]`).forEach(item => { item.textContent = product.quantity; });
+    document.querySelectorAll(`[data-line-total="${key}"]`).forEach(item => { item.textContent = money(product.price * product.quantity); });
+    document.querySelectorAll(`[data-summary-row="${key}"]`).forEach(row => {
+      row.classList.toggle('d-none', product.quantity === 0);
+      row.classList.toggle('d-flex', product.quantity > 0);
     });
-    document.fonts.ready.then(() => scrollTrigger.refresh());
   }
-
-  const menuButton = document.querySelector('.menu-toggle');
-  const mobileMenu = document.querySelector('#mobile-menu');
-  function closeMenu() {
-    mobileMenu.hidden = true;
-    menuButton.setAttribute('aria-expanded', 'false');
-    menuButton.setAttribute('aria-label', 'Abrir menú');
-  }
-  menuButton.addEventListener('click', () => {
-    const open = menuButton.getAttribute('aria-expanded') !== 'true';
-    menuButton.setAttribute('aria-expanded', String(open));
-    menuButton.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
-    mobileMenu.hidden = !open;
+  document.querySelectorAll('[data-total]').forEach(item => { item.textContent = money(total); });
+  createQr.disabled = total === 0;
+  createQr.classList.toggle('opacity-50', total === 0);
+  createQr.classList.toggle('cursor-not-allowed', total === 0);
+  createQr.classList.toggle('cursor-pointer', total > 0);
+  document.querySelector('#cart-feedback').hidden = total > 0;
+  return money(total);
+}
+document.querySelectorAll('[data-quantity]').forEach(control => {
+  control.addEventListener('click', () => {
+    const product = products[control.dataset.quantity];
+    product.quantity = Math.max(0, Math.min(9, product.quantity + Number(control.dataset.delta)));
+    live.textContent = `Compra de ejemplo actualizada. Total: ${updateTotal()} pesos mexicanos.`;
   });
-  mobileMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !mobileMenu.hidden) { closeMenu(); menuButton.focus(); }
+});
+const announcements = {
+  cart: 'Vista del negocio. Ajusta los productos de la orden.',
+  qr: 'QR ilustrativo creado. No sirve para pagar. Revisa la orden o cambia a la vista del cliente.',
+  pay: 'Vista del cliente. Revisa el comercio, los productos y el total antes de simular la confirmación.',
+  success: 'Simulación completada. No se realizó ningún cargo.',
+};
+function showView(name) {
+  if (!Object.hasOwn(announcements, name)) return;
+  document.querySelectorAll('.demo-view').forEach(view => { view.hidden = view.id !== `view-${name}`; });
+  document.querySelectorAll('[data-stage]').forEach(step => {
+    const active = step.dataset.stage === name;
+    if (active) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
+    step.classList.toggle('bg-base', active);
+    step.classList.toggle('text-main', active);
+    step.classList.toggle('text-muted', !active);
   });
-  document.addEventListener('click', (event) => {
-    if (!mobileMenu.hidden && !event.target.closest('.site-header')) closeMenu();
-  });
-  window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => { if (event.matches) closeMenu(); });
-
-  // Deliberately local, illustrative demo: no account, payment SDK, or network request.
-  const quantities = { coffee: 1, pastry: 1 };
-  const prices = { coffee: 65, pastry: 60 };
-  const createQr = document.querySelector('#create-qr');
-  const live = document.querySelector('.demo-live');
-  function updateTotal() {
-    const total = Object.entries(quantities).reduce((sum, [key, count]) => sum + prices[key] * count, 0);
-    const formatted = '$' + total.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    document.querySelectorAll('[data-total]').forEach((element) => { element.textContent = formatted; });
-    Object.entries(quantities).forEach(([key, count]) => {
-      document.querySelector(`#${key}-quantity`).textContent = count;
-      document.querySelector(`[data-quantity="${key}"][data-delta="-1"]`).disabled = count === 0;
-      document.querySelector(`[data-quantity="${key}"][data-delta="1"]`).disabled = count === 9;
-    });
-    createQr.disabled = total === 0;
-    return formatted;
-  }
-  document.querySelectorAll('[data-quantity]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const key = button.dataset.quantity;
-      quantities[key] = Math.max(0, Math.min(9, quantities[key] + Number(button.dataset.delta)));
-      const total = updateTotal();
-      live.textContent = `Orden de ejemplo actualizada. Total: ${total} pesos.`;
-    });
-  });
-  const announcements = {
-    cart: 'Prepara una compra de ejemplo. Puedes cambiar las cantidades.',
-    qr: 'QR ilustrativo creado. No es válido para pagar. Puedes cambiar a la vista del cliente.',
-    pay: 'Vista del cliente. Revisa la compra de ejemplo y simula su confirmación.',
-    success: 'Simulación completada. No se ha realizado ningún cargo.',
-  };
-  function showView(name) {
-    document.querySelectorAll('.demo-view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
-    const current = document.querySelector(`#view-${name}`);
-    const step = name === 'success' ? 'pay' : name;
-    document.querySelectorAll('[data-stage]').forEach((element) => element.classList.toggle('active', element.dataset.stage === step));
-    if (gsap && !paused) gsap.fromTo(current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, clearProps: 'opacity,transform' });
-    const heading = current.querySelector('h3');
-    heading.setAttribute('tabindex', '-1');
-    heading.focus({ preventScroll: true });
-    live.textContent = announcements[name];
-  }
-  createQr.addEventListener('click', () => { if (!createQr.disabled) showView('qr'); });
-  document.querySelector('#view-customer').addEventListener('click', () => showView('pay'));
-  document.querySelector('#simulate-pay').addEventListener('click', () => showView('success'));
-  document.querySelectorAll('[data-reset]').forEach((button) => button.addEventListener('click', () => showView('cart')));
-  updateTotal();
-
-  const assistantContent = {
-    roni: {
-      name: 'Roni', role: 'Tu compañero de negocio', avatar: 'r',
-      prompt: 'Roni, agrega el pan de la casa a $35. Tenemos 20 piezas.',
-      response: 'Claro. Así quedaría tu nuevo producto:',
-      product: 'Pan de la casa', detail: '20 piezas · $35.00 MXN', footer: 'Tú revisas. Roni te ayuda.',
-    },
-    eliot: {
-      name: 'Eliot', role: 'Tu compañero de cada día', avatar: 'e',
-      prompt: 'Eliot, ¿dónde compré el café de esta mañana?',
-      response: 'Este sería el detalle de tu compra en Iros:',
-      product: 'Café de la esquina', detail: 'Café + croissant · $125.00 MXN', footer: 'Tus compras, un poco más cerca.',
-    },
-  };
-  const assistantTabs = Array.from(document.querySelectorAll('[data-assistant]'));
-  function selectAssistant(key) {
-    const content = assistantContent[key];
-    assistantTabs.forEach((tab) => {
-      const selected = tab.dataset.assistant === key;
-      tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
-    });
-    document.querySelector('#assistant-panel').setAttribute('aria-labelledby', `tab-${key}`);
-    const avatar = document.querySelector('#conversation-avatar');
-    avatar.textContent = content.avatar; avatar.className = `assistant-mini ${key}-mini`;
-    document.querySelector('#conversation-name').textContent = content.name;
-    document.querySelector('#conversation-role').textContent = content.role;
-    document.querySelector('#chat-prompt').textContent = content.prompt;
-    document.querySelector('#chat-response').textContent = content.response;
-    document.querySelector('#chat-result strong').textContent = content.product;
-    document.querySelector('#chat-result>div>span').textContent = content.detail;
-    document.querySelector('#conversation-footer-text').textContent = content.footer;
-    if (gsap && !paused) gsap.fromTo('.conversation-messages', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, clearProps: 'opacity,transform' });
-  }
-  assistantTabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectAssistant(tab.dataset.assistant));
-    tab.addEventListener('keydown', (event) => {
-      let next;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = (index + 1) % assistantTabs.length;
-      if (event.key === 'Home') next = 0;
-      if (event.key === 'End') next = assistantTabs.length - 1;
-      if (next === undefined) return;
-      event.preventDefault(); selectAssistant(assistantTabs[next].dataset.assistant); assistantTabs[next].focus();
-    });
-  });
-})();
+  document.querySelector('#demo-perspective').textContent = name === 'pay' ? 'IROS · CLIENTE' : name === 'success' ? 'IROS · AMBOS CONECTADOS' : 'IROS BUSINESS';
+  document.querySelector(`#view-${name} h3`).focus();
+  live.textContent = announcements[name];
+}
+createQr.addEventListener('click', () => { if (!createQr.disabled) showView('qr'); });
+document.querySelector('#view-customer').addEventListener('click', () => showView('pay'));
+document.querySelector('#simulate-pay').addEventListener('click', () => showView('success'));
+document.querySelectorAll('[data-view]').forEach(control => control.addEventListener('click', () => showView(control.dataset.view)));
+updateTotal();

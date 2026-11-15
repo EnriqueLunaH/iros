@@ -1,5 +1,5 @@
 {% macro icon(name, class_name='') -%}
-<svg class="icon {{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg class="icon w-1-25 h-1-25 fsh-0 d-block {{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if name == 'arrow' %}<path d="M5 12h14m-6-6 6 6-6 6"/>
 {% elif name == 'north-east' %}<path d="M6 18 18 6M6 6h12v12"/>
 {% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
@@ -21,5 +21,5 @@
 {%- endmacro %}
 
 {% macro mark(class_name='') -%}
-<svg class="iros-mark {{ class_name }}" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 3h11v5H8v6H3V3Zm15 0h11v11h-5V8h-6V3ZM3 18h5v6h6v5H3V18Zm21 0h5v11H18v-5h6v-6Z" fill="currentColor"/><rect x="12" y="12" width="8" height="8" rx="2" fill="currentColor"/></svg>
+<svg class="iros-mark w-2 h-2 fsh-0 d-block {{ class_name }}" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 3h11v5H8v6H3V3Zm15 0h11v11h-5V8h-6V3ZM3 18h5v6h6v5H3V18Zm21 0h5v11H18v-5h6v-6Z" fill="currentColor"/><rect x="12" y="12" width="8" height="8" rx="2" fill="currentColor"/></svg>
 {%- endmacro %}
