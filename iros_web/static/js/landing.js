@@ -1,6 +1,12 @@
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
+import Dropdown from '../vendor/osbi-dropdown.js';
+
+// OSBI Dropdown uses Floating UI computePosition/autoUpdate/offset/flip/shift.
+const [signinDropdown] = new Dropdown('#signin-open', {
+  trigger: 'click', placement: 'bottom-end', offset: 8,
+}).init();
 
 // OSBI controllers own navigation, tabs and Accordion (Flask auto-initializes it).
 const [navigation] = new Drawer('#site-nav-open', { unlockCondition: BREAKPOINTS.lg }).init();
@@ -10,9 +16,10 @@ navPanel.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener(
 
 // OSBI Drawer deliberately does not isolate focus. This page adapter supplies
 // inert backgrounds and a keyboard loop while its mobile navigation is open.
-const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a')];
+const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a, #signin-dropdown')];
 function syncNavigation() {
   const open = navTrigger.getAttribute('aria-expanded') === 'true';
+  if (open) signinDropdown.close();
   backgroundRegions.forEach(region => { region.inert = open; });
 }
 new MutationObserver(syncNavigation).observe(navTrigger, { attributes: true, attributeFilter: ['aria-expanded'] });

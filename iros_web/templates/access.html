@@ -1,0 +1,24 @@
+{% extends 'osbi/base.html' %}
+{% from '_ui.html' import focus, link, eyebrow %}
+{% from 'osbi/components.html' import button %}
+{% block title %}Ingresar a IROS {{ account }}{% endblock %}
+{% block head %}
+<meta name="description" content="Acceso a IROS {{ account }}.">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="preload" href="{{ osbi_asset('fonts/inter/inter-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+{% block body %}
+<header class="w-p90 max-w-6xl mx-auto py-xl d-flex ai-center jc-between gap-lg"><a href="{{ url_for('index') }}" class="fw-800 fs-2xl tracking-tighter text-main decoration-none {{ focus }}">IROS</a><a href="{{ url_for('index') }}" class="text-main fs-sm underline-offset-4 {{ focus }}">Volver al inicio</a></header>
+<main class="w-p90 max-w-6xl mx-auto py-3xl d-grid grid-cols-1 lg-grid-cols-2 gap-2xl lg-gap-3xl ai-center">
+  <div>{{ eyebrow('IROS ' ~ account) }}<h1 class="m-0 fs-4xl lg-fs-5xl fw-600 tracking-tight lh-1-25">{{ 'Tu negocio, en un solo lugar.' if business else 'Tus compras, más cerca.' }}</h1><p class="my-xl text-muted lh-1-75 max-w-md">{{ 'Prepara tus ventas, organiza tu catálogo y encuentra apoyo en Roni.' if business else 'Revisa tus compras en IROS y encuentra apoyo en Eliot para tu día a día.' }}</p></div>
+  <section aria-labelledby="access-title" class="p-xl sm-p-2xl bg-surface rounded-xl border-1 border-solid border-subtle">
+    <h2 id="access-title" class="m-0 fs-2xl fw-600">Ingresar a IROS {{ account }}</h2>
+    <p class="my-lg text-muted">El inicio de sesión está en preparación. Por ahora puedes conocer IROS con una compra de ejemplo.</p>
+    {{ button('Continuar con Google', disabled=true, class_name='w-p100 h-3', attrs={'aria-describedby':'access-status'}) }}
+    <p id="access-status" class="m-0 mt-sm mb-xl fs-sm text-muted">Acceso aún no disponible. No se solicitarán tus credenciales.</p>
+    {{ link(url_for('index') ~ '#demo', 'Explorar la demo', true, 'w-p100') }}
+    <p class="m-0 mt-lg fs-sm text-muted">{{ '¿Buscas tu cuenta personal?' if business else '¿Tienes un negocio?' }} <a href="{{ url_for('personal_access' if business else 'business_access') }}" class="text-primary underline-offset-4 {{ focus }}">IROS {{ 'Personal' if business else 'Business' }}</a></p>
+  </section>
+</main>
+{% endblock %}

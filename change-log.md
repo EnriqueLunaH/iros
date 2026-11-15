@@ -1,5 +1,14 @@
 # IROS landing — Change log
 
+## 2026-11-14 — Dropdown «Ingresar»
+
+- Se añade «Ingresar» al navbar de desktop y móvil, con enlaces Business → `/business/access` y Personal → `/personal/access`, rutas indicadas por el usuario.
+- Se utiliza el componente Dropdown documentado de OSBI, con posicionamiento mediante [Floating UI](https://floating-ui.com/): `computePosition`, `autoUpdate`, `offset`, `flip` y `shift`. Se abre al hacer clic, se cierra al pulsar Escape o fuera del panel y se coordina con el Drawer móvil. La presentación usa exclusivamente utilidades OSBI; no se añade CSS propio.
+- Se instala `@floating-ui/dom` 1.7.4 en `iros_web`, con lockfile. Se empaqueta el controlador OSBI y Floating UI como módulo local en `static/vendor/osbi-dropdown.js`; el navegador no consulta un CDN. La licencia MIT se conserva en `static/vendor/FLOATING-UI-LICENSE.txt`.
+- El código del controlador y sus dependencias OSBI se copia sin cambios funcionales, normalizando espacios finales. Para reproducir el bundle: `cd iros_web`, `npm ci` y `npm run build:dropdown`. El bundle queda incluido, por lo que ejecutar Flask no requiere Node.
+- Se preparan páginas diferenciadas para ambos accesos, con enlaces entre ellas y vuelta al landing/demo. El inicio de sesión está expresamente identificado como no disponible; el botón de Google permanece deshabilitado y no se capturan credenciales. No se implementa ni simula una autenticación real.
+- Verificación: ambas rutas y el bundle responden 200; enlaces comprobados en navegador, apertura/cierre y Escape, coordinación con Drawer y vista de 320 px sin desbordamiento. Sin errores ni advertencias de consola durante la revisión. La carpeta `osbi/` permanece excluida de Git.
+
 ## 2026-11-14 — Actualización UX/UI con OSBI v1
 
 ### Objetivo y alcance

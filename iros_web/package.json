@@ -1,0 +1,13 @@
+{
+  "name": "iros-web-ui",
+  "private": true,
+  "scripts": {
+    "build:dropdown": "esbuild static/vendor/osbi-components/modules/Dropdown/Dropdown.js --bundle --format=esm --minify --outfile=static/vendor/osbi-dropdown.js --legal-comments=eof"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "1.7.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.8"
+  }
+}

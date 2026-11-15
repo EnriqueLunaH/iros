@@ -12,6 +12,14 @@ def create_app():
     def index():
         return render_template("index.html")
 
+    @app.get("/business/access")
+    def business_access():
+        return render_template("access.html", account="Business", business=True)
+
+    @app.get("/personal/access")
+    def personal_access():
+        return render_template("access.html", account="Personal", business=False)
+
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "iros-web"}
