@@ -1,0 +1,25 @@
+{% macro icon(name, class_name='') -%}
+<svg class="icon {{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'arrow' %}<path d="M5 12h14m-6-6 6 6-6 6"/>
+{% elif name == 'north-east' %}<path d="M6 18 18 6M6 6h12v12"/>
+{% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{% elif name == 'minus' %}<path d="M5 12h14"/>
+{% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
+{% elif name == 'scan' %}<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M2 12h20"/>
+{% elif name == 'spark' %}<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM20 2v4m-2-2h4"/>
+{% elif name == 'bag' %}<path d="M5 7h14l1 14H4L5 7Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+{% elif name == 'menu' %}<path d="M4 8h16M4 16h16"/>
+{% elif name == 'close' %}<path d="m6 6 12 12M6 18 18 6"/>
+{% elif name == 'play' %}<path d="m9 5 11 7-11 7V5Z"/>
+{% elif name == 'cloud' %}<path d="M7 18a5 5 0 1 1 1-9.9 6 6 0 0 1 11.6 2.5A3.8 3.8 0 0 1 18 18"/><path d="m9 16 3-3 3 3m-3-3v8"/>
+{% elif name == 'shield' %}<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>
+{% elif name == 'connection' %}<path d="M8 7h8M8 17h8M7 8v8m10-8v8"/><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/>
+{% elif name == 'coffee' %}<path d="M4 8h12v8a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm12 1h2a3 3 0 1 1 0 6h-2M7 2v2m5-2v2"/>
+{% elif name == 'chevron' %}<path d="m9 5 7 7-7 7"/>
+{% endif %}
+</svg>
+{%- endmacro %}
+
+{% macro mark(class_name='') -%}
+<svg class="iros-mark {{ class_name }}" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 3h11v5H8v6H3V3Zm15 0h11v11h-5V8h-6V3ZM3 18h5v6h6v5H3V18Zm21 0h5v11H18v-5h6v-6Z" fill="currentColor"/><rect x="12" y="12" width="8" height="8" rx="2" fill="currentColor"/></svg>
+{%- endmacro %}
