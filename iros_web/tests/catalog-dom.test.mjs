@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
+import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
 
 function page(path, filename) {
   const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c',
@@ -24,6 +25,23 @@ function page(path, filename) {
   return { document, snapshot };
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
+
+test('sidebar starts with sign-in only and follows sign-in and sign-out', () => {
+  const { document } = page('/business', 'static/js/business.js');
+  const login = document.querySelector('#catalog-login');
+  const protectedElements = [...document.querySelectorAll('[data-sidebar-authenticated]')];
+  assert.equal(document.querySelectorAll('#catalog-login').length, 1);
+  assert.ok(document.querySelector('#admin-panel').contains(login));
+  assert.equal(protectedElements.length, 2);
+  assert.equal(login.hidden, false);
+  assert.ok(protectedElements.every(element => element.hidden));
+  updateSidebarSession(document, true);
+  assert.equal(login.hidden, true);
+  assert.ok(protectedElements.every(element => !element.hidden));
+  updateSidebarSession(document, false);
+  assert.equal(login.hidden, false);
+  assert.ok(protectedElements.every(element => element.hidden));
+});
 
 test('overview replaces demo products and metrics with the authenticated snapshot', () => {
   const { document, snapshot } = page('/business', 'static/js/business.js');

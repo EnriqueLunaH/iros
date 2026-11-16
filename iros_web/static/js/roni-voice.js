@@ -14,6 +14,7 @@ const command = document.querySelector('#roni-command');
 let model;
 let connectionTimer;
 let readyTimer;
+let signedIn = false;
 
 function errorText(error) {
   if (error?.name === 'NotAllowedError') return 'Permite el acceso al micrófono en tu navegador y vuelve a conectar a Roni.';
@@ -37,6 +38,7 @@ const labels = {
 
 const voice = new VoiceSession({
   async connect() {
+    if (!signedIn) throw { userMessage: 'Inicia sesión para hablar con Roni.' };
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
       throw { userMessage: 'Abre Business en Chrome con HTTPS o localhost para utilizar la voz y el micrófono.' };
     }
@@ -81,9 +83,16 @@ const voice = new VoiceSession({
 });
 
 toggle.addEventListener('click', () => {
+  if (!signedIn) { document.querySelector('#catalog-login').focus(); return; }
   if (voice.state === 'ready') void voice.start();
   else if (['active', 'connecting', 'starting'].includes(voice.state)) void voice.stop();
   else void voice.connect();
+});
+let voiceAccount = null;
+document.addEventListener('iros:auth', event => {
+  signedIn = !!event.detail.uid;
+  if (voiceAccount !== event.detail.uid && voice.state !== 'idle') void voice.stop();
+  voiceAccount = event.detail.uid;
 });
 const catalog = initCatalog({ showFeedback });
 const nano = initNano({ showFeedback, catalog });

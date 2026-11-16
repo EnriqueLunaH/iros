@@ -1,5 +1,6 @@
 import { createCatalog, catalogError } from './catalog-client.js';
 import { prepareOperation } from './catalog-domain.mjs';
+import { updateSidebarSession } from './sidebar-session.mjs';
 
 export function initCatalog({ showFeedback }) {
   const login = document.querySelector('#catalog-login');
@@ -18,7 +19,8 @@ export function initCatalog({ showFeedback }) {
     onChange(state) {
       if (accountId !== state.user?.uid) { operation = null; confirm.hidden = dismiss.hidden = true; changes.replaceChildren(); }
       accountId = state.user?.uid;
-      login.hidden = !!state.user;
+      updateSidebarSession(document, !!state.user);
+      document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
       logout.hidden = !state.user;
       logout.disabled = state.pending || inFlight;
       status.textContent = !state.user ? 'Inicia sesión con Google para abrir tu catálogo. Los productos pertenecen a tu cuenta.' :

@@ -39,7 +39,7 @@ The current development project now has its default Standard/Native Firestore da
 1. In **Firebase Console → Authentication → Sign-in method**, enable **Google** and select the support email requested by Firebase. In **Settings → Authorized domains**, add the localhost host you use if it is not already allowed. `FIREBASE_AUTH_DOMAIN` in `.env` must be the Web App's Firebase authentication domain.
 2. Create the project's **Cloud Firestore default database**, using Standard edition / Native mode. Keep access restricted; do not use open test rules.
 3. Review `firestore.rules` and deploy it to the intended Firebase project. From `iros_web`, run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. If the project already has other Firestore collections, merge the product rules into its existing policy first: this file grants only the catalog path and denies everything else. No cloud rules are deployed automatically by the app.
-4. Open Business and click **Iniciar sesión con Google**. The catalog starts empty for a new account; illustrative seed products are not copied into the user's store.
+4. Open Business and click **Iniciar sesión con Google** in the sidebar. The store identity and Roni voice card remain hidden until Authentication confirms a signed-in user, and return to the sign-in button on logout. The catalog starts empty for a new account; illustrative seed products are not copied into the user's store.
 5. Use the top command bar, review the result and click **Crear producto**, **Guardar cambios**, or **Confirmar eliminación**. **Descartar** never writes to Firestore. The sidebar remains dedicated to cloud voice conversation.
 
 Examples:

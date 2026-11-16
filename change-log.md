@@ -1,5 +1,11 @@
 # IROS landing — Change log
 
+## 2026-11-15 — Authentication-aware sidebar
+
+Replace the sidebar store identity and Roni card with the Google sign-in button while signed out. Both authenticated elements are hidden in the initial HTML to avoid flashing before Firebase restores the session. Reuse the existing login handler and keep a single sign-in button. Restore the two elements after sign-in, hide them on sign-out, and stop any voice session when the authenticated account changes. Block voice connection without a confirmed session.
+
+Validation: focused DOM tests cover initial/signed-in/signed-out visibility and a unique sidebar sign-in button. Existing Business DOM integration checks and Flask rendering checks also pass. The server is kept active after refreshing the templates.
+
 ## 2026-11-15 — Confirmed catalog CRUD with Authentication and Firestore
 
 Connect written Nano/hybrid proposals to the seller's authenticated Firestore catalog. Add Google sign-in, one owner/store per UID, exact target resolution, generated or explicit unique SKUs, prices stored in cents, rename support, validation and before/after confirmation. Read operations show real records. Delete requires confirmation and archives the document rather than hard deletion. The model does not execute writes or receive account credentials/catalog snapshots.
