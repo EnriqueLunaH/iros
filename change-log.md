@@ -1,5 +1,169 @@
 # IROS landing — Change log
 
+## 2026-11-15 — Acciones CRUD en el catálogo
+
+La tabla de Mi tienda sigue la nueva referencia: contador de productos, buscador, botón Nuevo producto, SKU bajo el nombre, categoría en etiqueta y columna Acciones con botones de editar y eliminar. Los iconos siguen el SVG existente y la composición utiliza utilidades OSBI, sin CSS adicional. Se mantiene el scroll horizontal en pantallas estrechas.
+
+El buscador filtra por nombre, categoría o SKU, sin distinguir mayúsculas ni acentos; actualiza el contador y muestra un estado vacío cuando no hay coincidencias. Los botones CRUD preparan y enfocan una instrucción en la barra de Roni, identificando el producto por nombre y SKU. Por el alcance actual de UX/UI, no ejecutan operaciones, no eliminan datos ni conectan IA o persistencia. Se informa esta limitación al accionarlos. Los controles de stock mantienen su interacción local existente.
+
+Verificación: render HTTP 200, sintaxis JavaScript y diff; búsqueda de «panaderia» con dos resultados y estado vacío; instrucciones de crear, editar y eliminar comprobadas en navegador. Vista de escritorio a 1920 px y móvil a 390 px, sin desbordamiento horizontal de página; la tabla conserva su desplazamiento propio. Sin errores de consola.
+
+## 2026-11-15 — Scroll del sidebar con GSAP
+
+El sidebar compartido de Business incorpora desplazamiento suave con rueda mediante el GSAP local existente (`gsap.to`, 0.3 segundos, `power2.out`). La barra nativa sigue la estética del dashboard: fondo crema, contorno negro y control lima, azul al pasar el cursor y rosa al arrastrar. Solo aparece cuando el contenido desborda; Roni permanece antes de Inicio y todas las opciones siguen accesibles en ventanas bajas.
+
+Se conservan el arrastre nativo, teclado, gestos táctiles y zoom. Al interactuar con estos controles se cancela la animación; con movimiento reducido o sin GSAP se utiliza scroll nativo. El contenido principal conserva su desplazamiento independiente. No se añaden dependencias: se carga el archivo GSAP ya incluido. El CSS manual cubre la apariencia de la barra, ausente en OSBI. Referencia: [gsap.to](https://gsap.com/docs/v3/GSAP/gsap.to()).
+
+Verificación: sintaxis JavaScript y diff sin errores; navegador a 1366 × 650, desplazamiento hasta Ajustes y regreso con teclado sin mover el contenido principal. Sin errores de consola.
+
+## 2026-11-15 — Mi tienda y catálogo en tabla
+
+La entrada Productos pasa a llamarse **Mi tienda** en sidebar, título y barra superior; conserva `/business/my-store`. La vista sigue las dos imágenes del usuario: distintivo Tu negocio, título grande, Crear con Roni, tarjeta para el nombre y tabla de cinco productos con categoría, precio, stock y estado Disponible/Reponer. El encabezado interno del catálogo conserva el nombre Productos.
+
+Guardar se habilita al cambiar el nombre por un valor no vacío y actualiza sidebar, encabezado y monograma de la vista previa. Los controles de stock actualizan el estado de reposición —5 unidades o menos—. Crear con Roni enfoca la barra escrita con una instrucción inicial; no llama a IA. No hay persistencia: los cambios se reinician al recargar. Se usan utilidades OSBI; el CSS nuevo solo añade sombras duras, colores y colapso de bordes/ancho mínimo de tabla, para los que no hay utilidad equivalente en el catálogo instalado. En móvil la tabla permite scroll horizontal.
+
+Verificación: render, cinco filas, IDs únicos, utilidades OSBI, sintaxis JavaScript y revisión en navegador.
+
+## 2026-11-15 — Roni antes de Inicio en el sidebar
+
+Se mueve el recuadro azul de Roni debajo de la identidad de Café Futura y antes de la navegación que comienza con Inicio. El cambio se aplica al sidebar compartido de todas las vistas Business, usando las utilidades OSBI existentes.
+
+## 2026-11-15 — Sección de idioma en Ajustes
+
+Se agrega en `/business/settings` la sección **Idioma de la plataforma y Roni**, siguiendo la imagen del usuario: lista de Español (`es-ES`), English (`en-US`) y Portugues (`pt-BR`), selección lima con check y formulario lateral para agregar nombre/código. La preferencia es una sola para ambos destinos.
+
+La selección usa radios nativos y funciona con teclado. Agregar valida nombre no vacío, código de idioma mediante `Intl.getCanonicalLocales`, normaliza su formato y rechaza duplicados; los nombres se insertan como texto. El idioma agregado queda seleccionado. Se usan utilidades OSBI para composición, controles, separador adaptable y foco; el CSS nuevo solo añade sombra dura y color del separador.
+
+Alcance vigente: es una preferencia del prototipo en la página actual, reiniciada al recargar. Se expone el mismo código en el workspace y el campo de Roni para la futura integración, pero no traduce todavía la plataforma ni conecta un modelo o almacenamiento. Al seleccionar se informa esa limitación. Español es la selección inicial.
+
+Verificación: render correcto e IDs únicos, sintaxis JavaScript y `git diff --check`; selección de English, alta de Français con normalización `fr-fr` → `fr-FR`, rechazo del código duplicado `es-es` y vista móvil de 390 px sin desbordamiento horizontal. Sin errores de consola durante la revisión.
+
+## 2026-11-15 — Inicio ajustado a la foto, sin bloques adicionales
+
+Se sustituye la interpretación anterior por la composición concreta de la imagen del usuario: sidebar con **Inicio, Cobrar, Productos, Ventas, Racha, Privacidad y Ajustes**; identidad **Café Futura**; barra escrita de Roni; tres métricas **5 productos / 66 unidades / 1 con stock bajo**; inventario compacto y actividad lado a lado. Se retiran el panel derecho, el orbe, las propuestas y los bloques de introducción que no aparecen en la foto. Se conserva **Ventas de la jornada** debajo del inventario y actividad por petición expresa posterior del usuario.
+
+El catálogo reproduce nombres, precios y existencias de la foto. Los botones +/− ajustan exclusivamente la página actual y actualizan las unidades y la alerta de stock —5 o menos—. Recargar restaura los datos de ejemplo. Los importes de actividad son datos estáticos de demostración; no representan pagos reales. “En escucha” y la onda del recuadro azul forman parte de la maquetación solicitada: no se activa el micrófono ni hay escucha de fondo. La conexión de IA y la persistencia siguen pendientes. La barra escrita admite foco con Ctrl/⌘K; al enviarla informa que Roni todavía no está conectado.
+
+Inicio enlaza a Productos y Ventas. Las otras entradas muestran únicamente su nombre y el aviso de que se conectarán después; no se implementan cobros, permisos ni configuraciones adicionales. Las rutas `/business/my-store` y `/business/history` se conservan. Se eliminan las plantillas y el módulo de Roni de la propuesta anterior, ya sin uso.
+
+Se reutilizan layout, Drawer, grids, espaciados, tamaños disponibles, bordes, foco, truncamiento y controles de OSBI. El CSS manual se limita a las fuentes/colores de referencia, patrón punteado, sombras sin blur y valores exactos ausentes del catálogo: sidebar de 264 px, contenido de 1424 px, comando de 700 px, contorno de 3 px —OSBI ofrece 0/1/2/4/8—, radios 20/24/28 px, algunos tamaños de 40/54 px y ajustes de 11/20 px. Las fuentes locales y sus licencias se conservan. Los iconos y el pequeño símbolo de marca se expresan como SVG.
+
+Verificación: render de Inicio y destinos del sidebar, inventario inicial, presencia de la gráfica conservada, sintaxis JavaScript, inventario de utilidades y revisión visual frente a la foto. Los datos siguen siendo de ejemplo; esta entrega no conecta Firebase, IA, grabaciones, pagos ni almacenamiento.
+
+## 2026-11-15 — Estilo de Figma Make aplicado a Business con OSBI
+
+### Referencia y alcance
+
+Se actualiza la identidad visual de **Overview, My Store e Historial**, sus dos paneles de navegación, el compositor y las propuestas de Roni, a partir de la [referencia de gestión de tiendas en Figma Make](https://www.figma.com/make/lnVhpV5GwXhoFZG9dizU2T/Dise%C3%B1o-para-gesti%C3%B3n-de-tiendas?code-node-id=0-6&fullscreen=1).
+
+Se inspeccionan las vistas de inicio, productos y ventas de la vista previa compartida. El conector devuelve enlaces de recursos Make que no se pudieron leer con el lector disponible; las herramientas de sesión y captura del conector no admiten este tipo de archivo. La inspección visual y de estilos renderizados se realiza mediante la vista previa del navegador. Esta implementación adapta el **estilo** a las funciones existentes de IROS; no es una importación del código React ni una réplica de todas las opciones de navegación de la referencia.
+
+### Dirección visual
+
+- Fondo crema con patrón de puntos, contornos negros, sombras negras sin desenfoque y superficies de alto contraste.
+- Acentos lima `#b9f45d`, rosa `#ff9fd0`, coral `#ff6544`, azul `#75d0f5` y amarillo `#ffdf50`. La sección activa usa lima; las métricas alternan colores; Roni tiene una tarjeta azul en el sidebar.
+- Títulos expresivos con **Bricolage Grotesque** y etiquetas/encabezados auxiliares con **IBM Plex Mono**. Se descargan de Google Fonts, se sirven desde `static/vendor/fonts/` y se incluyen las licencias OFL de ambas familias. No se hacen solicitudes a Google Fonts al visitar la web.
+- Catálogo con monogramas de color, precio y existencias; tabla con cabecera negra, separadores discontinuos y estado de simulación visible; gráfica con barras de la nueva paleta y contorno negro.
+- El orbe conserva su estado de dictado, ahora con los colores y sombra dura del sistema. La barra superior abre la entrada escrita de Roni, también disponible mediante **Ctrl+K / ⌘K** según plataforma. La tarjeta azul del sidebar ofrece la misma entrada y muestra el estado real del prototipo; no anuncia escucha permanente.
+
+### Uso de OSBI y límites del CSS manual
+
+Se aplica la instrucción del usuario de utilizar OSBI siempre que exista la utilidad correspondiente. El layout sigue la composición Admin layout con Drawer; se usan `d-flex`, `d-grid`, variantes de breakpoint, dimensiones `w-*`/`h-*`, espaciados, `fs-*`, `fw-*`, tracking, `border-2`, estilos de borde, `rounded-*`, estados de foco y controles OSBI. Los radios usan los tokens existentes; no se añade una escala paralela para reproducir cada píxel del original.
+
+El CSS manual queda acotado en `business.css`:
+
+| Excepción | Motivo |
+| --- | --- |
+| Familias Bricolage/IBM Plex Mono | No existen en el catálogo `ff-*`; se registran y asignan las fuentes locales. Tamaños, pesos y espaciados de texto siguen en utilidades. |
+| Colores de la referencia | Se configuran variables semánticas OSBI y los acentos exactos de marca que no están en sus primitivos. |
+| Patrón de puntos y rellenos del orbe | Son dibujos/degradados que el catálogo no expresa. Las medidas, posición y bordes de su contenedor usan OSBI. |
+| Sombras negras duras | Las sombras de OSBI tienen desenfoque; se necesitan offsets negros sin blur y estados de presión. |
+| `border-collapse` de la tabla | No hay familia de utilidades para esta propiedad; une los separadores de las celdas. |
+| Estados del orbe y respeto de movimiento reducido | La animación representa un estado de ejecución, con alternativa estática. Se conserva además el tratamiento de `hidden` para el prototipo. |
+
+Se comprueba que las utilidades de presentación utilizadas existen en el CSS de OSBI instalado. Las clases `business-*` identifican componentes y las excepciones anteriores. No se añaden estilos inline ni otra biblioteca de interfaz.
+
+### Interacciones y verificación
+
+El render del catálogo tras buscar, filtrar o aplicar una vista previa clona la tarjeta OSBI de la plantilla, de modo que conserva tipografía, bordes, monograma y controles del nuevo diseño. Se conserva el flujo de propuesta, confirmar/cancelar y deshacer. El nombre de ejemplo actualiza también la identidad del sidebar y su monograma. IA, guardado y autenticación siguen pendientes según el alcance acordado.
+
+Se comprueban las rutas y recursos locales, IDs únicos, sintaxis de JavaScript, inventario de utilidades y `git diff --check`. En navegador se revisan las tres secciones a 1440 px, el filtrado del historial, las propuestas y deshacer, el acceso escrito con Ctrl+K y los paneles móviles a 320 px, sin desbordamiento horizontal de la página. La tabla conserva su propio scroll. Se verifica la ausencia de errores de consola; no se activa un micrófono físico durante estas comprobaciones.
+
+## 2026-11-15 — UX/UI conversacional de todo Business con Roni
+
+### Alcance de esta etapa
+
+Se rediseñan **Overview, My Store e Historial** para integrar el dashboard y el asistente de voz. Por indicación posterior del usuario, esta entrega se concentra en **UX/UI**. La interpretación con Firebase AI Logic y la persistencia quedan para después: no se inicializan SDK de IA, no se solicitan credenciales y no se añade autenticación.
+
+Los ejemplos son interacciones de prototipo explícitas, sin modelo ni guardado. Una instrucción libre queda preparada para la integración futura; no se interpreta mediante reglas presentadas como IA ni se ejecuta. Los cambios de prueba existen solo en la página y se reinician al recargar o cambiar de sección.
+
+### Artículos aplicados a las tres secciones
+
+| Referencia | Aplicación en Business |
+| --- | --- |
+| [AI UX — Voice Interface Design Patterns](https://www.aiuxdesign.guide/guides/conversational-ui-guide/voice-interface-design-patterns) | Activación por pulsación; orbe con estado de escucha; transcripción editable, respuesta breve y detalle visual de nombres, precios y existencias antes de confirmar. Interrupción y detención del dictado. |
+| [Eleana Gkogka — Designing for AI Assistants](https://medium.com/@eleana_gkogka/designing-for-ai-assistants-solving-key-challenges-through-ui-ux-e869358d048c) | Entrada consistente de Roni, sugerencias por contexto, propuestas visibles, cancelar y deshacer. El catálogo permanece junto al asistente en escritorio. |
+| [Nielsen Norman Group — Visibility of System Status](https://www.nngroup.com/articles/visibility-system-status/) | Estado persistente en la cabecera de Roni, feedback de escucha, revisión, instrucción preparada y cambio de prueba. No se anuncia un guardado ni un procesamiento de IA inexistente. Estados comunicados con texto accesible. |
+| [UX Pilot — Dashboard Design Principles](https://uxpilot.ai/blogs/dashboard-design-principles) | Jerarquía de resumen, visualización y detalle: métricas en Overview, identidad y catálogo en My Store, resumen y tabla en Historial. El asistente acompaña la tarea sin reemplazar los datos. |
+| [UZER — Principios UX para tableros complejos](https://uzer.co/10-principios-esenciales-de-ux-para-disenar-tableros-de-datos-complejos/) | Consistencia, búsqueda, filtros, divulgación de detalles al solicitar un cambio, adaptación móvil y teclado. No se incorporan predicciones ni cifras de mejora sin evidencia. |
+
+Se consultaron los cinco artículos. Estas son decisiones aplicadas al prototipo, no mejoras medidas con usuarios.
+
+### Experiencia e implementación
+
+- **Roni en todo Business:** panel lateral persistente desde `xl`, scroll propio y compositor fijo. En móvil, entrada desde el orbe del encabezado y Drawer OSBI con nombre accesible, foco contenido, Escape y devolución del foco. La navegación y Roni se coordinan para no abrirse simultáneamente.
+- **Orbe:** esfera dibujada con gradientes CSS. El pulso depende de la escucha real del navegador; `prefers-reduced-motion` lo sustituye por un indicador estático. Un segundo micrófono junto a la transcripción permite interrumpir el dictado sin volver al inicio del panel.
+- **Pide → Revisa → Confirma:** cada propuesta muestra producto, valores actuales/propuestos y alcance de vista previa. Se puede cancelar o deshacer el último ejemplo. Editar la transcripción invalida una propuesta anterior; las acciones mantienen un foco útil.
+- **Overview:** métricas de ejemplo y gráfica coherentes; ejemplos de resumen de ventas, consulta de stock bajo y navegación a My Store. No se anuncian datos en tiempo real.
+- **My Store:** identidad de la tienda y entrada para renombrarla con Roni; búsqueda de productos y filtro de stock bajo —6 unidades o menos—; “Agregar con Roni” y “Pedir un cambio”. Los ejemplos permiten explorar alta de té de matcha, cambio de precio, retirada y cambio de nombre a Café Aurora. No se añaden formularios manuales de CRUD. Aplicar afecta solo a la vista previa en memoria.
+- **Historial:** resumen de jornada, búsqueda por identificador/hora/contenido de la tabla y estado vacío. Roni muestra el resumen y la última venta de ejemplo. La tabla mantiene scroll horizontal interno en móvil.
+- Las plantillas `_roni.html` y `_business_store.html` se integran en `business.html`; `roni.js` controla el prototipo. Se reutilizan Drawer, tarjetas, controles y utilidades de OSBI. `business.css` se limita al dibujo del orbe, sus estados, movimiento reducido y resaltado del producto de prueba; no introduce otro sistema de layout.
+
+### Dictado y límites
+
+Se usa `SpeechRecognition`/`webkitSpeechRecognition` cuando está disponible en contexto seguro —localhost o HTTPS—. El micrófono solo se solicita al pulsar. El navegador puede procesar audio en línea y se advierte en el compositor; no se promete reconocimiento local ni offline. Hay detención manual, por final de frase y un límite de 20 segundos; se aborta al ocultar o abandonar la página. Véase [SpeechRecognition en MDN](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+
+Ante falta de soporte, permiso denegado, micrófono ausente o error de red, se comunica el estado y permanece la entrada escrita. No se almacenan audio, transcripciones ni cambios en archivos, localStorage o Firebase. No se han usado micrófonos físicos ni probado consentimiento real durante la revisión automatizada.
+
+Se investigaron la [ruta híbrida de Firebase AI Logic para web](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) y su [salida estructurada](https://firebase.google.com/docs/ai-logic/hybrid/web/generate-structured-output) como siguiente etapa: intención → propuesta estructurada → validación → confirmación → operación. Esta entrega no hace inferencia ni configura App Check, modelos o persistencia. La configuración local anterior no se modifica.
+
+### Verificación
+
+Render de las tres vistas, sintaxis JavaScript, revisión de utilidades OSBI y `git diff --check`. En navegador: propuestas, confirmación, cancelación, deshacer, búsqueda, filtros, instrucciones libres sin ejecución, contexto de Roni por sección, sidebar de escritorio y panel móvil. Sin errores de consola en la revisión. Los ejemplos no acreditan una integración real de IA ni sustituyen pruebas de usabilidad con vendedores.
+
+## 2026-11-15 — Dashboard del vendedor con OSBI y acceso directo
+
+### Cambio de alcance
+
+Se pospone la autenticación para enfocar el prototipo en la experiencia de IROS. Esta decisión sustituye la integración Google/Firebase preparada anteriormente: se retiran sus rutas de sesión, verificación de tokens, SDK del navegador, pruebas específicas y dependencias Python. Se reemplaza la guía anterior de credenciales por esta descripción del estado vigente.
+
+El dropdown **Ingresar → Business** enlaza directamente a `/business`, sin pantalla intermedia ni cuenta de Google. `/business/access` se conserva como redirección para los enlaces anteriores. Personal muestra su estado de preparación sin ofrecer un botón de autenticación.
+
+La decisión es de alcance del prototipo. La [página del hackathon #BuildHybridAI](https://firebasehybridaihackathon.devpost.com/) centra el proyecto en inferencia híbrida mediante Firebase AI Logic; indica que App Check es necesario y fomenta productos adicionales como Authentication. Posponer login no significa que el dashboard actual ya cumpla los requisitos de IA: la integración real de Firebase AI Logic sigue pendiente.
+
+### Vistas del vendedor
+
+- **Overview — `/business`:** grid adaptable con ventas totales, ventas realizadas, ticket promedio y artículos vendidos. Incluye gráfica SVG por operación, resumen del catálogo y tres ventas recientes con enlace al historial completo.
+- **My Store — `/business/my-store`:** catálogo de ejemplo de cuatro productos, con categoría, precio y existencias. La edición todavía no está implementada; no hay controles que aparenten guardar cambios.
+- **Historial — `/business/history`:** tabla con las cinco ventas simuladas, identificador, hora, artículos, estado e importe.
+- Todas las vistas identifican el modo demo y los datos de ejemplo; no representan ventas ni cobros reales. Una misma fuente en `iros_web/business_demo.py` alimenta tarjetas, gráfica, catálogo e historial: $765.00 MXN, cinco ventas, ticket promedio de $153.00 y 12 artículos. El catálogo contiene 60 unidades disponibles.
+
+### OSBI y navegación
+
+Se usa la composición **Admin layout** documentada en `osbi/components-v1.md`: sidebar persistente desde `xl`, navegación Drawer por debajo de ese breakpoint, encabezado del workspace y contenido con scroll independiente. El sidebar contiene exactamente Overview, My Store e Historial, con la sección activa marcada mediante `aria-current="page"`, identificación de la tienda y enlace de vuelta al inicio.
+
+El controlador Drawer procede del módulo OSBI local existente. `static/js/business.js` añade aislamiento del contenido, semántica de diálogo y ciclo de foco en móvil; el controlador gestiona apertura, cierre, Escape, backdrop y retorno del foco. Las páginas funcionan como enlaces Flask, sin depender de JavaScript para cambiar de sección. El layout, tarjetas, tabla y estados usan utilidades OSBI; no se añade CSS propio ni una dependencia de gráficas. La gráfica SVG tiene título y descripción accesibles con los importes de ejemplo.
+
+### Entorno e infraestructura actuales
+
+No se necesita completar `.env`, registrar dominios de OAuth, proporcionar un client ID ni instalar Firebase Admin para ejecutar este dashboard. `app.py` no carga credenciales ni inicializa autenticación. El archivo local `.env`, si contiene valores introducidos por el usuario, se conserva ignorado por Git y no es consumido por la aplicación. La plantilla `.env.example` específica de autenticación se retira. Las dependencias declaradas vuelven a Flask y Flask-OSBI.
+
+Las rutas `/auth/session`, `/auth/logout` y `/api/auth/me` ya no existen. No hay usuarios, sesiones de vendedor, roles ni datos privados. No se cambia ninguna configuración que el usuario haya creado en Firebase/Google Console. Tampoco se modifican las apps nativas.
+
+### Verificación
+
+Se comprueban el render de las tres vistas y la landing, el destino directo del dropdown, la redirección de la URL anterior y la eliminación de endpoints y scripts de autenticación. Se comprueba la coherencia de métricas con los datos compartidos, la sintaxis de JavaScript y `git diff --check`. En navegador se revisan sidebar de escritorio a 1440 px, Drawer y navegación al catálogo/historial; a 320 px, el contenido no desborda horizontalmente y la tabla conserva su scroll interno. Sin errores ni advertencias de consola en la revisión. Se fija el scroll al workspace para evitar dos áreas verticales de desplazamiento. La autenticación y los permisos deberán diseñarse antes de incorporar información real de comercios o clientes.
+
 ## 2026-11-14 — Dropdown «Ingresar»
 
 - Se añade «Ingresar» al navbar de desktop y móvil, con enlaces Business → `/business/access` y Personal → `/personal/access`, rutas indicadas por el usuario.

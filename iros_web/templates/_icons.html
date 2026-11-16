@@ -1,8 +1,20 @@
 {% macro icon(name, class_name='') -%}
 <svg class="icon w-1-25 h-1-25 fsh-0 d-block {{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-{% if name == 'arrow' %}<path d="M5 12h14m-6-6 6 6-6 6"/>
+{% if name == 'qr' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 4v-4m7-3v2m-4 5h4v-2"/>
+{% elif name == 'home' %}<path d="m3 10 9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/>
+{% elif name == 'box' %}<path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v11M7 5l10 4"/>
+{% elif name == 'receipt' %}<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 4h6M9 11h6M9 15h4"/>
+{% elif name == 'flame' %}<path d="M12 2c2 5 6 5 6 10a3 3 0 0 0 1-3c4 7 1 13-7 13-7 0-10-6-6-12 0 3 2 3 3 2 2-2 0-6 3-10Z"/>
+{% elif name == 'sliders' %}<path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h2m4 0h12"/><circle cx="11" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>
+{% elif name == 'mic' %}<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>
+{% elif name == 'overview' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+{% elif name == 'history' %}<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-5v6l4 2"/>
+{% elif name == 'arrow' %}<path d="M5 12h14m-6-6 6 6-6 6"/>
 {% elif name == 'north-east' %}<path d="M6 18 18 6M6 6h12v12"/>
 {% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{% elif name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+{% elif name == 'edit' %}<path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14v6Z"/>
+{% elif name == 'trash' %}<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
 {% elif name == 'minus' %}<path d="M5 12h14"/>
 {% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
 {% elif name == 'scan' %}<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M2 12h20"/>

@@ -31,7 +31,7 @@ El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para ar
 
 ## Límites del prototipo
 
-La landing no implementa autenticación, inferencia de IA, Firebase ni Google Pay. La demo no envía datos ni procesa dinero; el QR está identificado como ilustrativo y no sirve para pagar. Las conversaciones, productos y comercios son ejemplos. Las funciones proyectadas se describen en `../docs/IROS_VIABILIDAD.md`.
+Business abre directamente Inicio, ajustado a la foto de referencia: resumen de inventario, productos y actividad, con la gráfica de ventas conservada. Productos y Ventas tienen vistas de ejemplo; el resto de opciones está pendiente. No hay autenticación, IA ni persistencia. Los controles de stock solo modifican la página actual. El alcance vigente está en [change-log.md](../change-log.md). Personal sigue en preparación. No se procesan pagos reales.
 
 ## Dirección visual y referencias
 

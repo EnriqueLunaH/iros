@@ -23,7 +23,7 @@
     <div id="signin-dropdown" class="position-relative d-inline-flex ms-auto lg-ms-sm lg-order-last">
       <button id="signin-open" type="button" data-dropdown-trigger aria-controls="signin-popup" aria-expanded="false" class="d-inline-flex ai-center gap-sm px-md py-sm h-3 bg-base text-main border-1 border-solid border-subtle rounded-lg fw-600 fs-sm cursor-pointer {{ focus }}">Ingresar <span data-dropdown-caret aria-hidden="true" class="d-inline-block transition-rotate duration-150">⌄</span></button>
       <div id="signin-popup" aria-labelledby="signin-open" class="position-absolute min-w-2xs bg-base bg-opacity-100 border-1 border-solid border-subtle rounded-lg shadow-lg p-sm z-50 transform opacity-0 visibility-hidden pointer-events-none translate-y--2 transition-dropdown duration-150">
-        <a href="{{ url_for('business_access') }}" class="d-block px-md py-md text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">Business</a>
+        <a href="{{ url_for('business_overview') }}" class="d-block px-md py-md text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">Business</a>
         <a href="{{ url_for('personal_access') }}" class="d-block px-md py-md text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">Personal</a>
       </div>
     </div>

@@ -1,0 +1,73 @@
+/* Figma Make reference adapted to Flask/OSBI.
+   Layout, dimensions, spacing, type sizes/weights, radii and borders are OSBI.
+   Exceptions: fonts absent from ff-*, exact brand colors, dotted surface,
+   hard-offset shadows (OSBI only has soft shadows), and procedural orb drawing.
+   See change-log.md for scope, source and verification. */
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-400.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-600.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-800.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Mono'; src: url('../vendor/fonts/plex-mono-500.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+
+/* OSBI handles the layout, type, spacing, sizing, borders and controls.
+   Exact reference widths/radii, palette, dot pattern and hard shadows are the
+   small set of values not represented by its utility catalog. */
+.business-app {
+ --bg-base:255 250 239; --bg-surface:255 240 199;
+ --text-main:21 21 21; --text-muted:82 80 70; --border-subtle:21 21 21;
+ --primary-base:21 21 21; --success-base:49 112 0;
+ font-family:'Business Bricolage',sans-serif;
+}
+.business-app button,.business-app input {font-family:inherit;}
+.business-mono {font-family:'Business Mono',monospace;}
+#business-content {background-image:radial-gradient(#15151528 1.4px,transparent 1.4px);background-size:22px 22px;}
+.reference-border {border-width:3px;}
+.reference-divider-bottom {border-block-end-width:3px;}
+.reference-divider-end {border-inline-end-width:3px;}
+.seller-brand {padding-block-end:20px;}
+.seller-identity {padding-block:20px;}
+.seller-address {font-size:11px;}
+.metric-value {font-size:54px;}
+.seller-topbar {min-height:94px;}
+.seller-command {max-width:700px;box-shadow:5px 5px 0 #151515;}
+.seller-content {max-width:1424px;}
+.seller-card {border-radius:28px;box-shadow:8px 8px 0 #151515;}
+.overview-block {min-height:480px;}
+.inventory-stat {border-radius:24px;box-shadow:6px 6px 0 #151515;}
+.inventory-stat:nth-child(1),.tone-lime {background-color:#b9f45d;}
+.inventory-stat:nth-child(2),.avatar {background-color:#ff9fd0;}
+.inventory-stat:nth-child(3) {background-color:#ff6544;}
+.tone-blue {background-color:#75d0f5;}
+.seller-nav[aria-current='page'] {box-shadow:4px 4px 0 #151515;}
+.inventory-product {border-radius:20px;}
+.product-letter {width:54px;height:54px;background-color:#ffdf50;}
+.inventory-product:nth-child(2) .product-letter {width:54px;height:54px;background-color:#ff6544;}
+.inventory-product:nth-child(3) .product-letter {width:54px;height:54px;background-color:#b9f45d;}
+.inventory-product:nth-child(4) .product-letter {width:54px;height:54px;background-color:#75d0f5;}
+.inventory-product:nth-child(5) .product-letter {width:54px;height:54px;background-color:#ff9fd0;}
+.voice-bars span {background-color:#294652;}
+.activity-symbol {width:40px;height:40px;border-radius:12px;}
+.activity-row {padding-block:20px;border-color:#15151555;}
+.chart-bar {fill:#75d0f5;}
+.chart-bar:nth-of-type(2n) {fill:#ff9fd0;}
+.chart-bar:last-of-type {fill:#b9f45d;}
+.language-selected,.language-submit {box-shadow:4px 4px 0 #151515;}
+.language-add {border-color:#15151566;}
+.store-action {box-shadow:5px 5px 0 #151515;}
+.store-kicker {box-shadow:2px 2px 0 #151515;}
+.catalog-table {border-collapse:collapse;min-width:768px;}
+.catalog-row:nth-child(2) .product-letter,.tone-coral {background-color:#ff6544;}
+.catalog-row:nth-child(3) .product-letter {background-color:#b9f45d;}
+.catalog-row:nth-child(4) .product-letter {background-color:#75d0f5;}
+.catalog-row:nth-child(5) .product-letter {background-color:#ff9fd0;}
+@media(min-width:80rem) {.seller-sidebar {width:264px;}}
+
+/* Native sidebar scrollbar, styled to match the outlined Business controls. */
+#admin-panel {scrollbar-width:thin;scrollbar-color:#b9f45d #fff0c7;}
+@supports selector(::-webkit-scrollbar) {
+  #admin-panel {scrollbar-width:auto;scrollbar-color:auto;}
+  #admin-panel::-webkit-scrollbar {width:12px;}
+  #admin-panel::-webkit-scrollbar-track {background:#fff0c7;border-left:2px solid #151515;}
+  #admin-panel::-webkit-scrollbar-thumb {background:#b9f45d;border:2px solid #151515;border-radius:12px;}
+  #admin-panel::-webkit-scrollbar-thumb:hover {background:#75d0f5;}
+  #admin-panel::-webkit-scrollbar-thumb:active {background:#ff9fd0;}
+}

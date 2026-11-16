@@ -1,0 +1,19 @@
+<section aria-labelledby="language-title">
+  <header class="mb-xl"><p class="business-mono m-0 fs-sm">IDIOMA</p><h2 id="language-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Idioma de la plataforma y Roni</h2></header>
+  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-2 gap-2xl">
+    <fieldset class="m-0 p-0 border-0 min-w-0"><legend class="sr-only">Idioma compartido para la plataforma y Roni</legend><div id="language-options" class="d-flex fd-col gap-md">
+      {% for name, code in [('Español','es-ES'),('English','en-US'),('Portugues','pt-BR')] %}
+      <label class="language-option d-block position-relative cursor-pointer outline-2 outline-solid outline-transparent outline-offset-2 focus-within-outline-primary rounded-xl">
+        <input type="radio" name="business-language" value="{{ code }}" data-name="{{ name }}" {% if loop.first %}checked{% endif %} class="sr-only">
+        <span class="language-row d-flex ai-center jc-between gap-lg px-lg py-lg rounded-xl border-2 border-solid border-subtle {{ 'tone-lime language-selected' if loop.first else 'bg-white' }}"><strong class="fs-xl fw-600">{{ name }}</strong><span class="d-inline-flex ai-center gap-lg"><span class="business-mono fs-sm">{{ code }}</span><span data-language-check {% if not loop.first %}hidden{% endif %}>{{ icon('check') }}</span></span></span>
+      </label>
+      {% endfor %}
+    </div></fieldset>
+    <form id="add-language-form" class="language-add min-w-0 pt-xl lg-pt-0 lg-ps-2xl border-t-2 border-t-dashed lg-border-t-0 lg-border-s-2 lg-border-s-dashed border-subtle">
+      <h3 class="m-0 mb-lg fs-2xl fw-600">Agregar idioma</h3>
+      <div class="d-grid grid-cols-1 sm-grid-cols-2 gap-md mb-md"><div class="min-w-0"><label for="language-name" class="sr-only">Nombre del idioma</label><input id="language-name" name="language-name" required maxlength="60" placeholder="Nombre, ej. Portugués" class="w-p100 min-w-0 p-lg rounded-xl border-2 border-solid border-subtle bg-white text-main fs-lg fw-600 {{ focus }}"></div><div class="min-w-0"><label for="language-code" class="sr-only">Código del idioma, por ejemplo pt-BR</label><input id="language-code" name="language-code" required maxlength="35" placeholder="Código, ej. pt-BR" autocomplete="off" spellcheck="false" class="w-p100 min-w-0 p-lg rounded-xl border-2 border-solid border-subtle bg-white text-main fs-lg fw-600 {{ focus }}"></div></div>
+      <button type="submit" class="language-submit d-flex ai-center jc-center gap-md w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer {{ focus }}">{{ icon('plus') }}Agregar</button>
+    </form>
+  </div>
+  <p id="language-status" role="status" aria-live="polite" class="m-0 mt-xl text-muted fs-sm"></p>
+</section>
