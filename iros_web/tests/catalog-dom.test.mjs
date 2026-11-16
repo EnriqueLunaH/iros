@@ -17,7 +17,7 @@ function page(path, filename) {
   Object.defineProperty(document, 'activeElement', { value: document.body });
   const context = vm.createContext({ window, document, MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent, matchMedia: () => media, console, setTimeout, clearTimeout,
-    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 } });
+    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 }, updateSidebarSession });
   let code = readFileSync(filename, 'utf8');
   code = code.replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(code, context, { filename });
@@ -37,10 +37,24 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   assert.ok(protectedElements.every(element => element.hidden));
   updateSidebarSession(document, true);
   assert.equal(login.hidden, true);
+  assert.equal(document.querySelector('[data-sidebar-store]').hidden, true);
+  assert.equal(document.querySelector('#roni-voice-toggle').hidden, false);
+  assert.ok([...document.querySelectorAll('[data-store-name]')].every(element => element.hidden && element.textContent === ''));
+  document.body.dataset.configuredStoreName = 'Mi tienda nueva';
+  updateSidebarSession(document, true);
   assert.ok(protectedElements.every(element => !element.hidden));
   updateSidebarSession(document, false);
   assert.equal(login.hidden, false);
   assert.ok(protectedElements.every(element => element.hidden));
+});
+
+test('Business HTML has an empty catalog and no sample store, sales or activity', () => {
+  for (const path of ['/business', '/business/my-store', '/business/charge', '/business/history']) {
+    const { document } = page(path, 'static/js/business.js');
+    assert.deepEqual(JSON.parse(document.querySelector('#business-products').textContent), []);
+    assert.doesNotMatch(document.body.textContent, /Café Futura|JUÁREZ 128|DEMO-00|Orden #1048|Croissant/);
+    const name = document.querySelector('#store-name'); if (name) assert.equal(name.value, '');
+  }
 });
 
 test('overview replaces demo products and metrics with the authenticated snapshot', () => {

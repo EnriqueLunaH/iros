@@ -4,7 +4,7 @@
 </header>
 <section aria-labelledby="store-name-title" class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-5 gap-xl ai-center mb-3xl">
   <div class="lg-col-span-2"><p class="m-0 business-mono fs-sm">DATOS DE LA TIENDA</p><h3 id="store-name-title" class="m-0 fs-3xl fw-400 tracking-tight">Nombre de la tienda</h3><p class="m-0 mt-sm fs-xl text-muted">Se mostrará en el menú lateral y en la parte superior.</p></div>
-  <form id="store-name-form" class="lg-col-span-3 min-w-0"><label for="store-name" class="d-block mb-sm fs-base fw-600">Nombre</label><div class="d-flex fwx-wrap sm-fwx-nowrap gap-md"><input id="store-name" name="store-name" value="Café Futura" required maxlength="80" class="fg-1 min-w-0 w-p100 p-lg rounded-xl reference-border border-solid border-subtle bg-white text-main fs-xl fw-600 {{ focus }}"><button id="save-store-name" type="submit" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 opacity-50 cursor-not-allowed {{ focus }}">{{ icon('check') }}Guardar</button></div></form>
+  <form id="store-name-form" class="lg-col-span-3 min-w-0"><label for="store-name" class="d-block mb-sm fs-base fw-600">Nombre</label><div class="d-flex fwx-wrap sm-fwx-nowrap gap-md"><input id="store-name" name="store-name" value="" placeholder="Escribe el nombre de tu tienda" required maxlength="80" class="fg-1 min-w-0 w-p100 p-lg rounded-xl reference-border border-solid border-subtle bg-white text-main fs-xl fw-600 {{ focus }}"><button id="save-store-name" type="submit" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 opacity-50 cursor-not-allowed {{ focus }}">{{ icon('check') }}Guardar</button></div></form>
 </section>
 <p id="store-name-status" class="m-0 mb-lg fs-sm text-muted" role="status" aria-live="polite"></p>
 <section aria-labelledby="catalog-title">
@@ -18,10 +18,11 @@
     </div>
   </header>
   <div class="seller-card reference-border border-solid border-subtle bg-base overflow-hidden"><div class="overflow-x-auto"><table class="catalog-table w-p100">
-    <caption class="sr-only">Productos de la tienda de ejemplo</caption>
+    <caption class="sr-only">Productos de tu tienda</caption>
     <thead class="bg-black text-inverse business-mono fs-sm"><tr>{% for title in ['PRODUCTO','CATEGORÍA','PRECIO','STOCK','ESTADO','ACCIONES'] %}<th scope="col" class="px-xl py-lg text-start fw-500">{{ title }}</th>{% endfor %}</tr></thead>
     <tbody id="catalog-body">
-    {% for product in products %}
+    <template id="catalog-row-template">
+    {% for product in [product_template] %}
     <tr data-catalog-row data-product="{{ loop.index0 }}" class="catalog-row border-b-1 border-b-solid border-gray-300">
       <th scope="row" class="px-xl py-lg text-start"><div class="d-flex ai-center gap-md">
         <span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span>
@@ -41,6 +42,7 @@
       </div></td>
     </tr>
     {% endfor %}
+    </template>
     <tr id="catalog-empty" hidden><td colspan="6" class="p-xl text-center text-muted">No hay productos que coincidan con tu búsqueda.</td></tr>
     </tbody>
   </table></div></div>

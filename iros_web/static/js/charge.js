@@ -1,7 +1,7 @@
 // Checkout simulation uses the live catalog; payment and stock deductions remain local.
 let products = [];
 const cardContainer = document.querySelector('#charge-products');
-const cardTemplate = cardContainer.querySelector('[data-charge-product]').cloneNode(true);
+const cardTemplate = document.querySelector('#charge-product-template').content.querySelector('[data-charge-product]').cloneNode(true);
 cardContainer.replaceChildren();
 let quantities = [];
 const $ = selector => document.querySelector(selector);

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build:voice": "esbuild static/js/roni-voice.js --bundle --format=esm --target=es2022 --minify --outfile=static/vendor/roni-voice.js --legal-comments=eof",
-    "test:voice": "node --test tests/voice-session.test.mjs",
+    "test:voice": "node --test tests/voice-session.test.mjs tests/voice-relay.test.mjs",
     "test:nano": "node --test tests/product-proposal.test.mjs",
     "test:catalog": "node --test tests/catalog-domain.test.mjs",
     "test:catalog-ui": "node --test tests/catalog-dom.test.mjs",

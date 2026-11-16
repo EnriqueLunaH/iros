@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
 from business_demo import dashboard_data
+from voice_relay import register_voice_relay
 
 
 def create_app(test_config=None):
@@ -20,6 +21,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     OSBI(app)
+    register_voice_relay(app)
 
     @app.get("/business/voice-config")
     def business_voice_config():

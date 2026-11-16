@@ -1,3 +1,4 @@
+import { updateSidebarSession } from './sidebar-session.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 
@@ -54,9 +55,9 @@ panel.addEventListener('keydown', event => {
 // Firebase snapshots are the shared catalog source; templates provide the row design.
 let products = JSON.parse(document.querySelector('#business-products').textContent);
 const overview = document.querySelector('#overview-products');
-const overviewTemplate = overview?.querySelector('article')?.cloneNode(true);
+const overviewTemplate = document.querySelector('#overview-product-template')?.content.querySelector('article')?.cloneNode(true);
 const catalogBody = document.querySelector('#catalog-body');
-const catalogTemplate = catalogBody?.querySelector('[data-catalog-row]')?.cloneNode(true);
+const catalogTemplate = document.querySelector('#catalog-row-template')?.content.querySelector('[data-catalog-row]')?.cloneNode(true);
 const catalogEmpty = document.querySelector('#catalog-empty');
 let catalogReady = false;
 function bindProductControls(element, product, index) {
@@ -137,11 +138,10 @@ document.addEventListener('keydown',event=>{
 });
 const storeName=document.querySelector('#store-name');
 if (storeName) {
-  let savedName=storeName.value;
   const save=document.querySelector('#save-store-name');
   function updateSave() {
     storeName.setCustomValidity('');
-    save.disabled=!storeName.value.trim() || storeName.value.trim()===savedName;
+    save.disabled=!storeName.value.trim() || storeName.value.trim()===(document.body.dataset.configuredStoreName || '');
     save.classList.toggle('opacity-50',save.disabled);
     save.classList.toggle('cursor-not-allowed',save.disabled);
     save.classList.toggle('cursor-pointer',!save.disabled);
@@ -151,8 +151,9 @@ if (storeName) {
     event.preventDefault();
     const name=storeName.value.trim();
     if (!name) {storeName.setCustomValidity('Escribe el nombre de la tienda.');storeName.reportValidity();return;}
-    savedName=name;storeName.value=name;
-    document.querySelectorAll('[data-store-name]').forEach(label=>{label.textContent=name;});
+    storeName.value=name;
+    document.body.dataset.configuredStoreName=name;
+    updateSidebarSession(document, document.body.dataset.authenticated === 'true');
     document.querySelector('.avatar').textContent=name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
     document.querySelector('#store-name-status').textContent='Nombre actualizado en esta vista previa. Se restablece al recargar.';
     updateSave();

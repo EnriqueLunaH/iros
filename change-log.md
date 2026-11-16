@@ -1,5 +1,41 @@
 # IROS landing — Change log
 
+## 2026-11-16 — User-confirmed Roni audio playback
+
+The user confirmed that Roni can now be heard after the binary-frame decoding fix. This completes manual acceptance of voice output in the user's browser. Keep the automated regression coverage and the root-cause investigation below as evidence for the transport changes. Include the pending empty initial Business state changes in the same delivery; existing account records remain preserved. Reviewed the release for sensitive data before publishing it to GitHub.
+
+## 2026-11-16 — Root cause of the Roni disconnect after connecting
+
+Investigated the repeated generic disconnection after the previous shutdown fix. The server log contained no upstream or relay failure matching the user's attempts. A real Firebase transport capture identified the missing case: all 36 response messages in an eight-second sample arrived as binary WebSocket frames. The relay forwarded Python `bytes` unchanged, so Chrome delivered `MessageEvent.data` as a `Blob`. The JavaScript adapter called `JSON.parse(event.data)` directly, threw on the Blob and closed the session with `voice/connection-failed`. Replaying a browser Blob against that adapter reproduced the exact local closure. This failure occurred inside our adapter; the successful handshake and incoming model audio ruled out App Check rejection for this reproduced failure.
+
+The earlier Python streaming checks silently accepted binary frames because `json.loads()` accepts bytes as well as strings. The mocked browser tests supplied strings only. The separate HTTP-tail defect fixed in the previous entry explained Chrome's `Invalid frame header` at shutdown, but did not fix this response-decoding failure.
+
+Normalize upstream binary JSON to UTF-8 text before forwarding it to the browser. Also support text, Blob and ArrayBuffer responses in the JavaScript adapter. Serialize asynchronous Blob decoding to preserve audio/interruption order, and process queued responses before the close event so a specific server error is not lost. Return a distinct `invalid-response` category for undecodable content. Keep Firebase AI Logic, Authentication and App Check active.
+
+Validation: seventeen Python tests and fifteen voice/browser tests pass. New regressions assert the downstream frame type, handle invalid UTF-8, feed browser Blob/ArrayBuffer data into the actual adapter, preserve ordered delayed decoding and exercise the Firebase audio helper with a Blob audio response. Rebuilt the bundle. A twelve-second live probe using the real JavaScript adapter through the corrected local relay received 42 text frames, zero binary frames and 18 generated audio parts, with no session error. Diagnostic credentials stayed in memory and temporary debug registrations were removed; local live probes isolate account verification with a fictitious diagnostic identity, without changing the running application's authentication. The user's physical microphone remains a manual acceptance check.
+
+## 2026-11-16 — Clean WebSocket shutdown in the local voice relay
+
+Fix Chrome's `Invalid frame header` after a Live relay session closes. A raw TCP reproduction confirmed that Werkzeug appended an HTTP 200 response after the WebSocket upgrade/close frames. Add a response adapter only for the already-upgraded voice route on Werkzeug: shut down the transport after the WebSocket close frame and signal a handled connection abort, preventing a second HTTP response and an idle keep-alive read. Ordinary HTTP responses and the Flask-Sock behavior on other servers remain unchanged. Keep Firebase AI Logic, Authentication and App Check enabled.
+
+Add sanitized relay diagnostics with the connection phase, exception type, upstream category and numeric close code. Never log upstream reason strings, tokens, URLs, audio or conversation content. Classify upstream policy and oversized-message closures in the existing toast instead of losing those categories in a generic message.
+
+Validation: the new raw TCP regression detects the previous implementation's invalid tail and passes with the fix. Fifteen Python tests cover cryptographic verification, local routing, raw shutdown, reconnects, upstream policy closes, diagnostics redaction and bidirectional audio frames larger than 64 KiB; twelve browser-session/audio-helper tests pass. Rebuilt the browser bundle. A 35-second test through the corrected relay sent 350 synthetic PCM chunks and received actual Firebase-generated audio. Refreshed the local server and verified Business returns HTTP 200. Full microphone acceptance in the user's signed-in Chrome session remains a manual check.
+
+## 2026-11-16 — App Check protected Firebase voice relay
+
+Fix Roni's Live connection after App Check enforcement without disabling enforcement or changing the AI provider. The Firebase Web SDK currently omits the attestation on Live WebSockets (upstream issue #10018). Add a same-origin Flask relay that verifies Firebase Auth and App Check with rotating public keys, then attaches the client's App Check token to the Firebase AI Logic WebSocket header. No service-account or Gemini API key is required. Credentials are sent only in the first client frame, never in URLs or model context. No audio or conversation storage is added.
+
+Keep model configuration, Spanish instructions, Kore voice and the absence of tools on the server. Restrict client frames to bounded text and PCM audio. Reject foreign origins, invalid credentials, foreign app/project claims, duplicate sessions and client-provided setup/tools. Limit sessions to nine minutes or credential expiry and eight concurrent connections per worker. Preserve the Firebase audio helper through a small session adapter for capture, playback, interruptions and cleanup. Map relay errors to the existing single toast; keep the sidebar as the voice control and Nano/catalog on their existing routes.
+
+Validation: a real Firebase transport probe verified App Check signatures/application claims, received setupComplete and actual generated audio with the final configuration. Temporary diagnostic debug registrations were removed immediately; no tokens were printed or saved. Automated tests cover cryptographic rejection, real local WebSocket routing, fail-closed access, upstream header forwarding and audio delivery, plus the real Firebase audio helper using simulated browser audio devices. Full interactive microphone acceptance still needs the signed-in Chrome session. Dependencies and browser bundle are updated.
+
+## 2026-11-15 — Clean Business state for new accounts
+
+Remove the hardcoded Café Futura identity, address, avatar initials, sample sales and activity. Return an empty Business dataset and use inert HTML templates for product rows/cards instead of rendering sample records before JavaScript runs. Inventory counters start at zero. Firestore only displays the current account's existing records and never seeds examples; no existing records are deleted.
+
+A new authenticated account can use Roni but has no store identity until a name is explicitly entered. Reset the local store-name preview when accounts change, and keep blank name labels hidden. The existing name form remains a local preview; persisted store-profile creation is future work. DOM tests cover the initial empty HTML and the signed-in state without a configured name, alongside dynamic inventory, search and checkout rendering.
+
 ## 2026-11-15 — Authentication-aware sidebar
 
 Replace the sidebar store identity and Roni card with the Google sign-in button while signed out. Both authenticated elements are hidden in the initial HTML to avoid flashing before Firebase restores the session. Reuse the existing login handler and keep a single sign-in button. Restore the two elements after sign-in, hide them on sign-out, and stop any voice session when the authenticated account changes. Block voice connection without a confirmed session.

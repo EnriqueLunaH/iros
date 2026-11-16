@@ -17,7 +17,11 @@ export function initCatalog({ showFeedback }) {
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
     onChange(state) {
-      if (accountId !== state.user?.uid) { operation = null; confirm.hidden = dismiss.hidden = true; changes.replaceChildren(); }
+      if (accountId !== state.user?.uid) {
+        operation = null; confirm.hidden = dismiss.hidden = true; changes.replaceChildren();
+        document.body.dataset.configuredStoreName = '';
+        const name = document.querySelector('#store-name'); if (name) name.value = '';
+      }
       accountId = state.user?.uid;
       updateSidebarSession(document, !!state.user);
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));

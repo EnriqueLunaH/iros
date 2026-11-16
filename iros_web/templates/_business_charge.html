@@ -10,13 +10,15 @@
   <section class="seller-card p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="charge-products-title">
     <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">PRODUCTOS DISPONIBLES</p><h3 id="charge-products-title" class="m-0 fs-3xl fw-400 tracking-tight">Agregar al carrito</h3></div><label class="d-flex ai-center gap-md p-lg bg-white rounded-xl reference-border border-solid border-subtle min-w-0">{{ icon('search') }}<span class="sr-only">Buscar producto</span><input id="charge-search" type="search" placeholder="Buscar producto" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-lg fw-600 {{ focus }}"></label></header>
     <div id="charge-products" class="d-grid grid-cols-1 sm-grid-cols-2 xl-grid-cols-3 gap-lg">
-    {% for product in products %}
+    <template id="charge-product-template">
+    {% for product in [product_template] %}
       <article data-charge-product="{{ loop.index0 }}" class="charge-product position-relative bg-white border-2 border-solid border-subtle p-lg d-flex fd-col gap-xl">
         <span data-charge-badge hidden class="position-absolute inset-t-0 inset-e-0 rounded-full border-2 border-solid border-subtle bg-warning px-sm py-xs business-mono fw-600"></span>
         <button data-add-product="{{ loop.index0 }}" type="button" aria-label="Agregar {{ product.name }}" class="d-flex ai-start gap-md p-0 border-0 bg-transparent text-start text-main cursor-pointer {{ focus }}"><span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span><span><span class="d-block fs-lg fw-600 lh-1-25">{{ product.name }}</span><span data-charge-available class="d-block mt-sm fs-sm text-muted">{{ product.stock }} disponibles</span></span></button>
         <div class="d-flex ai-center jc-between gap-sm mt-auto"><span class="business-mono fw-600">{{ money(product.price) }}</span><div data-card-quantity hidden class="d-flex ai-center gap-sm"><button type="button" data-charge-delta="-1" data-index="{{ loop.index0 }}" aria-label="Quitar {{ product.name }}" class="{{ control }}">{{ icon('minus') }}</button><span data-card-count class="business-mono fw-600"></span><button type="button" data-charge-delta="1" data-index="{{ loop.index0 }}" aria-label="Añadir {{ product.name }}" class="{{ control }}">{{ icon('plus') }}</button></div></div>
       </article>
     {% endfor %}
+    </template>
     </div><p id="charge-search-empty" hidden class="text-muted">No hay productos que coincidan con tu búsqueda.</p>
   </section>
   <section id="charge-order" class="seller-card p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="charge-order-title">

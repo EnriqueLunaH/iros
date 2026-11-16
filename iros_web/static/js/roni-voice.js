@@ -1,5 +1,7 @@
 import { getToken } from '@firebase/app-check';
-import { getLiveGenerativeModel, ResponseModality, startAudioConversation } from '@firebase/ai';
+import { startAudioConversation } from '@firebase/ai';
+import { getAuth } from '@firebase/auth';
+import { connectVoiceRelay } from './voice-relay.mjs';
 import { getFirebaseContext } from './firebase-client.js';
 import { initNano } from './roni-nano.js';
 import { initCatalog } from './catalog-ui.js';
@@ -11,7 +13,6 @@ const feedback = document.querySelector('#command-feedback');
 const showFeedback = createRoniToast(document.querySelector('#roni-toast'), feedback, document.querySelector('#roni-toast-close'));
 const form = document.querySelector('#roni-command-form');
 const command = document.querySelector('#roni-command');
-let model;
 let connectionTimer;
 let readyTimer;
 let signedIn = false;
@@ -42,19 +43,12 @@ const voice = new VoiceSession({
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
       throw { userMessage: 'Abre Business en Chrome con HTTPS o localhost para utilizar la voz y el micrófono.' };
     }
-    if (!model) {
-      const { ai, appCheck, config } = await getFirebaseContext();
-      await getToken(appCheck);
-      model = getLiveGenerativeModel(ai, {
-        model: config.model,
-        systemInstruction: 'Eres Roni, asistente de voz de IROS Business para vendedores. Habla en español de México, con tono cálido y respuestas breves. Esta es la primera prueba de conversación. No tienes herramientas, acceso al inventario ni permisos para crear, consultar, editar o eliminar productos. No afirmes haber realizado operaciones ni inventes datos de la tienda. Si piden gestionar productos, explica que esa función llegará después. Puedes conversar y explicar cómo ayudarás a gestionar una tienda.',
-        generationConfig: {
-          responseModalities: [ResponseModality.AUDIO],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
-        },
-      });
-    }
-    return model.connect();
+    const { app, appCheck } = await getFirebaseContext();
+    const user = getAuth(app).currentUser;
+    if (!user) throw { userMessage: 'Inicia sesión para hablar con Roni.' };
+    const [authToken, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, true)]);
+    if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: 'La cuenta cambió. Vuelve a conectar a Roni.' };
+    return connectVoiceRelay({ authToken, appCheckToken: attestation.token });
   },
   startAudio: startAudioConversation,
   onChange(state, error) {
@@ -106,9 +100,9 @@ form.addEventListener('submit', async event => {
 // The SDK consumes receive() exclusively. Watch its public lifetime flags instead.
 setInterval(() => {
   if (voice.state === 'active' && (voice.session?.isClosed || !voice.session?.inConversation)) {
-    void voice.fail({ userMessage: 'La sesión de voz terminó. Puedes volver a conectar a Roni.' }, voice.version);
+    void voice.fail(voice.session?.lastError || { userMessage: 'La sesión de voz terminó. Puedes volver a conectar a Roni.' }, voice.version);
   } else if (voice.state === 'ready' && voice.session?.isClosed) {
-    void voice.stop();
+    void voice.fail(voice.session?.lastError || { userMessage: 'La sesión de voz terminó. Puedes volver a conectar a Roni.' }, voice.version);
   }
 }, 1000);
 window.addEventListener('pagehide', () => void voice.stop());
