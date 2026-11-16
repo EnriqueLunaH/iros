@@ -31,7 +31,7 @@ El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para ar
 
 ## Límites del prototipo
 
-Business abre directamente Inicio, ajustado a la foto de referencia: resumen de inventario, productos y actividad, con la gráfica de ventas conservada. Productos y Ventas tienen vistas de ejemplo; el resto de opciones está pendiente. No hay autenticación, IA ni persistencia. Los controles de stock solo modifican la página actual. El alcance vigente está en [change-log.md](../change-log.md). Personal sigue en preparación. No se procesan pagos reales.
+Business abre directamente Inicio, ajustado a la foto de referencia: resumen de inventario, productos y actividad, con la gráfica de ventas conservada. Mi tienda, Ventas y Ajustes tienen vistas de ejemplo. Cobrar ofrece una simulación completa de carrito, pasarela, QR ilustrativo y aprobación/rechazo, con stock local; Racha y Privacidad están pendientes. No hay autenticación, IA ni persistencia. Los cambios solo modifican la página actual. El alcance vigente está en [change-log.md](../change-log.md). Personal sigue en preparación. No se procesan pagos reales.
 
 ## Dirección visual y referencias
 

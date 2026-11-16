@@ -59,6 +59,7 @@
  {% elif section == 'store' %}{% include '_business_store.html' %}
  {% elif section == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">EN VIVO</p><h2 class="m-0 fs-4xl fw-600">Actividad</h2></header>{{ activity_list() }}</section>
  {% elif section == 'settings' %}{% include '_business_settings.html' %}
+ {% elif section == 'charge' %}{% include '_business_charge.html' %}
  {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[section] }}</h2><p class="m-0 mt-lg">Esta sección se conectará en la siguiente etapa.</p></section>{% endif %}
  <output id="command-feedback" hidden class="mt-xl p-lg border-2 border-solid border-subtle rounded-xl bg-base" role="status"></output>
  </div></div>
@@ -66,4 +67,4 @@
 </div>
 <script type="application/json" id="business-products">{{ products|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script><script type="module" src="{{ url_for('static', filename='js/business.js') }}"></script>{% if section == 'settings' %}<script type="module" src="{{ url_for('static', filename='js/settings.js') }}"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script><script type="module" src="{{ url_for('static', filename='js/business.js') }}"></script>{% if section == 'settings' %}<script type="module" src="{{ url_for('static', filename='js/settings.js') }}"></script>{% elif section == 'charge' %}<script type="module" src="{{ url_for('static', filename='js/charge.js') }}"></script>{% endif %}{% endblock %}

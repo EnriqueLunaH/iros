@@ -1,5 +1,15 @@
 # IROS landing — Change log
 
+## 2026-11-15 — Simulación completa de Cobrar
+
+`/business/charge` reproduce el recorrido de las seis imágenes: catálogo con búsqueda, tarjetas y cantidades; orden con controles de stock, Vaciar y total; elección entre QR IROS Pay y billetera digital; conexión simulada de 1.2 segundos; QR ilustrativo con referencia y botones para aprobar o rechazar. El indicador verde de espera pulsa con GSAP y se detiene al salir del QR o al activar movimiento reducido. Se mantienen los pasos Carrito, Pasarela y QR visibles.
+
+Los importes se calculan en centavos. El carrito inicia vacío, no permite superar el stock ni continuar vacío y queda bloqueado durante el pago. Volver/cancelar conserva los artículos y cancela el temporizador pendiente. El rechazo abre un diálogo coral y conserva la orden para reintentar con otro método. Aprobar abre un diálogo lima con el importe capturado, descuenta el stock una sola vez y permite iniciar otra venta. Escape cierra el diálogo con la misma transición y se restaura el foco. Los diálogos nativos aíslan el foco; las novedades usan una región de estado y los métodos radios nativos.
+
+La simulación solo vive en la página de Cobrar: recargar o navegar restablece los datos. No conecta pasarelas, IA, banco ni almacenamiento, no escribe en el historial y no procesa dinero. El QR reutiliza el SVG ilustrativo local y no inicia pagos reales. No se agregan dependencias. OSBI cubre composición y controles; el CSS adicional se limita a colores exactos, radios/sombras de referencia, tamaño del QR/diálogo, estados de selección y ocultación semántica frente a las utilidades de display.
+
+Verificación: render e IDs únicos, sintaxis JavaScript y utilidades OSBI. En navegador: dos galletas suman $3.80, rechazo conserva la orden, cambio de método y aprobación dejan 16 unidades y un nuevo carrito vacío; límite de cuatro limonadas, Vaciar, búsqueda vacía y cancelación durante la conexión sin aparición tardía del QR. Escritorio a 1920 px y móvil a 390 px, incluidos los diálogos, sin desbordamiento horizontal de página. Se corrigió durante la revisión un selector de elementos; no se registraron errores nuevos tras recargar con la corrección.
+
 ## 2026-11-15 — Acciones CRUD en el catálogo
 
 La tabla de Mi tienda sigue la nueva referencia: contador de productos, buscador, botón Nuevo producto, SKU bajo el nombre, categoría en etiqueta y columna Acciones con botones de editar y eliminar. Los iconos siguen el SVG existente y la composición utiliza utilidades OSBI, sin CSS adicional. Se mantiene el scroll horizontal en pantallas estrechas.
