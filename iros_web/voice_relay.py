@@ -216,8 +216,12 @@ def register_voice_relay(app):
                     replies = tools.completed()
                     if replies:
                         upstream.send(json.dumps({'toolResponse': {'functionResponses': replies}}))
-                    raw = ws.receive(timeout=0.01)
-                    if raw is not None:
+                    # Drain a bounded batch. Tiny audio worklets can emit 375
+                    # messages/sec; waiting upstream after every packet adds lag.
+                    for index in range(32):
+                        raw = ws.receive(timeout=0.01 if index == 0 else 0)
+                        if raw is None:
+                            break
                         upstream.send(json.dumps(client_message(raw)))
                     try:
                         data = upstream.recv(timeout=0.01)

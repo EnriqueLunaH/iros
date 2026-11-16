@@ -122,6 +122,19 @@ class FakeUpstream:
 
 
 class RelayIntegrationTests(unittest.TestCase):
+    def test_tiny_sdk_audio_packets_do_not_build_seconds_of_backlog(self):
+        remote = FakeUpstream()
+        with patch.object(TokenVerifier, 'verify', return_value=('seller', time.time()+300)), patch('voice_relay.connect', return_value=remote):
+            with connect(self.url, origin=self.origin, close_timeout=1) as ws:
+                self.hello(ws); ws.recv(timeout=3)
+                begin = time.monotonic()
+                # Two seconds of 48kHz/128-sample worklet callbacks.
+                for _ in range(750):
+                    ws.send(json.dumps({'audio': {'mimeType': 'audio/pcm', 'data': 'AAA='}}))
+                ws.send(json.dumps({'text': 'marker'}))
+                self.assertIn('serverContent', json.loads(ws.recv(timeout=2)))
+                self.assertLess(time.monotonic()-begin, 2)
+
     def test_prepare_tool_only_forwards_a_proposal_and_never_writes(self):
         remote = FakeUpstream()
         call = {'id': 'prepare-1', 'name': 'preparar_cambio_producto', 'args': {

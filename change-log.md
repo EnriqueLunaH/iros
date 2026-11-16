@@ -1,5 +1,17 @@
 # IROS landing — Change log
 
+## 2026-11-16 — User-confirmed microphone and voice playback fix
+
+The user confirmed that the audio changes work correctly on their device after retrying Roni. This completes manual acceptance of the capture/playback fix described below, alongside the 46 passing automated checks and the live audio-only probe. Publish the packet batching, explicit browser audio graph, local signal indicators, regression tests and documentation. Keep local diagnostics, generated test speech, environment configuration and credentials excluded from the repository.
+
+## 2026-11-16 — Investigate silent voice sessions and microphone transport latency
+
+Investigated the user's active-session indicator without audible responses or apparent microphone recognition. The indicator previously meant that permission/audio setup returned, not that samples were being captured or played. Inspected the installed SDK: its worklet emits a packet per 128-sample render quantum (about 375 packets/second at 48 kHz), while the relay waited for upstream output after forwarding each packet. A regression with 750 tiny packets detects the old one-packet loop's multi-second backlog and passes with bounded batch draining. Earlier live probes used text plus silent PCM, so they did not validate spoken input.
+
+Replace the browser audio helper with an explicit audio graph: microphone, capture worklet, muted gain and destination. Request a 16 kHz AudioContext, aggregate into 100 ms/1600-sample PCM packets, preserve 24 kHz output scheduling and interruption handling, enable echo cancellation/noise suppression, and release tracks/context/object URLs on stop or failure. Avoid monitoring the microphone through speakers. This also removes reliance on the SDK's disconnected capture worklet output. The sidebar now reflects actual packet capture, signal detection and context state; missing/stalled capture fails visibly after six seconds. These diagnostics remain local, without recording audio or device identifiers.
+
+Validation: 22 JavaScript voice tests and 24 Python voice/config/catalog tests pass, including the actual worklet aggregation, graph connections, output scheduling, cleanup and relay overload regression. A 24-second live audio-only probe using generated synthetic speech and no text instruction produced one matching creation proposal and 46 audio parts without a session error; no product was approved or written. Diagnostic account verification was isolated and test attestation was temporary; production authentication was unchanged. The user subsequently confirmed the correction works on their device. Rebuilt the bundle and refreshed the local server after checks.
+
 ## 2026-11-16 — Voice product proposals with explicit confirmation
 
 Add `preparar_cambio_producto` to Live alongside read-only queries. It only forwards one proposal to the signed-in browser and tells the model that review is pending. The shared catalog UI validates/resolves the product and shows create, before/after edit or archive details. No model tool can commit a write; spoken agreement does not replace the explicit action button. Existing Firestore ownership rules, revision checks and the authenticated write path remain authoritative.

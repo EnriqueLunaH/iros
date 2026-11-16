@@ -1,5 +1,5 @@
 import { getToken } from '@firebase/app-check';
-import { startAudioConversation } from '@firebase/ai';
+import { startVoiceAudio } from './voice-audio.mjs';
 import { getAuth } from '@firebase/auth';
 import { connectVoiceRelay } from './voice-relay.mjs';
 import { getFirebaseContext } from './firebase-client.js';
@@ -15,6 +15,7 @@ const form = document.querySelector('#roni-command-form');
 const command = document.querySelector('#roni-command');
 let connectionTimer;
 let readyTimer;
+let activeSince = 0;
 let signedIn = false;
 
 function errorText(error) {
@@ -63,7 +64,7 @@ const voice = new VoiceSession({
       },
     });
   },
-  startAudio: startAudioConversation,
+  startAudio: startVoiceAudio,
   onChange(state, error) {
     clearTimeout(connectionTimer);
     clearTimeout(readyTimer);
@@ -86,6 +87,7 @@ const voice = new VoiceSession({
     }
     if (state === 'stopping' || state === 'error') catalog.cancelVoice();
     if (state === 'active') showFeedback('Roni está conectada. Consulta tu catálogo o pide un cambio y confirma la propuesta en pantalla.');
+    if (state === 'active') activeSince = Date.now();
     if (state === 'error') showFeedback(errorText(error));
   },
 });
@@ -113,6 +115,18 @@ form.addEventListener('submit', async event => {
 
 // The SDK consumes receive() exclusively. Watch its public lifetime flags instead.
 setInterval(() => {
+  if (voice.state === 'active' && voice.session?.audioStats) {
+    const stats = voice.session.audioStats;
+    document.querySelector('#roni-mic-status').textContent = stats.context !== 'running'
+      ? 'Audio pausado por el navegador. Vuelve a conectar.'
+      : !stats.captured ? 'Comprobando la señal del micrófono…'
+      : stats.signal ? 'Señal de micrófono detectada · enviando voz'
+      : 'Micrófono activo · sin voz detectada';
+    if (Date.now() - (stats.lastCapture || activeSince) > 6000) {
+      void voice.fail({ userMessage: 'El micrófono tiene permiso, pero no está entregando audio. Revisa el dispositivo de entrada y vuelve a conectar.' }, voice.version);
+      return;
+    }
+  }
   if (voice.state === 'active' && (voice.session?.isClosed || !voice.session?.inConversation)) {
     void voice.fail(voice.session?.lastError || { userMessage: 'La sesión de voz terminó. Puedes volver a conectar a Roni.' }, voice.version);
   } else if (voice.state === 'ready' && voice.session?.isClosed) {
