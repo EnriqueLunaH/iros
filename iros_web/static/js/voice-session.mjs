@@ -1,0 +1,73 @@
+// Owns session lifetime independently of the dashboard and Firebase transport.
+export class VoiceSession {
+  constructor({ connect, startAudio, onChange }) {
+    Object.assign(this, { connectModel: connect, startAudio, onChange });
+    this.state = 'idle';
+    this.version = 0;
+  }
+
+  update(state, error) {
+    this.state = state;
+    this.onChange(state, error);
+  }
+
+  async release(session, controller) {
+    try { await controller?.stop(); }
+    finally { await session?.close(); }
+  }
+
+  async fail(error, version) {
+    if (version !== this.version) return;
+    await this.stop();
+    this.update('error', error);
+  }
+
+  async connect() {
+    if (!['idle', 'error'].includes(this.state)) return;
+    const version = ++this.version;
+    this.update('connecting');
+    try {
+      const session = await this.connectModel();
+      if (version !== this.version) { await session.close(); return; }
+      this.session = session;
+      this.update('ready');
+    } catch (error) { await this.fail(error, version); }
+  }
+
+  async start() {
+    if (this.state !== 'ready') return;
+    const version = this.version;
+    const session = this.session;
+    this.update('starting');
+    try {
+      // Called directly by the second click, preserving browser audio activation.
+      const controller = await this.startAudio(session);
+      if (version !== this.version) {
+        await this.release(session, controller);
+        return;
+      }
+      this.controller = controller;
+      this.update('active');
+      await session.send('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business, y pregunta en qué puedes ayudar. Aclara que por ahora solo conversamos y no cambias productos.', true);
+    } catch (error) { await this.fail(error, version); }
+  }
+
+  async send(text) {
+    if (this.state !== 'active') return false;
+    const version = this.version;
+    try {
+      await this.session.send(text, true);
+      return true;
+    } catch (error) { await this.fail(error, version); return false; }
+  }
+
+  async stop() {
+    ++this.version;
+    const { session, controller } = this;
+    this.session = this.controller = null;
+    this.update('stopping');
+    try { await this.release(session, controller); }
+    catch { /* Cleanup still closes the socket when audio shutdown fails. */ }
+    this.update('idle');
+  }
+}

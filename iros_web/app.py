@@ -1,15 +1,43 @@
 """IROS demo and seller workspace. All sales shown are illustrative."""
 
-from flask import Flask, abort, redirect, render_template, url_for
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
 from business_demo import dashboard_data
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    load_dotenv(Path(__file__).with_name(".env"))
+    # Only these public Firebase web settings may reach the browser.
+    for key in ("FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID",
+                "FIREBASE_APP_ID", "FIREBASE_APP_CHECK_SITE_KEY",
+                "FIREBASE_APP_CHECK_DEBUG", "FIREBASE_LIVE_MODEL"):
+        app.config[key] = os.getenv(key, "")
     if test_config:
         app.config.update(test_config)
     OSBI(app)
+
+    @app.get("/business/voice-config")
+    def business_voice_config():
+        local = request.host.split(":")[0] in {"localhost", "127.0.0.1"}
+        debug = local and app.config["FIREBASE_APP_CHECK_DEBUG"].lower() != "false"
+        fields = {"apiKey": "FIREBASE_API_KEY", "authDomain": "FIREBASE_AUTH_DOMAIN",
+                  "projectId": "FIREBASE_PROJECT_ID", "appId": "FIREBASE_APP_ID"}
+        missing = [key for name, key in fields.items()
+                   if name != "authDomain" and not app.config[key]]
+        if not debug and not app.config["FIREBASE_APP_CHECK_SITE_KEY"]:
+            missing.append("FIREBASE_APP_CHECK_SITE_KEY")
+        return {
+            "firebase": {name: app.config[key] for name, key in fields.items()},
+            "appCheckSiteKey": app.config["FIREBASE_APP_CHECK_SITE_KEY"],
+            "appCheckDebug": debug,
+            "model": app.config["FIREBASE_LIVE_MODEL"] or "gemini-3.1-flash-live-preview",
+            "missing": missing,
+        }, 200, {"Cache-Control": "no-store"}
 
     @app.get("/")
     def index():

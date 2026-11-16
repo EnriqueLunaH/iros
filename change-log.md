@@ -1,5 +1,17 @@
 # IROS landing — Change log
 
+## 2026-11-15 — Initial Roni voice integration in Business
+
+Integrate Gemini Live through Firebase AI Logic across Business views. Connect opens the session; Start voice requests microphone access and triggers a short Spanish greeting with the Kore voice. The second click preserves browser audio activation. Sellers can speak or send text from the existing command bar to receive spoken responses. End, Cancel, tab hiding, and navigation release audio and close the session. Handle late results after cancellation, disconnected sessions, denied permissions, and connection timeouts. Real connection states replace the visual listening placeholder. Catalog commands still do not execute operations.
+
+Flask loads public Firebase Web App settings from `.env` through an explicit allowlist. App Check supports browser-generated debug tokens only on localhost and reCAPTCHA Enterprise on deployed domains. Add `.env.example` and instructions for manually registering a debug token in Firebase Console. No Gemini API keys, administrator credentials, or debug tokens are committed or embedded in the client. The default model is configurable and uses `gemini-3.1-flash-live-preview`. Product CRUD tools, authentication, persistence, and audio recording remain out of scope. Local hybrid inference required by the hackathon remains future work; Live runs in the cloud.
+
+Pin the three official Firebase modules and ship a local ESM bundle of approximately 87 KB with license notices. Flask does not need Node to serve it. The SDK requires Node >=24.12.0 to rebuild; the local build also passed on Node 20.19.6 with an engine warning. Install only the public Firebase modules used by voice, avoiding unused services; npm reports zero vulnerabilities. Add python-dotenv 1.2.1. Reuse OSBI utilities without additional CSS.
+
+Validation: six Node lifecycle tests cover greeting and text, cancelled connections, pending microphone permission cancellation, permission denial, send failure, and cleanup errors. Four unittest cases cover the public configuration allowlist, local versus deployed App Check, missing settings, and Business rendering. The bundle builds, and the Flask test client serves scripts with unique page IDs across all seven Business views. Browser access to the local server timed out, so layout and real Google audio were not verified. Register the browser App Check token and confirm AI Logic configuration before end-to-end audio validation. The development server was subsequently restored in the background; localhost landing, Business, and health checks returned successfully.
+
+References: [Live API](https://firebase.google.com/docs/ai-logic/live-api), [App Check debug](https://firebase.google.com/docs/app-check/web/debug-provider), and [hackathon requirements](https://firebasehybridaihackathon.devpost.com/).
+
 ## 2026-11-15 — Simulación completa de Cobrar
 
 `/business/charge` reproduce el recorrido de las seis imágenes: catálogo con búsqueda, tarjetas y cantidades; orden con controles de stock, Vaciar y total; elección entre QR IROS Pay y billetera digital; conexión simulada de 1.2 segundos; QR ilustrativo con referencia y botones para aprobar o rechazar. El indicador verde de espera pulsa con GSAP y se detiene al salir del QR o al activar movimiento reducido. Se mantienen los pasos Carrito, Pasarela y QR visibles.

@@ -2,10 +2,15 @@
   "name": "iros-web-ui",
   "private": true,
   "scripts": {
+    "build:voice": "esbuild static/js/roni-voice.js --bundle --format=esm --target=es2022 --minify --outfile=static/vendor/roni-voice.js --legal-comments=eof",
+    "test:voice": "node --test tests/voice-session.test.mjs",
     "build:dropdown": "esbuild static/vendor/osbi-components/modules/Dropdown/Dropdown.js --bundle --format=esm --minify --outfile=static/vendor/osbi-dropdown.js --legal-comments=eof"
   },
   "dependencies": {
-    "@floating-ui/dom": "1.7.4"
+    "@floating-ui/dom": "1.7.4",
+    "@firebase/ai": "3.1.0",
+    "@firebase/app": "0.16.6",
+    "@firebase/app-check": "0.13.1"
   },
   "devDependencies": {
     "esbuild": "0.25.8"

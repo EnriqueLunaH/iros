@@ -51,7 +51,7 @@ panel.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === items.at(-1)) {event.preventDefault();items[0].focus();}
 });
 
-// Local interaction only; no persistence, payment or microphone is activated.
+// Local inventory preview. Voice has its own controller and cannot mutate products.
 const products = JSON.parse(document.querySelector('#business-products').textContent);
 document.querySelectorAll('[data-stock-delta]').forEach(button => button.addEventListener('click', () => {
   const index = Number(button.dataset.product);
@@ -73,14 +73,6 @@ const command=document.querySelector('#roni-command');
 document.addEventListener('keydown',event=>{
   if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();command.focus();}
 });
-document.querySelector('#roni-command-form').addEventListener('submit',event=>{
-  event.preventDefault();
-  if (!command.value.trim()) return;
-  const feedback=document.querySelector('#command-feedback');
-  feedback.textContent='La conexión con Roni se habilitará después. Esta pantalla es una demostración visual.';
-  feedback.hidden=false;
-});
-
 const storeName=document.querySelector('#store-name');
 if (storeName) {
   let savedName=storeName.value;
@@ -115,7 +107,7 @@ if (storeName) {
       command.value=action==='create' ? 'Crear un producto' :
         `${action==='edit' ? 'Editar' : 'Eliminar'} el producto ${product.name} (SKU ${product.sku})`;
       command.focus();
-      document.querySelector('#catalog-status').textContent='Instrucción preparada para Roni. La conexión con IA se habilitará después; el catálogo no se ha modificado.';
+      document.querySelector('#catalog-status').textContent='Instrucción preparada para conversar con Roni. La gestión de productos por IA estará disponible después; el catálogo no se ha modificado.';
     });
   });
   const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
