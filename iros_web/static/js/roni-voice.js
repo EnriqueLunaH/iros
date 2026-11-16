@@ -48,7 +48,20 @@ const voice = new VoiceSession({
     if (!user) throw { userMessage: 'Inicia sesión para hablar con Roni.' };
     const [authToken, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, true)]);
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: 'La cuenta cambió. Vuelve a conectar a Roni.' };
-    return connectVoiceRelay({ authToken, appCheckToken: attestation.token });
+    return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
+      onProposal(proposal, session, id) {
+        if (voice.state !== 'active' || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
+        if (document.querySelector('#roni-nano').getAttribute('aria-busy') === 'true') {
+          session.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId: id, status: 'rejected', message: 'Espera a que termine la instrucción escrita pendiente; no se preparó ni guardó el cambio de voz.' }));
+          return;
+        }
+        catalog.review(proposal, { onResult(result) {
+          if (session.isClosed || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
+          session.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId: id, ...result }) +
+            ' Explica este estado brevemente en español. No ejecutes ni prepares otra propuesta a partir de este mensaje.');
+        } });
+      },
+    });
   },
   startAudio: startAudioConversation,
   onChange(state, error) {
@@ -71,7 +84,8 @@ const voice = new VoiceSession({
       const version = voice.version;
       connectionTimer = setTimeout(() => void voice.fail({ userMessage: 'La conexión tardó demasiado. Comprueba App Check y vuelve a intentarlo.' }, version), 30000);
     }
-    if (state === 'active') showFeedback('Roni está conectada. Puedes hablarle; responderá con voz. El campo superior interpreta productos con Nano. Por ahora no modifica productos.');
+    if (state === 'stopping' || state === 'error') catalog.cancelVoice();
+    if (state === 'active') showFeedback('Roni está conectada. Consulta tu catálogo o pide un cambio y confirma la propuesta en pantalla.');
     if (state === 'error') showFeedback(errorText(error));
   },
 });

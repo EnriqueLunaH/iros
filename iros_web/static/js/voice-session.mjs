@@ -48,7 +48,7 @@ export class VoiceSession {
       }
       this.controller = controller;
       this.update('active');
-      await session.send('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business, y pregunta en qué puedes ayudar. Aclara que por ahora solo conversamos y no cambias productos.', true);
+      await session.send('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business. Puedes consultar mi catálogo y preparar propuestas para crear, editar o archivar productos. Los cambios requieren mi confirmación en pantalla. Pregunta en qué puedes ayudar.', true);
     } catch (error) { await this.fail(error, version); }
   }
 

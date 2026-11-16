@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { parseHTML } from 'linkedom';
+import { prepareOperation, assertFresh } from '../static/js/catalog-domain.mjs';
+import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
+import { webcrypto } from 'node:crypto';
+
+const product = { name: 'Americano', sku: 'CAFE', category: 'Bebidas', priceCents: 4500, stock: 20, deleted: false, revision: 1 };
+function fixture() {
+  const ids = ['catalog-login','catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','roni-nano','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
+  const { document } = parseHTML('<html><body>' + ids.map(id => `<div id="${id}"></div>`).join('') + '</body></html>');
+  let handlers, resolve, reject, writes = [];
+  const client = { state: { user: { uid: 'owner' }, records: [structuredClone(product)], ready: true, pending: false },
+    enqueue(op) { assertFresh(op, client.state.records); writes.push(op); return {
+      ack: new Promise((yes, no) => { resolve = yes; reject = no; }), isCurrent: () => !!client.state.user,
+    }; } };
+  const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, prepareOperation,
+    updateSidebarSession, structuredClone, crypto: webcrypto,
+    catalogError: error => error.message, createCatalog(options) { handlers = options; return client; } });
+  const code = readFileSync('static/js/catalog-ui.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');
+  vm.runInContext(code, context);
+  const ui = vm.runInContext('initCatalog({showFeedback(){}})', context);
+  handlers.onChange(client.state);
+  const outcomes = [];
+  return { ui, document, client, writes, outcomes, review: proposal => ui.review(proposal, { onResult: result => outcomes.push(result) }),
+    click: id => document.querySelector(id).click(), resolve: () => resolve(), reject: () => reject(Error('permission-denied')),
+    notify: () => handlers.onChange(client.state) };
+}
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('voice creation previews, waits for a click and speaks success only after Firestore acknowledgement', async () => {
+  const f = fixture();
+  f.review({ action:'create', product:{name:'Latte',price:45,stock:20}, message:'Propuesta' });
+  assert.equal(f.outcomes[0].status,'awaiting_confirmation');
+  assert.equal(f.writes.length,0);
+  assert.equal(f.document.querySelector('#nano-result').hidden,false);
+  f.click('#nano-apply'); f.click('#nano-apply');
+  assert.equal(f.writes.length,1);
+  assert.ok(!f.outcomes.some(r => r.status==='confirmed'));
+  f.resolve(); await flush();
+  assert.equal(f.outcomes.at(-1).status,'confirmed');
+  assert.equal(f.outcomes.at(-1).product.stock,20);
+});
+
+test('voice edits and archives use the existing validated confirmation path', async () => {
+  for(const action of ['update','delete']) {
+    const f = fixture(); f.review({action,product:{sku:'CAFE',...(action==='update'?{price:50}:{})},message:'Propuesta'});
+    assert.equal(f.writes.length,0); f.click('#nano-apply');
+    assert.equal(f.writes[0].after.deleted,action==='delete');
+    f.resolve(); await flush(); assert.equal(f.outcomes.at(-1).action,action);
+  }
+});
+
+test('discarding, disconnecting and changing accounts never write', () => {
+  for(const stop of ['discard','disconnect','account']) {
+    const f=fixture(); f.review({action:'delete',product:{sku:'CAFE'},message:'Propuesta'});
+    if(stop==='discard') f.click('#nano-dismiss');
+    else if(stop==='disconnect') f.ui.cancelVoice();
+    else { f.client.state.user=null; f.notify(); }
+    f.click('#nano-apply'); assert.equal(f.writes.length,0); assert.equal(f.outcomes.at(-1).status,'discarded');
+  }
+});
+
+test('stale records, malformed proposals and denied writes cannot announce success', async () => {
+  const f=fixture(); f.review({action:'update',product:{sku:'CAFE',stock:10},message:'Propuesta'});
+  f.client.state.records[0].revision++; f.click('#nano-apply'); assert.equal(f.writes.length,0);
+  assert.equal(f.outcomes.at(-1).status,'rejected');
+  f.review({action:'delete',product:{sku:'CAFE'},message:'Propuesta'}); f.click('#nano-apply');
+  f.reject(); await flush(); assert.equal(f.outcomes.at(-1).status,'rejected');
+  f.review({action:'create',product:{name:'Incomplete'},message:'Propuesta'});
+  assert.equal(f.outcomes.at(-1).status,'rejected');
+  assert.ok(!f.outcomes.some(r => r.status==='confirmed'));
+});

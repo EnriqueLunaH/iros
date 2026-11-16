@@ -122,6 +122,46 @@ class FakeUpstream:
 
 
 class RelayIntegrationTests(unittest.TestCase):
+    def test_prepare_tool_only_forwards_a_proposal_and_never_writes(self):
+        remote = FakeUpstream()
+        call = {'id': 'prepare-1', 'name': 'preparar_cambio_producto', 'args': {
+            'action': 'create', 'product': {'name': 'Americano', 'price': 45, 'stock': 20}, 'message': 'Propuesta'}}
+        remote.messages.append(json.dumps({'toolCall': {'functionCalls': [call]}}))
+        with patch.object(TokenVerifier, 'verify', return_value=('seller', time.time()+300)), patch(
+                'voice_relay.connect', return_value=remote), patch('voice_catalog.requests.post') as database:
+            with connect(self.url, origin=self.origin, close_timeout=1) as ws:
+                self.hello(ws); ws.recv(timeout=3)
+                proposal = json.loads(ws.recv(timeout=3))
+                self.assertEqual(proposal['proposal']['data'], call['args'])
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                response = next(m for m in remote.sent if 'toolResponse' in m)
+                self.assertEqual(response['toolResponse']['functionResponses'][0]['response']['status'], 'pending_review')
+                database.assert_not_called()
+
+    def test_read_tool_round_trip_uses_verified_owner_and_returns_audio(self):
+        remote = FakeUpstream()
+        remote.messages.append(json.dumps({'toolCall': {'functionCalls': [
+            {'id': 'lookup', 'name': 'consultar_productos', 'args': {'query': 'cafe'}}]}}).encode())
+        original_send = remote.send
+        def send(data):
+            original_send(data)
+            if 'toolResponse' in json.loads(data):
+                remote.messages.append(json.dumps({'serverContent': {'turnComplete': True}}))
+        result = {'status': 'ok', 'products': [{'name': 'Café', 'price': '45.00', 'stock': 20}]}
+        with patch.object(TokenVerifier, 'verify', return_value=('verified-owner', time.time() + 300)), patch(
+                'voice_relay.connect', return_value=remote), patch.object(remote, 'send', side_effect=send), patch(
+                'voice_catalog.read_catalog', return_value=result) as read:
+            with connect(self.url, origin=self.origin, close_timeout=1) as ws:
+                self.hello(ws)
+                self.assertEqual(json.loads(ws.recv(timeout=3)), {'ready': True})
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                self.assertTrue(json.loads(ws.recv(timeout=3))['serverContent']['turnComplete'])
+                read.assert_called_once()
+                self.assertEqual(read.call_args.args[1], 'verified-owner')
+                response = next(m for m in remote.sent if 'toolResponse' in m)
+                self.assertEqual(response['toolResponse']['functionResponses'], [
+                    {'id': 'lookup', 'name': 'consultar_productos', 'response': result}])
+
     def setUp(self):
         self.app = create_app(CONFIG)
         self.server = make_server('127.0.0.1', 0, self.app, threaded=True, request_handler=QuietHandler)
@@ -264,7 +304,7 @@ class RelayIntegrationTests(unittest.TestCase):
             self.assertNotIn('fake-check', args[0])
             self.assertEqual(kwargs['additional_headers']['X-Firebase-AppCheck'], 'fake-check')
             self.assertEqual(remote.sent[0]['setup']['generationConfig']['responseModalities'], ['AUDIO'])
-            self.assertNotIn('tools', remote.sent[0]['setup'])
+            self.assertEqual([f['name'] for f in remote.sent[0]['setup']['tools'][0]['functionDeclarations']], ['consultar_productos', 'preparar_cambio_producto'])
             self.assertTrue(remote.closed)
 
 

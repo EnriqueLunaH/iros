@@ -1,5 +1,21 @@
 # IROS landing — Change log
 
+## 2026-11-16 — Voice product proposals with explicit confirmation
+
+Add `preparar_cambio_producto` to Live alongside read-only queries. It only forwards one proposal to the signed-in browser and tells the model that review is pending. The shared catalog UI validates/resolves the product and shows create, before/after edit or archive details. No model tool can commit a write; spoken agreement does not replace the explicit action button. Existing Firestore ownership rules, revision checks and the authenticated write path remain authoritative.
+
+After a click, the UI reports a confirmed result to the originating voice session only when Firestore acknowledges the write. Rejections, stale targets, missing fields, discard and replacement produce non-success states. Offline pending writes remain pending. Account changes and disconnection clear unconfirmed voice previews; approved writes can complete with the result visible after voice ends. Duplicate proposals cannot create duplicate writes. Busy Nano inference rejects competing voice proposals. Results never transfer to another account or voice session.
+
+Validation: browser confirmation tests exercise creation, editing, archive, click deduplication, delayed acknowledgement, discard, disconnection, account changes, malformed data, stale revisions and rejected writes. Relay integration verifies that the preparation tool forwards a preview without touching Firestore. Existing catalog and audio regressions pass. All 63 checks passed (23 Python voice/config/catalog checks and 40 JavaScript checks). A live Firebase probe generated one creation proposal with the requested price and stock and 40 audio parts, without approving or writing any product. Rebuilt the bundle and refreshed the local server. Manual microphone/real-account confirmation acceptance remains pending.
+
+## 2026-11-16 — Read-only product queries through Roni voice
+
+Add the server-owned `consultar_productos` Live function for the authenticated seller's actual Firestore catalog. Use the existing Firebase ID token and App Check attestation for REST reads, so Firestore ownership rules still enforce access without Admin privileges. Bind the collection path to the verified UID; reject account/path arguments from model calls. Filter archived records and return only product names, SKUs, categories, exact MXN prices and stock. Support accent/case-insensitive name terms, exact SKU, category and availability filters. Read fresh committed records for each call. Distinguish empty results, ambiguity, truncation and unavailable/denied reads.
+
+Keep the voice transport responsive with a bounded worker for catalog queries and cancellation support. Only the read function is declared; the browser cannot submit tool results or model configuration. Update the Spanish system instruction, greeting and connection toast to explain catalog queries and retain confirmation-based written changes through Nano. Product text is treated as untrusted data. Results return at most 20 matches; non-SKU searches scan at most 200 active products and disclose incomplete coverage. Large-catalog search/pagination remains future work.
+
+Validation: 42 checks passed: 22 Python voice/config/catalog tests, 15 browser/audio-helper tests and five Auth/Firestore emulator integration tests. These cover the actual local WebSocket tool-response loop, owner isolation and current values after edits. A real Firebase Live probe invoked the catalog tool once and returned 31 generated audio parts through the JavaScript adapter without a session error; only fictitious diagnostic catalog data was used and no production records were modified. Manual acceptance with the seller's own microphone/catalog remains to be completed. Rebuilt the browser bundle and refreshed the local server after checks.
+
 ## 2026-11-16 — User-confirmed Roni audio playback
 
 The user confirmed that Roni can now be heard after the binary-frame decoding fix. This completes manual acceptance of voice output in the user's browser. Keep the automated regression coverage and the root-cause investigation below as evidence for the transport changes. Include the pending empty initial Business state changes in the same delivery; existing account records remain preserved. Reviewed the release for sensitive data before publishing it to GitHub.

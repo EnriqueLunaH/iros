@@ -3,6 +3,9 @@ import json
 import os
 import unittest
 import uuid
+from unittest.mock import patch
+import requests
+from voice_catalog import read_catalog
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -81,3 +84,30 @@ class CatalogRulesTests(unittest.TestCase):
         self.assertEqual(self.commit(sku)[0], 200)
         code, _ = self.request('DELETE', f'http://{self.firestore}/v1/{self.root}/stores/{self.owner}/products/{sku}', token=self.token)
         self.assertEqual(code, 403)
+
+    def test_voice_reader_uses_owner_rules_and_reads_current_values(self):
+        sku = 'VOICE' + uuid.uuid4().hex[:8].upper()
+        self.assertEqual(self.commit(sku)[0], 200)
+        session = requests.Session()
+        def transport(method):
+            def send(url, **kwargs):
+                self.assertTrue(url.startswith('https://firestore.googleapis.com/'))
+                return session.request(method, url.replace('https://firestore.googleapis.com',
+                                       f'http://{self.firestore}'), **kwargs)
+            return send
+        with patch('voice_catalog.requests.post', side_effect=transport('POST')), patch(
+                'voice_catalog.requests.get', side_effect=transport('GET')):
+            config = {'FIREBASE_PROJECT_ID': self.project}
+            result = read_catalog(config, self.owner, self.token, 'fake-app-check', {'sku': sku})
+            self.assertEqual(result['products'][0]['price'], '45.00')
+            _, document = self.read(sku, self.token)
+            self.assertEqual(self.commit(sku, revision=2, old=document['fields'],
+                                        extras={'priceCents': {'integerValue': '5000'}})[0], 200)
+            fresh = read_catalog(config, self.owner, self.token, 'fake-app-check', {'sku': sku})
+            self.assertEqual(fresh['products'][0]['price'], '50.00')
+            listed = read_catalog(config, self.owner, self.token, 'fake-app-check', {})
+            self.assertTrue(any(p['sku'] == sku for p in listed['products']) or listed['moreMatches'])
+            for query in ({}, {'sku': sku}):
+                with self.assertRaises(ValueError):
+                    read_catalog(config, self.owner, self.other_token, 'fake-app-check', query)
+        session.close()

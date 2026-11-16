@@ -15,13 +15,14 @@ function relayError(code) {
   return { code: `voice/${code}`, userMessage: messages[code] || 'No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.' };
 }
 
-export function connectVoiceRelay({ authToken, appCheckToken, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
+export function connectVoiceRelay({ authToken, appCheckToken, onProposal, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
   const url = new URL('/business/voice/live', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return new Promise((resolve, reject) => {
     const socket = new WebSocketClass(url.href);
     let settled = false;
     let incoming = Promise.resolve();
+    const proposals = new Set();
     const session = new RelaySession(socket);
     const timer = setTimeout(() => session.finish(relayError('connection-failed')), 25000);
     session.onFinish = error => {
@@ -48,6 +49,11 @@ export function connectVoiceRelay({ authToken, appCheckToken, location = globalT
           settled = true;
           clearTimeout(timer);
           resolve(session);
+        } else if (message.proposal) {
+          const { id, data } = message.proposal;
+          if (typeof id !== 'string' || proposals.has(id)) return;
+          proposals.add(id);
+          onProposal?.(data, session, id);
         } else if (message.serverContent) {
           const content = message.serverContent;
           const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || []).map(part => ({

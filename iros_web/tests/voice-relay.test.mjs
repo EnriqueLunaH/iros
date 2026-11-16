@@ -12,13 +12,24 @@ class Socket {
   binary(value) { return this.onmessage({ data: new Blob([JSON.stringify(value)], { type: 'application/json' }) }); }
   close() { this.readyState = 3; this.onclose?.(); }
 }
-function fixture() {
+function fixture(options = {}) {
   const pending = connectVoiceRelay({ authToken: 'fake-auth', appCheckToken: 'fake-check',
-    location: new URL('https://iros.example/business'), WebSocketClass: Socket });
+    location: new URL('https://iros.example/business'), WebSocketClass: Socket, ...options });
   const socket = Socket.latest;
   socket.open();
   return { pending, socket };
 }
+
+test('proposal events reach the review callback once and never write or acknowledge success', async () => {
+  const received=[];
+  const {pending,socket}=fixture({onProposal:(data,session,id)=>received.push({data,session,id})});
+  await socket.message({ready:true}); const session=await pending;
+  const proposal={id:'call-1',data:{action:'delete',product:{sku:'CAFE'},message:'Propuesta'}};
+  await socket.message({proposal}); await socket.message({proposal});
+  assert.equal(received.length,1); assert.equal(received[0].session,session);
+  assert.equal(socket.sent.length,1); // Credentials only; no implicit confirmation.
+  session.close();
+});
 
 test('credentials use only the first frame; audio and text use the same-origin socket', async () => {
   const { pending, socket } = fixture();

@@ -14,11 +14,13 @@ export function initCatalog({ showFeedback }) {
   let operation = null;
   let accountId = null;
   let inFlight = false;
+  let completion = null;
+  const report = (callback, result) => { try { callback?.(result); } catch { /* Voice may have disconnected; catalog results still stand. */ } };
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
     onChange(state) {
       if (accountId !== state.user?.uid) {
-        operation = null; confirm.hidden = dismiss.hidden = true; changes.replaceChildren();
+        clear();
         document.body.dataset.configuredStoreName = '';
         const name = document.querySelector('#store-name'); if (name) name.value = '';
       }
@@ -40,20 +42,25 @@ export function initCatalog({ showFeedback }) {
   });
   login.addEventListener('click', () => { void catalog.login().catch(error => showFeedback(catalogError(error))); });
   logout.addEventListener('click', () => { void catalog.logout().catch(error => showFeedback(catalogError(error))); });
-  function clear() {
+  function clear(notify = true) {
+    const callback = completion;
+    completion = null;
     operation = null;
     confirm.hidden = dismiss.hidden = true;
     changes.replaceChildren();
+    if (notify) report(callback, { status: 'discarded', message: 'Propuesta descartada o reemplazada. No se guardó.' });
   }
   dismiss.addEventListener('click', () => {
     clear(); label.textContent = 'PROPUESTA DESCARTADA'; note.textContent = 'No se aplicó ningún cambio.';
   });
   confirm.addEventListener('click', () => {
     if (!operation || inFlight) return;
+    const approved = operation;
+    const callback = completion;
     try {
       const queued = catalog.enqueue(operation);
       inFlight = true;
-      clear();
+      clear(false);
       logout.disabled = true;
       label.textContent = 'CAMBIO ENVIADO · PENDIENTE';
       note.textContent = 'El cambio se verá en el catálogo mientras Firebase confirma. Si no hay internet, quedará pendiente en esta pestaña.';
@@ -61,13 +68,23 @@ export function initCatalog({ showFeedback }) {
         if (!queued.isCurrent()) return;
         label.textContent = 'CAMBIO CONFIRMADO'; note.textContent = 'Firestore confirmó el cambio.';
         showFeedback('Cambio guardado en tu catálogo.');
+        report(callback, { status: 'confirmed', action: approved.action, product: {
+          name: approved.after.name, sku: approved.after.sku, price: approved.after.priceCents / 100,
+          stock: approved.after.stock, archived: approved.after.deleted,
+        }, message: 'Firestore confirmó el cambio aprobado en pantalla.' });
       }).catch(error => {
         if (!queued.isCurrent()) return;
         label.textContent = 'CAMBIO RECHAZADO';
         note.textContent = 'No se confirmó el cambio. El catálogo vuelve al estado autorizado; genera una nueva propuesta.';
         showFeedback(catalogError(error));
+        report(callback, { status: 'rejected', message: 'Firestore rechazó el cambio. No se confirmó.' });
       }).finally(() => { inFlight = false; logout.disabled = catalog.state.pending; });
-    } catch (error) { showFeedback(catalogError(error)); }
+    } catch (error) {
+      clear(false);
+      note.textContent = catalogError(error);
+      report(callback, { status: 'rejected', message: catalogError(error) });
+      showFeedback(catalogError(error));
+    }
   });
   document.addEventListener('iros:stock-change', event => {
     try {
@@ -83,14 +100,26 @@ export function initCatalog({ showFeedback }) {
   return {
     get busy() { return inFlight; },
     clear,
-    review(proposal) {
+    cancelVoice() { if (completion) clear(); },
+    review(proposal, { onResult } = {}) {
+      if (inFlight) { report(onResult, { status: 'rejected', message: 'Espera a que Firestore confirme el cambio pendiente.' }); return; }
       clear();
+      completion = onResult || null;
+      if (onResult) {
+        document.querySelector('#roni-nano').open = true;
+        document.querySelector('#nano-result').hidden = false;
+        document.querySelector('#nano-proposal-title').textContent = 'Propuesta por voz';
+        document.querySelector('#nano-proposal-fields').replaceChildren();
+        document.querySelector('#nano-proposal-request').textContent = 'Solicitud de voz · revisa antes de confirmar';
+      }
       label.textContent = 'PROPUESTA · SIN APLICAR';
       if (!catalog.state.user || !catalog.state.ready) {
         note.textContent = 'Inicia sesión y espera a que cargue tu catálogo para consultar o aplicar esta propuesta. Después vuelve a enviarla.';
+        report(completion, { status: 'rejected', message: note.textContent }); completion = null;
         return;
       }
       try {
+        if (onResult && !['create', 'update', 'delete'].includes(proposal?.action)) throw new Error('La voz solo puede proponer crear, editar o archivar un producto.');
         operation = prepareOperation(proposal, catalog.state.records);
         if (operation.action === 'read') {
           label.textContent = 'CONSULTA DEL CATÁLOGO';
@@ -109,7 +138,13 @@ export function initCatalog({ showFeedback }) {
         confirm.hidden = dismiss.hidden = false;
         confirm.disabled = inFlight;
         note.textContent = 'Revisa los datos y confirma para guardar. Puedes descartar la propuesta.';
-      } catch (error) { operation = null; note.textContent = error.message; }
+        report(completion, { status: 'awaiting_confirmation', message: line.textContent + ' Pulsa el botón en pantalla para confirmar. Nada guardado todavía.' });
+        report(completion, { status: 'awaiting_confirmation', message: line.textContent + ' Revisa y pulsa confirmar en pantalla; todavía no se guardó.' });
+        if (onResult) confirm.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      } catch (error) {
+        operation = null; note.textContent = error.message;
+        report(completion, { status: 'rejected', message: error.message }); completion = null;
+      }
     },
   };
 }
