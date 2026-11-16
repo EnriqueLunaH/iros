@@ -30,21 +30,78 @@ El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para ar
 - Layout adaptable a móvil, tablet y escritorio.
 - Roni in Business: Gemini Live through Firebase AI Logic, Spanish greetings and spoken responses, microphone input, and text input. The conversation has no tools or catalog access.
 
+## Authenticated product catalog
+
+Product proposals can now be confirmed and saved to Cloud Firestore. The first MVP has **one owner per store**: a signed-in user's Firebase UID is their store ID, and product documents live at `stores/{uid}/products/{SKU}`. This is not a multi-employee membership system yet. The model receives only the written instruction, never account credentials or the full catalog. Application code resolves the target from the owner's actual snapshot and validates the operation; Firestore rules independently enforce ownership, field types, allowed fields, integer prices in cents, stock bounds and revision increments.
+
+The current development project now has its default Standard/Native Firestore database in **us-central1 (Iowa)** and the included owner-only rules deployed. Google sign-in is enabled and `localhost` is authorized. Use `http://localhost:5001/business` for the real-account test; `127.0.0.1` is not currently an authorized Authentication domain. For another project, complete this setup:
+
+1. In **Firebase Console → Authentication → Sign-in method**, enable **Google** and select the support email requested by Firebase. In **Settings → Authorized domains**, add the localhost host you use if it is not already allowed. `FIREBASE_AUTH_DOMAIN` in `.env` must be the Web App's Firebase authentication domain.
+2. Create the project's **Cloud Firestore default database**, using Standard edition / Native mode. Keep access restricted; do not use open test rules.
+3. Review `firestore.rules` and deploy it to the intended Firebase project. From `iros_web`, run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. If the project already has other Firestore collections, merge the product rules into its existing policy first: this file grants only the catalog path and denies everything else. No cloud rules are deployed automatically by the app.
+4. Open Business and click **Iniciar sesión con Google**. The catalog starts empty for a new account; illustrative seed products are not copied into the user's store.
+5. Use the top command bar, review the result and click **Crear producto**, **Guardar cambios**, or **Confirmar eliminación**. **Descartar** never writes to Firestore. The sidebar remains dedicated to cloud voice conversation.
+
+Examples:
+
+- `Crea un café americano a 45 pesos con 20 unidades` → review the generated SKU and default category, then create.
+- `Consulta todos mis productos` → display actual catalog records without a write.
+- `Cambia el precio del producto con SKU CAFE a 50 pesos` → review before/after, then save.
+- `Cambia el nombre del producto con SKU CAFE a Café grande` → preserve the SKU while renaming.
+- `Elimina el producto con SKU CAFE` → confirm archival. The record remains with `deleted: true` and disappears from catalog and checkout. Restore/archive management is future work.
+
+Target resolution uses exact SKU or accent-insensitive full name, never an automatic fuzzy match. Ambiguous names require a SKU. Updates carry the observed revision; confirmation rejects stale local snapshots, and server rules reject a concurrent stale write. New SKUs cannot overwrite existing or archived products. Clicks on the quantity controls use the same validated write path.
+
+The UI distinguishes pending writes from cloud confirmation. Firestore's in-memory cache can queue writes while the page remains open; browser disk persistence and offline reload are not enabled on shared devices. Do not close a tab with pending writes: the app warns before leaving and prevents sign-out until they settle. Server rejection rolls back the optimistic snapshot. Authentication uses Firebase's browser session persistence. Initial cloud setup, first sign-in and loading the catalog require connectivity.
+
+Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout still simulates payment and deducts stock only within that simulation; it cannot change confirmed Firestore stock or process real payments. A material catalog change clears an in-progress simulated cart so it can be reviewed again. Inventory movements and payment settlement remain future backend work.
+
+Tests:
+
+```powershell
+npm run test:catalog
+npm run test:catalog-ui
+npm run test:nano
+npm run test:voice
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
+firebase --project demo-iros-catalog emulators:exec --only auth,firestore ".venv\Scripts\python.exe -m unittest discover -s tests -p test_catalog_rules.py"
+```
+
+The rule tests run exclusively against local Auth/Firestore emulators with a `demo-` project and fictitious accounts. They exercise ownership, rejected foreign/anonymous access, invalid values, stale revisions, archival, and rejected hard deletion. Use a Java version supported by your Firebase CLI. Node >=24.12 remains the supported build target for the AI SDK. A pinned gRPC override resolves a known transitive audit finding in Firestore's unused Node transport; the browser bundle does not use gRPC.
+
+## Product proposals with Gemini Nano and cloud fallback
+
+The top command bar always sends written product instructions to Nano through Firebase hybrid inference. The sidebar Roni card controls the separate Gemini Live voice conversation. There is no Products/Voice selector. Product interpretation does not require an active Live session. Enter one instruction, such as `Crea un café americano a 45 pesos con 20 unidades`, and press **Enviar**. The preview shows the proposed action, extracted fields, missing required data, the real target and before/after values, and the inference source reported by Firebase. Signed-in users can resolve these proposals against their catalog and confirm changes; interpreting an instruction alone never performs a write.
+
+The **Roni · IA para productos** panel offers:
+
+- **Automático · Preferir Nano**: Firebase `PREFER_ON_DEVICE`; uses Nano when ready and eligible, otherwise the configured cloud model. Instructions can leave the device in this mode. Click **Preparar Nano** first to download it; automatic interpretation does not initiate a large download.
+- **Solo local · Nano**: Firebase `ONLY_ON_DEVICE`, with no application fallback to the cloud. Unsupported devices fail explicitly. A first model download still needs internet.
+- **Solo nube · Gemini**: Firebase `ONLY_IN_CLOUD`, useful for comparison. `FIREBASE_TEXT_MODEL` defaults to `gemini-3.5-flash-lite` and is independent of the Live voice model.
+
+To test on-device inference, use updated **Chrome on Desktop (139+)**. Follow the [Firebase Chrome setup instructions](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started): enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` when required, restart Chrome, open Business, and click **Preparar Nano**. The SDK displays download progress. Hardware and Spanish language availability are checked using the Prompt API. A browser with cloud voice support does not necessarily support Nano; Brave is not the supported validation target.
+
+For offline verification: load Business online, prepare Nano, choose **Solo local**, disconnect the network, and submit an instruction. The preview must report **Respondió Nano · Local**, derived from `response.inferenceSource`, not from the selected mode. Keep the page open: offline reload and application caching are not implemented. Restore connectivity and compare with **Solo nube**; use DevTools Network to verify that only the cloud route sends generation requests. Local interpretation is single-turn; each new instruction must include the complete operation. Live voice continues to use the cloud and cannot execute product proposals yet; confirmed written proposals are handled by the authenticated catalog.
+
+Both routes use a constrained JSON response with the same schema. Application validation rejects unknown operations and fields, invalid numbers, negative or fractional stock, and prices with more than two decimal places. Missing fields remain missing. Treat the preview as model-generated data to review; schema validation does not establish that a product exists or that the model interpreted every instruction correctly. No inventory is sent as model context and no model execution tools are registered; writes run only after the user confirms a validated proposal.
+
+Run `npm run test:nano` for proposal validation tests and `npm run build:voice` to rebuild the shared browser bundle. Firebase initialization and App Check are shared with Live to preserve the existing browser debug token. Local inference is not gated by an explicit App Check token request; cloud requests remain protected by the Firebase SDK.
+
 ## Connect Roni voice
 
 1. In Firebase Console, open **AI Logic**, complete **Gemini Developer API** setup, and enable the APIs requested by the setup wizard. This integration does not need a Gemini API key in the browser or a service account.
 2. Copy `.env.example` to `.env` only if it does not exist. Preserve existing variables and set `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, and `FIREBASE_APP_ID` from your Firebase Web App configuration. Flask also loads this file when running `python app.py`.
 3. For development, open `http://localhost:5001/business` or `http://127.0.0.1:5001/business`. App Check debug mode is enabled only on these hosts, unless `FIREBASE_APP_CHECK_DEBUG=false`.
-4. Click **Conectar a Roni** (Connect Roni). The browser console prints an **App Check debug token**. Register it in **Firebase Console → App Check → your Web App → Manage debug tokens**. Treat this token as a credential and never commit it. Reload Business and reconnect. App Check must be enabled for Firebase AI Logic.
-5. Click **Iniciar voz** (Start voice) and allow microphone access. Roni immediately introduces herself in Spanish. Speak or press Enter in the command bar to send a message; responses use the `Kore` voice. **Terminar voz** (End voice) stops the microphone and closes the session.
+4. Click the **Roni card in the sidebar** to connect (open the navigation menu on mobile). The browser console prints an **App Check debug token**. Register it in **Firebase Console → App Check → your Web App → Manage debug tokens**. Treat this token as a credential and never commit it. Reload Business and reconnect. App Check must be enabled for Firebase AI Logic.
+5. Once the card says **Toca para iniciar voz**, click it again and allow microphone access. Roni immediately introduces herself in Spanish. Speak to Roni; responses use the `Kore` voice. The top command bar remains dedicated to Nano product proposals. Click the Roni card while voice is active to stop the microphone and close the session.
 
-Starting takes two clicks to preserve the browser user gesture required for audio playback. Cancellation also works while connecting or waiting for microphone permission. Hiding the tab, navigating, or reloading closes the session. A connected session that has not started audio expires after one minute. Audio is sent to Google while voice is active. The application does not record audio or save conversations.
+Starting takes two clicks to preserve the browser user gesture required for audio playback. Clicking the card also cancels while connecting or waiting for microphone permission. Notices appear once in a bottom toast, separated from the viewport edge by 24 px plus the safe area. The toast slides in and out, closes after 12 seconds, pauses its timer on hover or focus, and supports manual dismissal. Reduced motion disables the transition. Hiding the tab, navigating, or reloading closes the session. A connected session that has not started audio expires after one minute. Audio is sent to Google while voice is active. The application does not record audio or save conversations.
 
 For deployment, use HTTPS, register the app with **reCAPTCHA Enterprise** in App Check, and set `FIREBASE_APP_CHECK_SITE_KEY`. Debug mode is never enabled on remote domains. Set `FIREBASE_LIVE_MODEL` to select a compatible model; the default is `gemini-3.1-flash-live-preview`. Roni cannot execute product CRUD in this release.
 
 Documentation: [Gemini Live with Firebase AI Logic](https://firebase.google.com/docs/ai-logic/live-api), [App Check development setup](https://firebase.google.com/docs/app-check/web/debug-provider), and [reCAPTCHA Enterprise](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider).
 
-Live voice uses cloud inference. The local hybrid inference feature required by [#BuildHybridAI](https://firebasehybridaihackathon.devpost.com/) remains future work; voice alone does not complete that requirement.
+Live voice uses cloud inference. Product proposals now implement the separate hybrid inference path required by [#BuildHybridAI](https://firebasehybridaihackathon.devpost.com/); the user has verified a local response in Chrome, with the SDK source label and the extracted coffee product fields visible in screenshots. Voice alone does not complete that requirement.
 
 Rebuilding the voice bundle requires Node **24.12 or later**, as specified by the current Firebase modules:
 
@@ -55,11 +112,11 @@ npm run test:voice
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_*.py'
 ```
 
-Only the official `@firebase/app`, `@firebase/app-check`, and `@firebase/ai` modules are installed, with pinned versions. The local bundle includes license notices. Firebase is not loaded from a CDN. `/business/voice-config` exposes only public Web App settings, never cookies, session secrets, or administrator credentials.
+The official `@firebase/app`, `@firebase/app-check`, `@firebase/ai`, `@firebase/auth`, and `@firebase/firestore` modules are installed with pinned versions; linkedom is used only for DOM tests. The local bundle includes license notices. Firebase is not loaded from a CDN. `/business/voice-config` exposes only public Web App settings, never cookies, session secrets, or administrator credentials.
 
 ## Límites del prototipo
 
-Business opens the inventory dashboard with sample products, activity, and a sales chart. My Store, Sales, and Settings contain example views. Checkout simulates a cart, payment provider, illustrative QR, and approval or rejection with local stock; Streak and Privacy remain pending. Roni provides Firebase voice conversation after AI Logic and App Check are configured. Authentication, persistence, and AI product CRUD are not implemented. Catalog changes affect only the current page. See [change-log.md](../change-log.md) for scope. Personal is still in preparation. No real payments are processed.
+Business opens the inventory dashboard with sample products, activity, and a sales chart. My Store, Sales, and Settings contain example views. Checkout simulates a cart, payment provider, illustrative QR, and approval or rejection with local stock; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Voice CRUD, employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Personal is still in preparation. No real payments are processed.
 
 ## Dirección visual y referencias
 

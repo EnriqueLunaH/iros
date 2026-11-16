@@ -23,6 +23,7 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertEqual(response.json['missing'], [])
         self.assertTrue(response.json['appCheckDebug'])
+        self.assertEqual(response.json['textModel'], 'gemini-3.5-flash-lite')
         self.assertNotIn('never-expose-this', response.text)
         self.assertNotIn('private-service-account', response.text)
         self.assertEqual(set(response.json['firebase']), {'apiKey', 'authDomain', 'projectId', 'appId'})
@@ -42,6 +43,9 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn('id="roni-voice-toggle"', response.text)
             self.assertIn('vendor/roni-voice.js', response.text)
+            self.assertIn('id="nano-mode"', response.text)
+            self.assertIn('id="nano-prepare"', response.text)
+            self.assertNotIn('id="roni-command-target"', response.text)
 
 
 if __name__ == '__main__':

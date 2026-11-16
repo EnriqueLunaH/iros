@@ -1,7 +1,7 @@
 {% set control = 'd-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer ' ~ focus %}
 {% set action = 'd-flex ai-center jc-center gap-md w-p100 p-lg rounded-xl reference-border border-solid border-subtle fw-600 fs-lg cursor-pointer ' ~ focus %}
 <header class="d-flex fwx-wrap ai-end jc-between gap-xl mb-2xl">
-  <div><p class="store-kicker d-inline-block business-mono bg-base px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">COBRO QR</p><h2 class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">Cobrar</h2><p class="m-0 mt-md fs-xl fw-600">Arma el carrito, genera el QR y espera la confirmación.</p></div>
+  <div><p class="store-kicker d-inline-block business-mono bg-base px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">COBRO QR</p><h2 class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">Cobrar</h2><p class="m-0 mt-md fs-xl fw-600">Simulación de cobro: usa tu catálogo, sin pagos reales ni cambios de stock en Firestore.</p></div>
   <ol aria-label="Pasos del cobro" class="list-none m-0 p-0 d-flex fwx-wrap gap-sm">
     {% for label in ['Carrito','Pasarela','QR'] %}<li data-charge-step="{{ loop.index0 }}" class="d-flex ai-center gap-sm px-sm py-xs rounded-full border-2 border-solid border-subtle bg-base fw-600"><span class="d-flex ai-center jc-center w-2 h-2 rounded-full bg-black text-inverse business-mono fs-sm">{{ loop.index }}</span>{{ label }}</li>{% endfor %}
   </ol>
@@ -9,7 +9,7 @@
 <div class="d-grid grid-cols-1 lg-grid-cols-3 gap-2xl ai-start">
   <section class="seller-card p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="charge-products-title">
     <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">PRODUCTOS DISPONIBLES</p><h3 id="charge-products-title" class="m-0 fs-3xl fw-400 tracking-tight">Agregar al carrito</h3></div><label class="d-flex ai-center gap-md p-lg bg-white rounded-xl reference-border border-solid border-subtle min-w-0">{{ icon('search') }}<span class="sr-only">Buscar producto</span><input id="charge-search" type="search" placeholder="Buscar producto" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-lg fw-600 {{ focus }}"></label></header>
-    <div class="d-grid grid-cols-1 sm-grid-cols-2 xl-grid-cols-3 gap-lg">
+    <div id="charge-products" class="d-grid grid-cols-1 sm-grid-cols-2 xl-grid-cols-3 gap-lg">
     {% for product in products %}
       <article data-charge-product="{{ loop.index0 }}" class="charge-product position-relative bg-white border-2 border-solid border-subtle p-lg d-flex fd-col gap-xl">
         <span data-charge-badge hidden class="position-absolute inset-t-0 inset-e-0 rounded-full border-2 border-solid border-subtle bg-warning px-sm py-xs business-mono fw-600"></span>

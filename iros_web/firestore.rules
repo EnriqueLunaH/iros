@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The first MVP has one owner per store. A user's UID is their store ID.
+    match /stores/{ownerUid}/products/{sku} {
+      function owner() { return request.auth != null && request.auth.uid == ownerUid; }
+      function valid() {
+        let p = request.resource.data;
+        return p.keys().hasAll(['name','sku','category','priceCents','stock','revision','deleted','createdAt','updatedAt'])
+          && p.keys().hasOnly(['name','sku','category','priceCents','stock','revision','deleted','createdAt','updatedAt'])
+          && p.name is string && p.name.size() > 0 && p.name.size() <= 120
+          && p.category is string && p.category.size() > 0 && p.category.size() <= 120
+          && p.sku == sku && p.sku.matches('^[A-Z0-9_-]{1,32}$')
+          && p.priceCents is int && p.priceCents >= 0 && p.priceCents <= 100000000
+          && p.stock is int && p.stock >= 0 && p.stock <= 1000000
+          && p.revision is int && p.deleted is bool
+          && p.updatedAt == request.time;
+      }
+      allow read: if owner();
+      allow create: if owner() && valid() && request.resource.data.revision == 1
+        && request.resource.data.deleted == false && request.resource.data.createdAt == request.time;
+      allow update: if owner() && valid() && resource.data.deleted == false
+        && request.resource.data.sku == resource.data.sku
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.revision == resource.data.revision + 1;
+      // Delete is archival; the revision and record remain available for conflict checks.
+      allow delete: if false;
+    }
+  }
+}

@@ -1,6 +1,9 @@
-// Self-contained checkout simulation: no gateway, network requests or persistence.
-const products = JSON.parse(document.querySelector('#business-products').textContent);
-const quantities = products.map(() => 0);
+// Checkout simulation uses the live catalog; payment and stock deductions remain local.
+let products = [];
+const cardContainer = document.querySelector('#charge-products');
+const cardTemplate = cardContainer.querySelector('[data-charge-product]').cloneNode(true);
+cardContainer.replaceChildren();
+let quantities = [];
 const $ = selector => document.querySelector(selector);
 const money = cents => `$${(cents / 100).toFixed(2)}`;
 const total = () => products.reduce((sum, p, i) => sum + Math.round(p.price * 100) * quantities[i], 0);
@@ -9,6 +12,8 @@ const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 let phase = 'cart';
 let timer;
 let outcome;
+let suppressResultClose = false;
+let catalogFingerprint;
 let pulse;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -73,7 +78,7 @@ function render() {
 }
 
 function changeQuantity(index, delta) {
-  if (phase !== 'cart') return;
+  if (phase !== 'cart' || !products[index]) return;
   quantities[index] = Math.max(0, Math.min(products[index].stock, quantities[index] + delta));
   // Preserve keyboard focus when rebuilding an order line.
   const active = document.activeElement;
@@ -92,15 +97,16 @@ document.addEventListener('click', event => {
   if (add) changeQuantity(Number(add.dataset.addProduct), 1);
   if (delta) changeQuantity(Number(delta.dataset.index), Number(delta.dataset.chargeDelta));
 });
-$('#charge-search').addEventListener('input', event => {
+function filterProducts() {
   let visible = 0;
   products.forEach((p, i) => {
     const card = document.querySelector(`[data-charge-product="${i}"]`);
-    card.hidden = !normalize(`${p.name} ${p.category}`).includes(normalize(event.target.value));
+    card.hidden = !normalize(`${p.name} ${p.category}`).includes(normalize($('#charge-search').value));
     if (!card.hidden) visible++;
   });
   $('#charge-search-empty').hidden = visible > 0;
-});
+}
+$('#charge-search').addEventListener('input', filterProducts);
 $('#charge-clear').addEventListener('click', () => { quantities.fill(0); render(); $('#charge-status').textContent = 'Carrito vacío.'; });
 $('#charge-continue').addEventListener('click', () => {
   if (!count()) return;
@@ -138,7 +144,7 @@ function result(approved) {
   $('#charge-result-label').textContent = approved ? 'PAGO APROBADO' : 'PAGO RECHAZADO';
   $('#charge-result-title').textContent = approved ? '¡Listo, ya se cobró!' : 'El pago no pasó';
   $('#charge-result-total').textContent = money(amount);
-  $('#charge-result-description').textContent = approved ? `${items} ${items === 1 ? 'artículo vendido' : 'artículos vendidos'}. El stock ya fue actualizado en esta simulación.` : 'El banco rechazó la operación simulada. Puedes intentar de nuevo con otro método.';
+  $('#charge-result-description').textContent = approved ? `${items} ${items === 1 ? 'artículo vendido' : 'artículos vendidos'}. Solo se descontó el stock de esta simulación; tu inventario en Firestore no cambió.` : 'El banco rechazó la operación simulada. Puedes intentar de nuevo con otro método.';
   $('#charge-result-next').textContent = approved ? 'Nuevo cobro' : 'Intentar otra vez';
   dialog.showModal();
 }
@@ -146,9 +152,39 @@ $('#charge-approve').addEventListener('click', () => result(true));
 $('#charge-reject').addEventListener('click', () => result(false));
 $('#charge-result-next').addEventListener('click', () => $('#charge-result').close());
 $('#charge-result').addEventListener('close', () => {
+  if (suppressResultClose) { suppressResultClose = false; return; }
   phase = outcome ? 'cart' : 'gateway'; render();
   $('#charge-status').textContent = outcome ? 'Pago simulado aprobado. Carrito vacío, listo para un nuevo cobro.' : 'Pago simulado rechazado. Elige un método para reintentar.';
-  (outcome ? document.querySelector('[data-add-product="0"]') : $('#charge-generate')).focus({ preventScroll: true });
+  (outcome ? document.querySelector('[data-add-product="0"]') || $('#charge-search') : $('#charge-generate')).focus({ preventScroll: true });
 });
+function refreshCatalog(next) {
+  const fingerprint = JSON.stringify(next.map(({ sku, name, category, price, stock }) => ({ sku, name, category, price, stock })));
+  if (fingerprint === catalogFingerprint) return;
+  catalogFingerprint = fingerprint;
+  clearTimeout(timer);
+  const hadItems = count() > 0 || phase !== 'cart';
+  if ($('#charge-result').open) { suppressResultClose = true; $('#charge-result').close(); }
+  phase = 'cart'; updatePulse();
+  products = next.map(product => ({ ...product }));
+  quantities = products.map(() => 0);
+  cardContainer.replaceChildren();
+  products.forEach((product, index) => {
+    const card = cardTemplate.cloneNode(true); card.dataset.chargeProduct = index;
+    const add = card.querySelector('[data-add-product]'); add.dataset.addProduct = index;
+    add.setAttribute('aria-label', `Agregar ${product.name}`);
+    card.querySelector('.product-letter').textContent = product.name[0];
+    add.querySelector('.fs-lg').textContent = product.name;
+    card.querySelector('.mt-auto > .business-mono').textContent = money(Math.round(product.price * 100));
+    card.querySelectorAll('[data-charge-delta]').forEach(button => {
+      button.dataset.index = index;
+      button.setAttribute('aria-label', `${button.dataset.chargeDelta === '1' ? 'Añadir' : 'Quitar'} ${product.name}`);
+    });
+    cardContainer.append(card);
+  });
+  render(); filterProducts();
+  if (hadItems) $('#charge-status').textContent = 'El catálogo cambió. Revisa los productos y vuelve a preparar la orden simulada.';
+}
+document.addEventListener('iros:catalog', event => refreshCatalog(event.detail.ready ? event.detail.products.filter(p => !p._pending) : []));
+if (document.querySelector('#business-products').dataset.ready === 'true') refreshCatalog(JSON.parse(document.querySelector('#business-products').textContent).filter(p => !p._pending));
 window.addEventListener('pagehide', () => { clearTimeout(timer); pulse?.kill(); });
 render();

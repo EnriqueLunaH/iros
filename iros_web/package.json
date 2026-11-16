@@ -4,15 +4,24 @@
   "scripts": {
     "build:voice": "esbuild static/js/roni-voice.js --bundle --format=esm --target=es2022 --minify --outfile=static/vendor/roni-voice.js --legal-comments=eof",
     "test:voice": "node --test tests/voice-session.test.mjs",
+    "test:nano": "node --test tests/product-proposal.test.mjs",
+    "test:catalog": "node --test tests/catalog-domain.test.mjs",
+    "test:catalog-ui": "node --test tests/catalog-dom.test.mjs",
     "build:dropdown": "esbuild static/vendor/osbi-components/modules/Dropdown/Dropdown.js --bundle --format=esm --minify --outfile=static/vendor/osbi-dropdown.js --legal-comments=eof"
   },
   "dependencies": {
-    "@floating-ui/dom": "1.7.4",
     "@firebase/ai": "3.1.0",
     "@firebase/app": "0.16.6",
-    "@firebase/app-check": "0.13.1"
+    "@firebase/app-check": "0.13.1",
+    "@firebase/auth": "1.13.6",
+    "@firebase/firestore": "4.17.2",
+    "@floating-ui/dom": "1.7.4"
   },
   "devDependencies": {
-    "esbuild": "0.25.8"
+    "esbuild": "0.25.8",
+    "linkedom": "0.18.15"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "1.13.6"
   }
 }

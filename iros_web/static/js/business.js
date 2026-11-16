@@ -51,24 +51,86 @@ panel.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === items.at(-1)) {event.preventDefault();items[0].focus();}
 });
 
-// Local inventory preview. Voice has its own controller and cannot mutate products.
-const products = JSON.parse(document.querySelector('#business-products').textContent);
-document.querySelectorAll('[data-stock-delta]').forEach(button => button.addEventListener('click', () => {
-  const index = Number(button.dataset.product);
-  products[index].stock = Math.max(0,Math.min(999,products[index].stock + Number(button.dataset.stockDelta)));
-  document.querySelectorAll(`[data-stock="${index}"]`).forEach(label => {label.textContent=products[index].stock;});
-  document.querySelectorAll(`[data-product="${index}"][data-stock-delta="-1"]`).forEach(control => {control.disabled=products[index].stock===0;});
-  document.querySelectorAll(`[data-product-status="${index}"]`).forEach(badge => {
-    const low=products[index].stock<=5;
-    badge.textContent=low?'Reponer':'Disponible';
-    badge.classList.toggle('tone-coral',low);badge.classList.toggle('tone-lime',!low);
-    document.querySelectorAll(`[data-stock="${index}"]`).forEach(label=>label.classList.toggle('text-danger',low));
+// Firebase snapshots are the shared catalog source; templates provide the row design.
+let products = JSON.parse(document.querySelector('#business-products').textContent);
+const overview = document.querySelector('#overview-products');
+const overviewTemplate = overview?.querySelector('article')?.cloneNode(true);
+const catalogBody = document.querySelector('#catalog-body');
+const catalogTemplate = catalogBody?.querySelector('[data-catalog-row]')?.cloneNode(true);
+const catalogEmpty = document.querySelector('#catalog-empty');
+let catalogReady = false;
+function bindProductControls(element, product, index) {
+  element.querySelectorAll('[data-product]').forEach(control => { control.dataset.product = index; });
+  element.querySelectorAll('[data-stock]').forEach(label => { label.dataset.stock = index; label.textContent = product.stock; });
+  element.querySelectorAll('[data-stock-delta]').forEach(control => {
+    control.disabled = !catalogReady || product._pending || (control.dataset.stockDelta === '-1' && product.stock === 0) || (control.dataset.stockDelta === '1' && product.stock >= 1000000);
+    control.setAttribute('aria-label', `${control.dataset.stockDelta === '1' ? 'Sumar' : 'Restar'} ${product.name}`);
   });
-  const units=document.querySelector('#metric-units');
-  if (units) units.textContent=products.reduce((sum,product)=>sum+product.stock,0);
-  const low=document.querySelector('#metric-low');
-  if (low) low.textContent=products.filter(product=>product.stock<=5).length;
-}));
+  element.querySelectorAll('[data-product-status]').forEach(badge => {
+    badge.dataset.productStatus = index;
+    const low = product.stock <= 5;
+    badge.textContent = product._pending ? 'Pendiente' : low ? 'Reponer' : 'Disponible';
+    badge.classList.toggle('tone-coral', low); badge.classList.toggle('tone-lime', !low);
+  });
+}
+function renderCatalog() {
+  if (overview && overviewTemplate) {
+    overview.replaceChildren();
+    products.forEach((product, index) => {
+      const card = overviewTemplate.cloneNode(true);
+      card.querySelector('.product-letter').textContent = product.name[0];
+      const title = card.querySelector('h3'); title.textContent = product.name; title.title = product.name;
+      card.querySelector('p').textContent = `$${product.price.toFixed(2)} · ${product.category}${product._pending ? ' · Pendiente' : ''}`;
+      bindProductControls(card, product, index); overview.append(card);
+    });
+    if (!products.length) {
+      const empty = document.createElement('p'); empty.textContent = 'Tu catálogo está vacío. Inicia sesión y crea tu primer producto con Nano.'; overview.append(empty);
+    }
+  }
+  if (catalogBody && catalogTemplate) {
+    catalogBody.replaceChildren();
+    products.forEach((product, index) => {
+      const row = catalogTemplate.cloneNode(true); row.dataset.product = index;
+      row.querySelector('.product-letter').textContent = product.name[0];
+      row.querySelector('th .fw-600').textContent = product.name;
+      row.querySelector('th .business-mono').textContent = `SKU ${product.sku}`;
+      row.children[1].querySelector('span').textContent = product.category;
+      row.children[2].textContent = `$${product.price.toFixed(2)}`;
+      bindProductControls(row, product, index);
+      row.querySelectorAll('[data-catalog-action]').forEach(button => button.setAttribute('aria-label', `${button.dataset.catalogAction === 'edit' ? 'Editar' : 'Eliminar'} ${product.name}`));
+      catalogBody.append(row);
+    });
+    catalogBody.append(catalogEmpty);
+    filterCatalog();
+  }
+  for (const [id, value] of [['metric-products', products.length], ['metric-units', products.reduce((sum,p) => sum+p.stock,0)], ['metric-low',products.filter(p=>p.stock<=5).length]]) {
+    const label = document.getElementById(id); if (label) label.textContent = value;
+  }
+}
+function filterCatalog() {
+  const search = document.querySelector('#catalog-search'); if (!search) return;
+  const query = normalize(search.value); let count = 0;
+  document.querySelectorAll('[data-catalog-row]').forEach(row => {
+    const product = products[Number(row.dataset.product)];
+    row.hidden = !normalize(`${product.name} ${product.category} ${product.sku}`).includes(query);
+    if (!row.hidden) count++;
+  });
+  document.querySelector('#catalog-count').textContent = `${count} ${count === 1 ? 'PRODUCTO' : 'PRODUCTOS'}`;
+  catalogEmpty.hidden = count !== 0;
+}
+const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
+document.addEventListener('iros:catalog', event => {
+  products = event.detail.products; catalogReady = event.detail.ready; renderCatalog();
+});
+document.addEventListener('click', event => {
+  const control = event.target.closest('[data-stock-delta]'); if (!control) return;
+  const product = products[Number(control.dataset.product)]; if (!product) return;
+  document.dispatchEvent(new CustomEvent('iros:stock-change', { detail: { sku: product.sku, delta: Number(control.dataset.stockDelta) } }));
+});
+// Clear the illustrative rows while authentication and the first snapshot load.
+catalogReady = document.querySelector('#business-products').dataset.ready === 'true';
+if (!catalogReady) products = [];
+renderCatalog();
 const command=document.querySelector('#roni-command');
 document.addEventListener('keydown',event=>{
   if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();command.focus();}
@@ -99,29 +161,15 @@ if (storeName) {
     command.value='Crear un producto';command.focus();
   });
 
-  // Catalog actions prepare Roni's instruction; AI execution comes later.
-  document.querySelectorAll('[data-catalog-action]').forEach(button=>{
-    button.addEventListener('click',()=>{
-      const action=button.dataset.catalogAction;
-      const product=products[Number(button.dataset.product)];
-      command.value=action==='create' ? 'Crear un producto' :
-        `${action==='edit' ? 'Editar' : 'Eliminar'} el producto ${product.name} (SKU ${product.sku})`;
-      command.focus();
-      document.querySelector('#catalog-status').textContent='Instrucción preparada para conversar con Roni. La gestión de productos por IA estará disponible después; el catálogo no se ha modificado.';
-    });
+  // Action buttons prepare a written instruction; Nano still shows a confirmation.
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-catalog-action]'); if (!button) return;
+    const action = button.dataset.catalogAction;
+    const product = products[Number(button.dataset.product)];
+    command.value = action === 'create' ? 'Crear un producto' :
+      `${action === 'edit' ? 'Editar' : 'Eliminar'} el producto ${product.name} (SKU ${product.sku})`;
+    command.focus();
+    document.querySelector('#catalog-status').textContent = 'Completa y envía la instrucción. Revisa la propuesta antes de confirmar.';
   });
-  const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
-  document.querySelector('#catalog-search').addEventListener('input',event=>{
-    const query=normalize(event.target.value);
-    let count=0;
-    document.querySelectorAll('[data-catalog-row]').forEach(row=>{
-      const product=products[Number(row.dataset.product)];
-      row.hidden=!normalize(`${product.name} ${product.category} ${product.sku}`).includes(query);
-      if (!row.hidden) count++;
-    });
-    const label=`${count} ${count===1 ? 'PRODUCTO' : 'PRODUCTOS'}`;
-    document.querySelector('#catalog-count').textContent=label;
-    document.querySelector('#catalog-empty').hidden=count!==0;
-    document.querySelector('#catalog-status').textContent=`${label.toLocaleLowerCase('es')} en el catálogo${query ? ' para esta búsqueda' : ''}.`;
-  });
+  document.querySelector('#catalog-search').addEventListener('input', filterCatalog);
 }

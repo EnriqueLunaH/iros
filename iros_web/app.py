@@ -15,7 +15,7 @@ def create_app(test_config=None):
     # Only these public Firebase web settings may reach the browser.
     for key in ("FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID",
                 "FIREBASE_APP_ID", "FIREBASE_APP_CHECK_SITE_KEY",
-                "FIREBASE_APP_CHECK_DEBUG", "FIREBASE_LIVE_MODEL"):
+                "FIREBASE_APP_CHECK_DEBUG", "FIREBASE_LIVE_MODEL", "FIREBASE_TEXT_MODEL"):
         app.config[key] = os.getenv(key, "")
     if test_config:
         app.config.update(test_config)
@@ -36,6 +36,7 @@ def create_app(test_config=None):
             "appCheckSiteKey": app.config["FIREBASE_APP_CHECK_SITE_KEY"],
             "appCheckDebug": debug,
             "model": app.config["FIREBASE_LIVE_MODEL"] or "gemini-3.1-flash-live-preview",
+            "textModel": app.config["FIREBASE_TEXT_MODEL"] or "gemini-3.5-flash-lite",
             "missing": missing,
         }, 200, {"Cache-Control": "no-store"}
 

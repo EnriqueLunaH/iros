@@ -4,7 +4,7 @@
 {% set titles = {'overview':'Inicio', 'store':'Mi tienda', 'history':'Ventas', 'charge':'Cobrar', 'streak':'Racha', 'privacy':'Privacidad', 'settings':'Ajustes'} %}
 {% macro money(value) %}${{ '{:,.2f}'.format(value) }}{% endmacro %}
 {% macro products_list() %}
-<div class="d-grid grid-cols-1 md-grid-cols-2 gap-lg">
+<div id="overview-products" class="d-grid grid-cols-1 md-grid-cols-2 gap-lg">
 {% for product in products %}
 <article class="inventory-product d-flex fwx-wrap sm-fwx-nowrap ai-center gap-lg px-lg py-xl rounded-xl border-2 border-solid border-subtle bg-white min-w-0">
   <span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span>
@@ -36,7 +36,13 @@
   <svg viewBox="0 0 40 40" class="w-2-25 h-2-25 fsh-0" fill="none" aria-hidden="true"><rect x="3" y="7" width="12" height="12" rx="2" fill="#ffdf50" stroke="#151515" stroke-width="2" transform="rotate(-12 9 13)"/><circle cx="27" cy="10" r="6" fill="#ff9fd0" stroke="#151515" stroke-width="2"/><rect x="6" y="24" width="29" height="11" rx="2" fill="#b9f45d" stroke="#151515" stroke-width="2" transform="rotate(-12 20 29)"/></svg>
   <span><strong class="d-block fs-3xl lh-1 fw-800 tracking-tighter">IROS</strong><span class="business-mono fs-sm">BUSINESS</span></span></a><button type="button" data-drawer-close aria-label="Cerrar menú" class="xl-d-none p-sm border-0 bg-transparent text-main {{ focus }}">{{ icon('close') }}</button></header>
   <div class="seller-identity d-flex ai-center gap-md px-xl"><span class="avatar d-flex ai-center jc-center w-3 h-3 rounded-full border-2 border-solid border-subtle fsh-0 business-mono fw-600">CF</span><div><p data-store-name class="m-0 fw-600 fs-base">Café Futura</p><p class="seller-address m-0 business-mono whitespace-nowrap">AV. JUÁREZ 128, CENTRO</p></div></div>
-  <div class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0" aria-label="Asistente Roni"><p class="business-mono m-0 fs-sm">RONI</p><p id="roni-sidebar-status" class="m-0 fs-3xl fw-600 lh-1-25">Desconectada</p><div class="voice-bars d-flex ai-center gap-xs mt-xl mb-lg" aria-hidden="true">{% for height in ['1','1-25','1-5','1-25','1','1-25','1','1-5','1-5'] %}<span class="w-0-5 h-{{ height }} rounded-full"></span>{% endfor %}</div><p id="roni-mic-status" class="m-0 fs-sm">El micrófono está apagado.</p></div>
+  <button id="roni-voice-toggle" type="button" aria-label="Roni: conectar" aria-pressed="false" aria-describedby="roni-mic-status" class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
+   <span class="business-mono d-block fs-sm">RONI</span>
+   <span id="roni-sidebar-status" class="d-block fs-3xl fw-600 lh-1-25">Desconectada</span>
+   <span class="voice-bars d-flex ai-center gap-xs mt-xl mb-lg" aria-hidden="true">{% for height in ['1','1-25','1-5','1-25','1','1-25','1','1-5','1-5'] %}<span class="w-0-5 h-{{ height }} rounded-full"></span>{% endfor %}</span>
+   <span id="roni-mic-status" class="d-block fs-sm">El micrófono está apagado.</span>
+   <span id="roni-voice-action" class="d-block mt-sm fs-sm fw-600">Toca para conectar</span>
+  </button>
   <nav aria-label="Secciones del negocio" class="px-lg fg-1"><ul class="list-none m-0 p-0 d-flex fd-col gap-md">
   {% for key, endpoint, label, symbol in [('overview','business_overview','Inicio','home'),('charge','business_extra','Cobrar','qr'),('store','business_store','Mi tienda','box'),('history','business_history','Ventas','receipt'),('streak','business_extra','Racha','flame'),('privacy','business_extra','Privacidad','shield'),('settings','business_extra','Ajustes','sliders')] %}
    <li><a href="{{ url_for(endpoint, page=key) if endpoint == 'business_extra' else url_for(endpoint) }}" {% if section == key %}aria-current="page"{% endif %} class="seller-nav d-flex ai-center gap-lg px-lg py-md rounded-xl reference-border border-solid fs-xl fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol, 'w-1-5 h-1-5') }}{{ label }}</a></li>
@@ -45,16 +51,12 @@
  </div>
 </aside>
 <main aria-label="Demostración visual de IROS Business con datos de ejemplo" id="workspace" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
- <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0"><button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button><div class="fsh-0"><p data-store-name class="business-mono m-0 fs-sm text-uppercase">Café Futura</p><h1 class="m-0 fs-3xl fw-600 lh-1">{{ titles[section] }}</h1></div><form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Escríbele a Roni si no puedes hablar</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="Escríbele a Roni si no puedes hablar..." maxlength="500"><kbd class="business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form></header>
- <section aria-label="Conversación con Roni" class="d-flex fwx-wrap ai-center gap-md px-xl py-md border-b-2 border-b-solid border-subtle bg-base fsh-0">
-  <button id="roni-voice-toggle" type="button" aria-pressed="false" aria-describedby="roni-voice-status" class="d-inline-flex ai-center jc-center px-lg py-sm rounded-xl border-2 border-solid border-subtle tone-blue text-main fw-600 cursor-pointer {{ focus }}">Conectar a Roni</button>
-  <button id="roni-voice-cancel" type="button" hidden class="px-lg py-sm rounded-xl border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer {{ focus }}">Cancelar</button>
-  <p id="roni-voice-status" role="status" class="fg-1 m-0 fs-sm">Conecta a Roni para conversar y escucharla. Por ahora no modifica productos.</p>
- </section>
+ <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0"><button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button><div class="fsh-0"><p data-store-name class="business-mono m-0 fs-sm text-uppercase">Café Futura</p><h1 class="m-0 fs-3xl fw-600 lh-1">{{ titles[section] }}</h1></div><form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Instrucción escrita para Nano</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="¿Qué hacemos con tus productos?" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Enviar</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form></header>
  <div id="business-content" class="fg-1 min-h-0 overflow-auto px-lg sm-px-3xl py-3xl bg-surface"><div class="seller-content mx-auto pt-xl pb-lg">
+ {% include '_business_nano.html' %}
  {% if section == 'overview' %}
  <section aria-label="Resumen de inventario" class="d-grid grid-cols-1 md-grid-cols-3 gap-xl mb-2xl">
- {% for label, value, caption in [('Productos activos',products|length,'en tu catálogo'),('Unidades listas',products|sum(attribute='stock'),'para vender hoy'),('Necesitan atención',1,'con stock bajo')] %}<article class="inventory-stat h-10 p-xl reference-border border-solid border-subtle"><h2 class="m-0 fs-xl fw-600 lh-1-25">{{ label }}</h2><p id="{{ ['metric-products','metric-units','metric-low'][loop.index0] }}" class="metric-value m-0 fw-600 lh-1">{{ value }}</p><p class="m-0 mt-sm fs-base fw-600 lh-1-25">{{ caption }}</p></article>{% endfor %}
+ {% for label, value, caption in [('Productos activos',products|length,'en tu catálogo'),('Unidades listas',products|sum(attribute='stock'),'para vender hoy'),('Necesitan atención',products|selectattr('stock','le',5)|list|length,'con stock bajo')] %}<article class="inventory-stat h-10 p-xl reference-border border-solid border-subtle"><h2 class="m-0 fs-xl fw-600 lh-1-25">{{ label }}</h2><p id="{{ ['metric-products','metric-units','metric-low'][loop.index0] }}" class="metric-value m-0 fw-600 lh-1">{{ value }}</p><p class="m-0 mt-sm fs-base fw-600 lh-1-25">{{ caption }}</p></article>{% endfor %}
  </section>
  <div class="d-grid grid-cols-1 lg-grid-cols-5 gap-2xl">
   <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="inventory-title"><header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">INVENTARIO VIVO</p><h2 id="inventory-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Lo que hay en tienda</h2></div><a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">Ver todo {{ icon('arrow') }}</a></header>{{ products_list() }}</section>
@@ -66,10 +68,13 @@
  {% elif section == 'settings' %}{% include '_business_settings.html' %}
  {% elif section == 'charge' %}{% include '_business_charge.html' %}
  {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[section] }}</h2><p class="m-0 mt-lg">Esta sección se conectará en la siguiente etapa.</p></section>{% endif %}
- <output id="command-feedback" hidden class="mt-xl p-lg border-2 border-solid border-subtle rounded-xl bg-base" role="status"></output>
  </div></div>
 </main>
 </div>
+<aside id="roni-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="Notificación de Roni" inert>
+ <p id="command-feedback" class="fg-1 m-0 fs-base" role="status" aria-live="polite" aria-atomic="true"></p>
+ <button id="roni-toast-close" type="button" aria-label="Cerrar notificación" class="d-inline-flex ai-center jc-center w-2 h-2 fsh-0 border-0 rounded-lg bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
+</aside>
 <script type="application/json" id="business-products">{{ products|tojson }}</script>
 {% endblock %}
 {% block scripts %}<script type="module" src="{{ url_for('static', filename='vendor/roni-voice.js') }}"></script><script src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script><script type="module" src="{{ url_for('static', filename='js/business.js') }}"></script>{% if section == 'settings' %}<script type="module" src="{{ url_for('static', filename='js/settings.js') }}"></script>{% elif section == 'charge' %}<script type="module" src="{{ url_for('static', filename='js/charge.js') }}"></script>{% endif %}{% endblock %}

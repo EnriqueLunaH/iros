@@ -1,0 +1,109 @@
+import { createCatalog, catalogError } from './catalog-client.js';
+import { prepareOperation } from './catalog-domain.mjs';
+
+export function initCatalog({ showFeedback }) {
+  const login = document.querySelector('#catalog-login');
+  const logout = document.querySelector('#catalog-logout');
+  const status = document.querySelector('#catalog-account-status');
+  const confirm = document.querySelector('#nano-apply');
+  const dismiss = document.querySelector('#nano-dismiss');
+  const changes = document.querySelector('#nano-changes');
+  const note = document.querySelector('#nano-proposal-note');
+  const label = document.querySelector('#nano-proposal-label');
+  let operation = null;
+  let accountId = null;
+  let inFlight = false;
+  const catalog = createCatalog({
+    onError: error => showFeedback(catalogError(error)),
+    onChange(state) {
+      if (accountId !== state.user?.uid) { operation = null; confirm.hidden = dismiss.hidden = true; changes.replaceChildren(); }
+      accountId = state.user?.uid;
+      login.hidden = !!state.user;
+      logout.hidden = !state.user;
+      logout.disabled = state.pending || inFlight;
+      status.textContent = !state.user ? 'Inicia sesión con Google para abrir tu catálogo. Los productos pertenecen a tu cuenta.' :
+        state.error ? 'No se pudo abrir el catálogo. Revisa la configuración de Firestore.' :
+        !state.ready ? 'Cargando tu catálogo…' : state.pending ? 'Cambios pendientes de confirmar en la nube.' :
+        state.fromCache ? 'Mostrando la copia en memoria. Sin confirmación reciente de la nube.' : 'Catálogo sincronizado con Firestore.';
+      confirm.disabled = !state.ready || inFlight;
+      const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
+      document.querySelector('#business-products').textContent = JSON.stringify(products);
+      document.querySelector('#business-products').dataset.ready = String(state.ready);
+      document.dispatchEvent(new CustomEvent('iros:catalog', { detail: { products, ready: state.ready, pending: state.pending } }));
+    },
+  });
+  login.addEventListener('click', () => { void catalog.login().catch(error => showFeedback(catalogError(error))); });
+  logout.addEventListener('click', () => { void catalog.logout().catch(error => showFeedback(catalogError(error))); });
+  function clear() {
+    operation = null;
+    confirm.hidden = dismiss.hidden = true;
+    changes.replaceChildren();
+  }
+  dismiss.addEventListener('click', () => {
+    clear(); label.textContent = 'PROPUESTA DESCARTADA'; note.textContent = 'No se aplicó ningún cambio.';
+  });
+  confirm.addEventListener('click', () => {
+    if (!operation || inFlight) return;
+    try {
+      const queued = catalog.enqueue(operation);
+      inFlight = true;
+      clear();
+      logout.disabled = true;
+      label.textContent = 'CAMBIO ENVIADO · PENDIENTE';
+      note.textContent = 'El cambio se verá en el catálogo mientras Firebase confirma. Si no hay internet, quedará pendiente en esta pestaña.';
+      queued.ack.then(() => {
+        if (!queued.isCurrent()) return;
+        label.textContent = 'CAMBIO CONFIRMADO'; note.textContent = 'Firestore confirmó el cambio.';
+        showFeedback('Cambio guardado en tu catálogo.');
+      }).catch(error => {
+        if (!queued.isCurrent()) return;
+        label.textContent = 'CAMBIO RECHAZADO';
+        note.textContent = 'No se confirmó el cambio. El catálogo vuelve al estado autorizado; genera una nueva propuesta.';
+        showFeedback(catalogError(error));
+      }).finally(() => { inFlight = false; logout.disabled = catalog.state.pending; });
+    } catch (error) { showFeedback(catalogError(error)); }
+  });
+  document.addEventListener('iros:stock-change', event => {
+    try {
+      const product = catalog.state.records.find(p => p.sku === event.detail.sku && !p.deleted);
+      if (!product) throw new Error('Espera a que cargue tu catálogo.');
+      const op = prepareOperation({ action: 'update', product: { sku: product.sku, stock: product.stock + event.detail.delta }, message: '' }, catalog.state.records);
+      const queued = catalog.enqueue(op);
+      queued.ack.catch(error => { if (queued.isCurrent()) showFeedback(catalogError(error)); });
+    } catch (error) { showFeedback(catalogError(error)); }
+  });
+  const money = cents => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
+  const describe = p => `${p.name} · SKU ${p.sku} · ${p.category} · ${money(p.priceCents)} · ${p.stock} unidades`;
+  return {
+    get busy() { return inFlight; },
+    clear,
+    review(proposal) {
+      clear();
+      label.textContent = 'PROPUESTA · SIN APLICAR';
+      if (!catalog.state.user || !catalog.state.ready) {
+        note.textContent = 'Inicia sesión y espera a que cargue tu catálogo para consultar o aplicar esta propuesta. Después vuelve a enviarla.';
+        return;
+      }
+      try {
+        operation = prepareOperation(proposal, catalog.state.records);
+        if (operation.action === 'read') {
+          label.textContent = 'CONSULTA DEL CATÁLOGO';
+          note.textContent = `${operation.products.length} producto(s) encontrados en tu catálogo.`;
+          for (const product of operation.products) {
+            const line = document.createElement('p'); line.textContent = describe(product); changes.append(line);
+          }
+          operation = null; return;
+        }
+        const line = document.createElement('p');
+        line.textContent = operation.action === 'create' ? `Se creará: ${describe(operation.after)}` :
+          operation.action === 'delete' ? `Se archivará: ${describe(operation.before)}. Dejará de aparecer en el catálogo y en Cobrar.` :
+          `Antes: ${describe(operation.before)}. Después: ${describe(operation.after)}.`;
+        changes.append(line);
+        confirm.textContent = operation.action === 'delete' ? 'Confirmar eliminación' : operation.action === 'create' ? 'Crear producto' : 'Guardar cambios';
+        confirm.hidden = dismiss.hidden = false;
+        confirm.disabled = inFlight;
+        note.textContent = 'Revisa los datos y confirma para guardar. Puedes descartar la propuesta.';
+      } catch (error) { operation = null; note.textContent = error.message; }
+    },
+  };
+}
