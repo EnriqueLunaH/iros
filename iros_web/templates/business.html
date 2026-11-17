@@ -29,7 +29,7 @@
 <div class="w-p100 xl-d-flex h-100dvh overflow-hidden">
 <aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="Navegación Business">
  <div id="admin-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
-  <header class="mx-lg pt-lg pb-xl reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between fsh-0"><a href="{{ url_for('index') }}" class="d-flex ai-center gap-md text-main decoration-none {{ focus }}" aria-label="IROS Business">
+  <header class="px-lg pt-lg pb-xl reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between fsh-0"><a href="{{ url_for('index') }}" class="d-flex ai-center gap-md text-main decoration-none {{ focus }}" aria-label="IROS Business">
   {{ mark() }}
   <span><strong class="d-block fs-3xl lh-1 fw-800 tracking-tighter">IROS</strong><span class="business-mono fs-sm">BUSINESS</span></span></a><button type="button" data-drawer-close aria-label="Cerrar menú" class="xl-d-none p-sm border-0 bg-transparent text-main {{ focus }}">{{ icon('close') }}</button></header>
   <button id="catalog-login" type="button" disabled class="m-lg px-lg py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google</button>
@@ -54,7 +54,15 @@
  </div>
 </aside>
 <main aria-label="IROS Business" id="workspace" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
- <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0"><button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button><div class="fsh-0"><p data-store-name class="business-mono m-0 fs-sm text-uppercase" hidden></p><h1 class="m-0 fs-3xl fw-800 lh-1"><span id="business-page-title" class="motion-highlight d-inline-block px-sm py-xs tone-lime">{{ titles[section] }}</span></h1></div><form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Instrucción escrita para Nano</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="¿Qué hacemos con tus productos?" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Enviar</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form></header>
+ <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0">
+  <button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button>
+  {% set title_tag = 'p' if section == 'store' else 'h1' %}
+  <div class="fsh-0{% if section == 'store' %} xl-d-none{% endif %}">
+   <p data-store-name class="business-mono m-0 fs-sm text-uppercase" hidden></p>
+   <{{ title_tag }} class="m-0 fs-3xl fw-800 lh-1"><span id="business-page-title" class="motion-highlight d-inline-block px-sm py-xs tone-lime">{{ titles[section] }}</span></{{ title_tag }}>
+  </div>
+  <form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Instrucción escrita para Nano</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="¿Qué hacemos con tus productos?" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Enviar</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form>
+ </header>
  <div id="business-content" class="iros-dot-grid fg-1 min-h-0 overflow-auto px-lg sm-px-3xl py-3xl bg-surface"><div class="seller-content mx-auto pt-xl pb-lg">
  {% include '_business_nano.html' %}
  {% if section == 'overview' %}
