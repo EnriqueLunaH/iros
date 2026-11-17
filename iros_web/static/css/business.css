@@ -45,7 +45,6 @@
 .inventory-product:nth-child(3) .product-letter {width:54px;height:54px;background-color:#b9f45d;}
 .inventory-product:nth-child(4) .product-letter {width:54px;height:54px;background-color:#75d0f5;}
 .inventory-product:nth-child(5) .product-letter {width:54px;height:54px;background-color:#ff9fd0;}
-.voice-bars span {background-color:#294652;}
 .activity-symbol {width:40px;height:40px;border-radius:12px;}
 .activity-row {padding-block:20px;border-color:#15151555;}
 .chart-bar {fill:#75d0f5;}
@@ -69,6 +68,9 @@
 .charge-qr-image {width:250px;max-width:100%;box-shadow:6px 6px 0 #75d0f5;}
 .charge-result {width:480px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);}
 .charge-result::backdrop {background:#15151599;}
+.product-edit-dialog {width:560px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;}
+.product-edit-dialog::backdrop {background:#15151599;}
+.product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
 .charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 #151515;}
 .catalog-row:nth-child(2) .product-letter,.tone-coral {background-color:#ff6544;}
 .catalog-row:nth-child(3) .product-letter {background-color:#b9f45d;}

@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { prepareOperation, assertFresh } from '../static/js/catalog-domain.mjs';
+import { profileView } from '../static/js/store-profile.mjs';
+import { initProductEditor } from '../static/js/product-editor.mjs';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
 import { webcrypto } from 'node:crypto';
 
@@ -17,7 +19,7 @@ function fixture() {
       ack: new Promise((yes, no) => { resolve = yes; reject = no; }), isCurrent: () => !!client.state.user,
     }; } };
   const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, prepareOperation,
-    updateSidebarSession, structuredClone, crypto: webcrypto,
+    updateSidebarSession, profileView, initProductEditor, structuredClone, crypto: webcrypto, queueMicrotask,
     catalogError: error => error.message, createCatalog(options) { handlers = options; return client; } });
   const code = readFileSync('static/js/catalog-ui.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');
   vm.runInContext(code, context);
@@ -29,6 +31,33 @@ function fixture() {
     notify: () => handlers.onChange(client.state) };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('offline proposals are retained and re-reviewed online without automatic writes', async () => {
+  const f=fixture(); f.client.state.ready=false; f.client.state.fromCache=true; f.notify();
+  f.review({action:'create',product:{name:'Offline latte',price:45,stock:20},message:'Propuesta'});
+  assert.equal(f.outcomes.at(-1).status,'awaiting_connection');
+  assert.equal(f.writes.length,0);
+  f.client.state.ready=true; f.client.state.fromCache=false; f.notify(); await flush();
+  assert.equal(f.outcomes.at(-1).status,'awaiting_confirmation');assert.equal(f.writes.length,0);
+  f.click('#nano-apply');f.resolve();await flush();assert.equal(f.outcomes.at(-1).status,'confirmed');
+});
+
+test('reconnection uses current product revisions and a new explicit confirmation', async () => {
+  const f=fixture();f.review({action:'update',product:{sku:'CAFE',price:50},message:'Propuesta'});
+  f.client.state.fromCache=true;f.notify();f.click('#nano-apply');assert.equal(f.writes.length,0);
+  f.client.state.records[0].revision=2;f.client.state.records[0].priceCents=4800;
+  f.client.state.fromCache=false;f.notify();await flush();assert.equal(f.writes.length,0);
+  assert.match(f.document.querySelector('#nano-changes').textContent,/48/);
+  f.click('#nano-apply');assert.equal(f.writes[0].before.revision,2);f.resolve();await flush();
+});
+
+test('account changes discard disconnected drafts instead of transferring them', async () => {
+  const f=fixture();f.client.state.fromCache=true;f.notify();
+  f.review({action:'delete',product:{sku:'CAFE'},message:'Propuesta'});
+  f.client.state.user={uid:'other'};f.notify();
+  f.client.state.fromCache=false;f.notify();await flush();f.click('#nano-apply');
+  assert.equal(f.writes.length,0);assert.equal(f.outcomes.at(-1).status,'discarded');
+});
 
 test('voice creation previews, waits for a click and speaks success only after Firestore acknowledgement', async () => {
   const f = fixture();

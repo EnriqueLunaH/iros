@@ -17,15 +17,24 @@ class IrosCapture extends AudioWorkletProcessor {
 }
 registerProcessor('iros-capture', IrosCapture);`;
 
-export async function startVoiceAudio(session) {
+export async function startVoiceAudio(session, { onPlaybackChange = () => {} } = {}) {
   const context = new AudioContext({ sampleRate: 16000 });
   let stream, source, worklet, mute, url, stopped = false, reader;
   const playing = new Set();
   let nextTime = 0;
+  let audible = false;
+  const updatePlayback = () => {
+    const active = !stopped && !session.isClosed && context.state === 'running' && playing.size > 0;
+    if (active === audible) return;
+    audible = active;
+    // A decorative renderer must never interrupt the working audio graph.
+    try { onPlaybackChange(active); } catch {}
+  };
   const stats = session.audioStats = { captured: 0, received: 0, signal: false, context: context.state };
   const interrupt = () => {
     for (const node of playing) { try { node.stop(); } catch {} }
     playing.clear(); nextTime = context.currentTime;
+    updatePlayback();
   };
   const cleanup = async () => {
     if (stopped) return;
@@ -46,12 +55,13 @@ export async function startVoiceAudio(session) {
     // Construct/resume synchronously from the start click, before permission awaits.
     await context.resume();
     if (context.sampleRate !== 16000) throw { userMessage: 'El navegador no pudo preparar audio a 16 kHz. Prueba Chrome actualizado y revisa tu dispositivo de audio.' };
-    context.onstatechange = () => { stats.context = context.state; };
+    context.onstatechange = () => { stats.context = context.state; updatePlayback(); };
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (session.isClosed) { await cleanup(); return { stop: cleanup }; }
     if (context.state === 'suspended') await context.resume();
     url = URL.createObjectURL(new Blob([captureProcessor], { type: 'application/javascript' }));
     await context.audioWorklet.addModule(url);
+    if (session.isClosed) { await cleanup(); return { stop: cleanup }; }
     source = context.createMediaStreamSource(stream);
     worklet = new AudioWorkletNode(context, 'iros-capture');
     mute = context.createGain(); mute.gain.value = 0;
@@ -90,9 +100,10 @@ export async function startVoiceAudio(session) {
             samples.forEach((value, index) => { channel[index] = value / 32768; });
             const node = context.createBufferSource(); node.buffer = buffer;
             node.connect(context.destination); playing.add(node);
-            node.onended = () => playing.delete(node);
+            node.onended = () => { playing.delete(node); updatePlayback(); };
             nextTime = Math.max(nextTime, context.currentTime);
             node.start(nextTime); nextTime += buffer.duration; stats.received++;
+            updatePlayback();
           }
         }
       } catch { fail(); }

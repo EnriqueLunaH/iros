@@ -2,6 +2,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseContext } from './firebase-client.js';
 import { assertFresh, validateProduct } from './catalog-domain.mjs';
+import { storeName } from './store-profile.mjs';
 
 export function catalogError(error) {
   const code = String(error?.code || '').replace(/^firestore\//, '');
@@ -16,13 +17,13 @@ export function catalogError(error) {
 }
 
 export function createCatalog({ onChange, onError }) {
-  let auth, db, unsubscribe;
+  let auth, db, unsubscribe, unsubscribeProfile;
   let generation = 0;
   let state = { user: null, records: [], ready: false, pending: false, fromCache: false };
   const notify = patch => { state = { ...state, ...patch }; onChange(state); };
   const pending = new Set();
   window.addEventListener('beforeunload', event => {
-    if (pending.size || state.pending) { event.preventDefault(); event.returnValue = ''; }
+    if (pending.size || state.pending || state.profilePending) { event.preventDefault(); event.returnValue = ''; }
   });
   getFirebaseContext().then(({ app }) => {
     auth = getAuth(app);
@@ -30,8 +31,18 @@ export function createCatalog({ onChange, onError }) {
     onAuthStateChanged(auth, user => {
       const current = ++generation;
       unsubscribe?.();
-      notify({ user, records: [], ready: false, pending: false, error: false });
+      unsubscribeProfile?.();
+      notify({ user, records: [], ready: false, pending: false, error: false, profile: null, profileReady: false, profilePending: false, profileError: false });
       if (!user) return;
+      unsubscribeProfile = onSnapshot(doc(db, 'stores', user.uid), { includeMetadataChanges: true }, snapshot => {
+        if (current !== generation) return;
+        const profile = snapshot.exists() ? snapshot.data() : null;
+        try {
+          if (profile && (storeName(profile.name) !== profile.name || !Number.isSafeInteger(profile.revision) || profile.revision < 1)) throw Error('Perfil inválido.');
+        } catch { notify({ profile: null, profileReady: false, profileError: true }); return; }
+        notify({ profile, profileReady: !snapshot.metadata.fromCache,
+          profilePending: snapshot.metadata.hasPendingWrites, profileError: false });
+      }, error => { if (current === generation) { notify({ profile: null, profileReady: false, profilePending: false, profileError: true }); onError(error); } });
       unsubscribe = onSnapshot(collection(db, 'stores', user.uid, 'products'), { includeMetadataChanges: true }, snapshot => {
         if (current !== generation) return;
         const records = snapshot.docs.map(item => ({ ...item.data(), _pending: item.metadata.hasPendingWrites }));
@@ -55,8 +66,20 @@ export function createCatalog({ onChange, onError }) {
       await signInWithPopup(auth, new GoogleAuthProvider());
     },
     async logout() {
-      if (pending.size || state.pending) throw new Error('Espera a que se confirmen los cambios pendientes antes de cerrar sesión.');
+      if (pending.size || state.pending || state.profilePending) throw new Error('Espera a que se confirmen los cambios pendientes antes de cerrar sesión.');
       await signOut(auth);
+    },
+    saveProfile(value) {
+      const name = storeName(value);
+      if (!state.user || !state.profileReady) throw new Error('Inicia sesión y espera a que cargue el perfil de tu tienda.');
+      if (pending.has('profile') || state.profilePending) throw new Error('El perfil ya tiene un cambio pendiente.');
+      const current = generation;
+      const ref = doc(db, 'stores', state.user.uid);
+      const data = { name, revision: (state.profile?.revision || 0) + 1, updatedAt: serverTimestamp() };
+      pending.add('profile');
+      const task = state.profile ? updateDoc(ref, data) : setDoc(ref, { ...data, createdAt: serverTimestamp() });
+      const ack = task.finally(() => pending.delete('profile'));
+      return { ack, isCurrent: () => current === generation };
     },
     enqueue(operation) {
       if (!state.user) throw new Error('Inicia sesión para guardar productos en tu catálogo.');

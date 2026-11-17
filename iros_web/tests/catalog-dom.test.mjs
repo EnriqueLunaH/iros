@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
+import { initProductEditor } from '../static/js/product-editor.mjs';
 
 function page(path, filename) {
   const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c',
@@ -32,7 +33,7 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   const protectedElements = [...document.querySelectorAll('[data-sidebar-authenticated]')];
   assert.equal(document.querySelectorAll('#catalog-login').length, 1);
   assert.ok(document.querySelector('#admin-panel').contains(login));
-  assert.equal(protectedElements.length, 2);
+  assert.equal(protectedElements.length, 3);
   assert.equal(login.hidden, false);
   assert.ok(protectedElements.every(element => element.hidden));
   updateSidebarSession(document, true);
@@ -83,6 +84,116 @@ test('store renders current rows, handles searches and prepares instructions for
   search.dispatchEvent(new document.defaultView.Event('input'));
   assert.equal(document.querySelector('#catalog-count').textContent, '0 PRODUCTOS');
   assert.equal(document.querySelector('#catalog-empty').hidden, false);
+});
+
+function productEditor() {
+  const fixture = page('/business/my-store', 'static/js/business.js');
+  const { document } = fixture;
+  const dialog = document.querySelector('#product-edit-dialog');
+  dialog.showModal = () => { dialog.setAttribute('open', ''); };
+  dialog.close = () => {
+    dialog.removeAttribute('open');
+    dialog.dispatchEvent(new document.defaultView.Event('close'));
+  };
+  const form = document.querySelector('#product-edit-form');
+  form.reportValidity = () => true;
+  const state = { user: { uid: 'owner' }, ready: true, fromCache: false,
+    records: [coffee, { ...coffee, sku: 'TE', name: 'Té verde', stock: 3 }].map(p => ({ ...p, priceCents: p.price * 100 })) };
+  const writes = [], feedback = [];
+  let resolveAck, rejectAck;
+  const catalog = { state, enqueue(operation) {
+    writes.push(operation);
+    return { ack: new Promise((resolve, reject) => { resolveAck = resolve; rejectAck = reject; }), isCurrent: () => true };
+  } };
+  const editor = initProductEditor({ document, catalog, showFeedback: message => feedback.push(message) });
+  fixture.snapshot(state.records);
+  return { ...fixture, dialog, form, state, writes, feedback, editor,
+    open(index = 0) { document.querySelector(`[data-catalog-action="edit"][data-product="${index}"]`).click(); },
+    submit() { form.dispatchEvent(new document.defaultView.Event('submit', { cancelable: true })); },
+    resolve() { resolveAck(); }, reject() { rejectAck(new Error('No se pudo guardar.')); } };
+}
+
+test('edit opens a modal populated with the selected product and cancel makes no writes', () => {
+  const ui = productEditor();
+  ui.open(1);
+  assert.ok(ui.dialog.hasAttribute('open'));
+  for (const [key, value] of Object.entries({ sku: 'TE', name: 'Té verde', category: 'Bebidas', price: '45.00', stock: '3' })) {
+    assert.equal(ui.document.querySelector(`#product-edit-${key}`).value, value);
+  }
+  assert.equal(ui.document.querySelector('#roni-command').value, '');
+  ui.dialog.querySelector('[data-product-edit-close]').click();
+  assert.equal(ui.dialog.hasAttribute('open'), false);
+  assert.equal(ui.writes.length, 0);
+  ui.open();
+  assert.equal(ui.document.querySelector('#product-edit-sku').value, 'REAL');
+});
+
+test('edit saves validated values once and waits for confirmation before closing', async () => {
+  const ui = productEditor();
+  ui.open(1);
+  for (const [key, value] of Object.entries({ name: 'Té nuevo', category: 'Infusiones', price: '12.50', stock: '0' })) {
+    ui.document.querySelector(`#product-edit-${key}`).value = value;
+  }
+  ui.submit();
+  ui.submit();
+  assert.equal(ui.writes.length, 1);
+  assert.equal(ui.writes[0].refId, 'TE');
+  assert.deepEqual(ui.writes[0].after, { sku: 'TE', name: 'Té nuevo', category: 'Infusiones', priceCents: 1250, stock: 0, revision: 2, deleted: false });
+  assert.ok(ui.dialog.hasAttribute('open'));
+  assert.equal(ui.document.querySelector('#product-edit-save').disabled, true);
+  const escape = new ui.document.defaultView.Event('cancel', { cancelable: true });
+  ui.dialog.dispatchEvent(escape);
+  assert.ok(escape.defaultPrevented);
+  ui.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.dialog.hasAttribute('open'), false);
+  assert.match(ui.feedback.at(-1), /Producto actualizado/);
+});
+
+test('failed edits preserve entered values and allow retry', async () => {
+  const ui = productEditor();
+  ui.open();
+  ui.document.querySelector('#product-edit-name').value = 'Nombre corregido';
+  ui.submit();
+  ui.reject();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(ui.dialog.hasAttribute('open'));
+  assert.equal(ui.document.querySelector('#product-edit-name').value, 'Nombre corregido');
+  assert.equal(ui.document.querySelector('#product-edit-save').disabled, false);
+  assert.match(ui.document.querySelector('#product-edit-status').textContent, /No se pudo guardar/);
+  ui.submit();
+  assert.equal(ui.writes.length, 2);
+  ui.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+});
+
+test('edits reject invalid amounts, stale products and unsynchronized catalogs', () => {
+  const ui = productEditor();
+  ui.open();
+  ui.document.querySelector('#product-edit-price').value = '-1';
+  ui.submit();
+  assert.equal(ui.writes.length, 0);
+  assert.ok(ui.document.querySelector('#product-edit-status').textContent);
+  ui.document.querySelector('#product-edit-price').value = '45';
+  ui.state.records[0].revision++;
+  ui.submit();
+  assert.match(ui.document.querySelector('#product-edit-status').textContent, /catálogo cambió/);
+  assert.equal(ui.writes.length, 0);
+  ui.open();
+  ui.state.fromCache = true;
+  ui.submit();
+  assert.match(ui.document.querySelector('#product-edit-status').textContent, /sincronizar/);
+  assert.equal(ui.writes.length, 0);
+});
+
+test('switching accounts closes the editor and prevents saving the previous product', () => {
+  const ui = productEditor();
+  ui.open();
+  ui.state.user = { uid: 'another-owner' };
+  ui.editor.update(ui.state);
+  assert.equal(ui.dialog.hasAttribute('open'), false);
+  ui.submit();
+  assert.equal(ui.writes.length, 0);
 });
 
 test('checkout uses catalog records, keeps carts for identical snapshots, and clears on actual changes', () => {

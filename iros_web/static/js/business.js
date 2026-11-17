@@ -138,35 +138,19 @@ document.addEventListener('keydown',event=>{
 });
 const storeName=document.querySelector('#store-name');
 if (storeName) {
-  const save=document.querySelector('#save-store-name');
-  function updateSave() {
-    storeName.setCustomValidity('');
-    save.disabled=!storeName.value.trim() || storeName.value.trim()===(document.body.dataset.configuredStoreName || '');
-    save.classList.toggle('opacity-50',save.disabled);
-    save.classList.toggle('cursor-not-allowed',save.disabled);
-    save.classList.toggle('cursor-pointer',!save.disabled);
-  }
-  storeName.addEventListener('input',updateSave);
-  document.querySelector('#store-name-form').addEventListener('submit',event=>{
-    event.preventDefault();
-    const name=storeName.value.trim();
-    if (!name) {storeName.setCustomValidity('Escribe el nombre de la tienda.');storeName.reportValidity();return;}
-    storeName.value=name;
-    document.body.dataset.configuredStoreName=name;
-    updateSidebarSession(document, document.body.dataset.authenticated === 'true');
-    document.querySelector('.avatar').textContent=name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
-    document.querySelector('#store-name-status').textContent='Nombre actualizado en esta vista previa. Se restablece al recargar.';
-    updateSave();
-  });
   document.querySelector('#create-with-roni').addEventListener('click',()=>{
     command.value='Crear un producto';command.focus();
   });
 
-  // Action buttons prepare a written instruction; Nano still shows a confirmation.
+  // Editing opens the product form; other actions still use Nano.
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-catalog-action]'); if (!button) return;
     const action = button.dataset.catalogAction;
     const product = products[Number(button.dataset.product)];
+    if (action === 'edit') {
+      if (product) document.dispatchEvent(new CustomEvent('iros:product-edit', { detail: { sku: product.sku } }));
+      return;
+    }
     command.value = action === 'create' ? 'Crear un producto' :
       `${action === 'edit' ? 'Editar' : 'Eliminar'} el producto ${product.name} (SKU ${product.sku})`;
     command.focus();

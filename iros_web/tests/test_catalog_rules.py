@@ -12,6 +12,33 @@ from urllib.error import HTTPError
 
 @unittest.skipUnless(os.getenv('FIRESTORE_EMULATOR_HOST') and os.getenv('FIREBASE_AUTH_EMULATOR_HOST'), 'Requires local Firebase emulators')
 class CatalogRulesTests(unittest.TestCase):
+    def test_store_profile_persists_and_enforces_ownership_schema_and_revision(self):
+        # Isolated profile document per test; no cloud data or existing profile changes.
+        code, user = self.request('POST', f'http://{self.auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-key', {'returnSecureToken': True})
+        owner, token = user['localId'], user['idToken']
+        path = f'{self.root}/stores/{owner}'
+        def save(name, revision=1, created=None, extras=None):
+            fields = {'name': {'stringValue': name}, 'revision': {'integerValue': str(revision)}, **(extras or {})}
+            transforms = [{'fieldPath': 'updatedAt', 'setToServerValue': 'REQUEST_TIME'}]
+            if created: fields['createdAt'] = created
+            else: transforms.append({'fieldPath': 'createdAt', 'setToServerValue': 'REQUEST_TIME'})
+            return self.request('POST', f'http://{self.firestore}/v1/{self.root}:commit',
+                {'writes': [{'update': {'name': path, 'fields': fields}, 'updateTransforms': transforms}]}, token)
+        self.assertEqual(save('Café Nuevo')[0],200)
+        url = f'http://{self.firestore}/v1/{path}'
+        code, profile = self.request('GET',url,token=token)
+        self.assertEqual(code,200);self.assertEqual(profile['fields']['name']['stringValue'],'Café Nuevo')
+        self.assertEqual(self.request('GET',url,token=self.other_token)[0],403)
+        self.assertEqual(self.request('GET',url)[0],403)
+        created=profile['fields']['createdAt']
+        self.assertEqual(save('Renombrada',2,created)[0],200)
+        self.assertEqual(save('Desactualizada',2,created)[0],403)
+        for name in ['', '   ', ' name ', 'x'*81, 'Line\nBreak']:
+            self.assertEqual(save(name,3,created)[0],403)
+        self.assertEqual(save('Admin',3,created,{'admin':{'booleanValue':True}})[0],403)
+        self.assertEqual(self.request('DELETE',url,token=token)[0],403)
+        self.assertEqual(self.request('PATCH',url,{'fields':profile['fields']},self.other_token)[0],403)
+
     @classmethod
     def setUpClass(cls):
         cls.project = 'demo-iros-catalog'

@@ -1,6 +1,8 @@
 import { createCatalog, catalogError } from './catalog-client.js';
 import { prepareOperation } from './catalog-domain.mjs';
 import { updateSidebarSession } from './sidebar-session.mjs';
+import { profileView } from './store-profile.mjs';
+import { initProductEditor } from './product-editor.mjs';
 
 export function initCatalog({ showFeedback }) {
   const login = document.querySelector('#catalog-login');
@@ -15,37 +17,54 @@ export function initCatalog({ showFeedback }) {
   let accountId = null;
   let inFlight = false;
   let completion = null;
+  let draft = null, waiting = false;
+  let editor;
+  const online = () => globalThis.navigator?.onLine !== false;
+  const fresh = state => state.user && state.ready && !state.error && !state.fromCache && online();
+  const profile = profileView(document, value => catalog.saveProfile(value), showFeedback);
   const report = (callback, result) => { try { callback?.(result); } catch { /* Voice may have disconnected; catalog results still stand. */ } };
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
     onChange(state) {
+      editor?.update(state);
       if (accountId !== state.user?.uid) {
         clear();
         document.body.dataset.configuredStoreName = '';
         const name = document.querySelector('#store-name'); if (name) name.value = '';
       }
       accountId = state.user?.uid;
+      profile.update(state);
       updateSidebarSession(document, !!state.user);
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
       logout.hidden = !state.user;
-      logout.disabled = state.pending || inFlight;
+      logout.disabled = state.pending || state.profilePending || inFlight;
       status.textContent = !state.user ? 'Inicia sesión con Google para abrir tu catálogo. Los productos pertenecen a tu cuenta.' :
         state.error ? 'No se pudo abrir el catálogo. Revisa la configuración de Firestore.' :
         !state.ready ? 'Cargando tu catálogo…' : state.pending ? 'Cambios pendientes de confirmar en la nube.' :
         state.fromCache ? 'Mostrando la copia en memoria. Sin confirmación reciente de la nube.' : 'Catálogo sincronizado con Firestore.';
-      confirm.disabled = !state.ready || inFlight;
+      confirm.disabled = !fresh(state) || inFlight;
       const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
       document.querySelector('#business-products').textContent = JSON.stringify(products);
       document.querySelector('#business-products').dataset.ready = String(state.ready);
       document.dispatchEvent(new CustomEvent('iros:catalog', { detail: { products, ready: state.ready, pending: state.pending } }));
+      if (draft && !inFlight && !fresh(state)) {
+        waiting = true;
+        note.textContent = 'Propuesta conservada en esta pestaña. Al volver la conexión se revisará con el catálogo actual; deberás confirmar para guardar.';
+      }
+      if (draft && waiting && fresh(state)) {
+        const held = draft; waiting = false;
+        queueMicrotask(() => { if (draft === held && fresh(catalog.state)) api.review(held.proposal, { ...held.options, resumed: true }); });
+      }
     },
   });
+  editor = initProductEditor({ document, catalog, showFeedback, errorText: catalogError });
   login.addEventListener('click', () => { void catalog.login().catch(error => showFeedback(catalogError(error))); });
   logout.addEventListener('click', () => { void catalog.logout().catch(error => showFeedback(catalogError(error))); });
   function clear(notify = true) {
     const callback = completion;
     completion = null;
     operation = null;
+    draft = null; waiting = false;
     confirm.hidden = dismiss.hidden = true;
     changes.replaceChildren();
     if (notify) report(callback, { status: 'discarded', message: 'Propuesta descartada o reemplazada. No se guardó.' });
@@ -55,6 +74,7 @@ export function initCatalog({ showFeedback }) {
   });
   confirm.addEventListener('click', () => {
     if (!operation || inFlight) return;
+    if (!fresh(catalog.state)) { waiting = true; confirm.disabled = true; note.textContent = 'Espera a recuperar conexión y sincronizar el catálogo. La propuesta sigue sin aplicar.'; return; }
     const approved = operation;
     const callback = completion;
     try {
@@ -78,7 +98,7 @@ export function initCatalog({ showFeedback }) {
         note.textContent = 'No se confirmó el cambio. El catálogo vuelve al estado autorizado; genera una nueva propuesta.';
         showFeedback(catalogError(error));
         report(callback, { status: 'rejected', message: 'Firestore rechazó el cambio. No se confirmó.' });
-      }).finally(() => { inFlight = false; logout.disabled = catalog.state.pending; });
+      }).finally(() => { inFlight = false; logout.disabled = catalog.state.pending || catalog.state.profilePending; });
     } catch (error) {
       clear(false);
       note.textContent = catalogError(error);
@@ -97,13 +117,20 @@ export function initCatalog({ showFeedback }) {
   });
   const money = cents => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
   const describe = p => `${p.name} · SKU ${p.sku} · ${p.category} · ${money(p.priceCents)} · ${p.stock} unidades`;
-  return {
+  globalThis.window?.addEventListener('offline', () => {
+    if (draft && !inFlight) { waiting = true; confirm.disabled = true; note.textContent = 'Sin conexión. Propuesta conservada en esta pestaña, sin guardar.'; }
+  });
+  globalThis.window?.addEventListener('online', () => {
+    if (draft && waiting && fresh(catalog.state)) api.review(draft.proposal, { ...draft.options, resumed: true });
+  });
+  const api = {
     get busy() { return inFlight; },
     clear,
     cancelVoice() { if (completion) clear(); },
-    review(proposal, { onResult } = {}) {
+    review(proposal, { onResult, resumed = false } = {}) {
       if (inFlight) { report(onResult, { status: 'rejected', message: 'Espera a que Firestore confirme el cambio pendiente.' }); return; }
-      clear();
+      clear(!resumed);
+      draft = { proposal: structuredClone(proposal), options: { onResult } };
       completion = onResult || null;
       if (onResult) {
         document.querySelector('#roni-nano').open = true;
@@ -113,9 +140,11 @@ export function initCatalog({ showFeedback }) {
         document.querySelector('#nano-proposal-request').textContent = 'Solicitud de voz · revisa antes de confirmar';
       }
       label.textContent = 'PROPUESTA · SIN APLICAR';
-      if (!catalog.state.user || !catalog.state.ready) {
-        note.textContent = 'Inicia sesión y espera a que cargue tu catálogo para consultar o aplicar esta propuesta. Después vuelve a enviarla.';
-        report(completion, { status: 'rejected', message: note.textContent }); completion = null;
+      if (!fresh(catalog.state)) {
+        waiting = true;
+        note.textContent = catalog.state.user ? 'Propuesta conservada en esta pestaña. Espera a sincronizar el catálogo para revisarla; no se ha guardado.' : 'Inicia sesión y vuelve a enviar la instrucción. No se guardó ningún cambio.';
+        dismiss.hidden = false;
+        report(completion, { status: 'awaiting_connection', message: note.textContent });
         return;
       }
       try {
@@ -138,7 +167,6 @@ export function initCatalog({ showFeedback }) {
         confirm.hidden = dismiss.hidden = false;
         confirm.disabled = inFlight;
         note.textContent = 'Revisa los datos y confirma para guardar. Puedes descartar la propuesta.';
-        report(completion, { status: 'awaiting_confirmation', message: line.textContent + ' Pulsa el botón en pantalla para confirmar. Nada guardado todavía.' });
         report(completion, { status: 'awaiting_confirmation', message: line.textContent + ' Revisa y pulsa confirmar en pantalla; todavía no se guardó.' });
         if (onResult) confirm.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       } catch (error) {
@@ -147,4 +175,5 @@ export function initCatalog({ showFeedback }) {
       }
     },
   };
+  return api;
 }

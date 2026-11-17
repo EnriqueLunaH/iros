@@ -1,12 +1,6 @@
-import { getGenerativeModel, InferenceMode, InferenceSource } from '@firebase/ai';
+import { hybridInterpreter, deviceOptions } from './hybrid-inference.mjs';
 import { getFirebaseContext } from './firebase-client.js';
-import { proposalPrompt, proposalSchema, parseProposal } from './product-proposal.mjs';
 
-const deviceOptions = {
-  expectedInputs: [{ type: 'text', languages: ['es'] }],
-  expectedOutputs: [{ type: 'text', languages: ['es'] }],
-};
-const modes = { auto: InferenceMode.PREFER_ON_DEVICE, local: InferenceMode.ONLY_ON_DEVICE, cloud: InferenceMode.ONLY_IN_CLOUD };
 const fields = { name: 'Nombre', newName: 'Nuevo nombre', sku: 'SKU', category: 'Categoría', price: 'Precio', stock: 'Existencias' };
 const actions = { create: 'Crear producto', read: 'Consultar producto', update: 'Editar producto', delete: 'Eliminar producto', clarify: 'Necesito más información' };
 const missingLabels = { name: 'nombre', price: 'precio', stock: 'existencias iniciales', target: 'nombre o SKU del producto', changes: 'campos que quieres modificar' };
@@ -21,19 +15,16 @@ export function initNano({ showFeedback, catalog }) {
   const send = document.querySelector('#roni-command-send');
   let context;
   let busy = false;
-  const models = new Map();
-
-  function modelFor(selection) {
-    if (!models.has(selection)) models.set(selection, getGenerativeModel(context.ai, {
-      mode: modes[selection],
-      inCloudParams: {
-        model: context.config.textModel,
-        generationConfig: { responseMimeType: 'application/json', responseJsonSchema: proposalSchema, maxOutputTokens: 1024 },
-      },
-      onDeviceParams: { createOptions: deviceOptions, promptOptions: { responseConstraint: proposalSchema } },
-    }, { timeout: 60000 }));
-    return models.get(selection);
-  }
+  let interpreter;
+  let account = null, generation = 0;
+  document.addEventListener('iros:auth', event => {
+    if (account !== event.detail.uid) { account = event.detail.uid; generation++; resultPanel.hidden = true; source.textContent = 'Sin consultas'; }
+  });
+  const network = document.querySelector('#nano-network');
+  function connectionStatus() { if (network) network.textContent = navigator.onLine === false
+    ? 'Sin conexión · Nano puede preparar propuestas si ya está descargado. Conserva esta pestaña abierta.'
+    : 'Con conexión · Automático prefiere Nano y usa la nube si no está disponible.'; }
+  window.addEventListener('online', connectionStatus); window.addEventListener('offline', connectionStatus); connectionStatus();
   function lock(value) {
     busy = value;
     send.disabled = value;
@@ -68,6 +59,7 @@ export function initNano({ showFeedback, catalog }) {
   async function load() {
     try {
       context = await getFirebaseContext();
+      interpreter ||= hybridInterpreter(context.ai, context.config.textModel);
       prepare.disabled = false;
       await availability();
     } catch {
@@ -81,7 +73,7 @@ export function initNano({ showFeedback, catalog }) {
     lock(true);
     status.textContent = 'Preparando Nano en este dispositivo…';
     try {
-      await modelFor('local').initializeDeviceModel(value => {
+      await interpreter.prepare(value => {
         status.textContent = `Descargando Nano: ${Math.round(value * 100)} %. Mantén esta pestaña abierta.`;
       });
       await availability();
@@ -101,19 +93,12 @@ export function initNano({ showFeedback, catalog }) {
       resultPanel.hidden = true;
       source.textContent = 'Interpretando…';
       const selection = mode.value;
+      const current = generation;
       try {
-        const prompt = proposalPrompt(text);
-        const model = modelFor(selection);
-        if (selection === 'local') await model.initializeDeviceModel();
-        // Prefer-local never starts a large download implicitly. Prepare Nano first;
-        // until it is ready, Firebase chooses cloud fallback and reports its source.
-        if (selection === 'auto' && window.LanguageModel?.availability &&
-            await window.LanguageModel.availability(deviceOptions) === 'available') await model.initializeDeviceModel();
-        const result = await model.generateContent(prompt);
-        const actual = result.response.inferenceSource;
-        source.textContent = actual === InferenceSource.ON_DEVICE ? 'Respondió Nano · Local' :
-          actual === InferenceSource.IN_CLOUD ? 'Respondió Gemini · Nube' : 'Origen no reportado por el SDK';
-        const proposal = parseProposal(result.response.text());
+        const result = await interpreter.interpret(text, selection);
+        if (current !== generation) return;
+        source.textContent = result.label;
+        const proposal = result.proposal;
         document.querySelector('#nano-proposal-request').textContent = `Tu instrucción: ${text}`;
         document.querySelector('#nano-proposal-title').textContent = actions[proposal.action];
         const list = document.querySelector('#nano-proposal-fields');
@@ -136,6 +121,7 @@ export function initNano({ showFeedback, catalog }) {
         if (proposal.action !== 'clarify' && !proposal.missing.length) catalog.review(proposal);
         resultPanel.hidden = false;
       } catch (error) {
+        if (current !== generation) return;
         if (source.textContent === 'Interpretando…') source.textContent = 'Sin resultado';
         showFeedback(failure(error));
       } finally { lock(false); }

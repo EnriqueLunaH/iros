@@ -90,6 +90,8 @@ instance/
 *.orig
 *.rej
 /iros_web/static/.qa/
+# IconScout Digital License: local website asset, not for source redistribution.
+/iros_web/static/animations/bar-loader.json
 
 # Local OSBI reference documents; never publish this directory.
 osbi/

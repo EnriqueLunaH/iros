@@ -11,10 +11,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade "setuptools>=77" wheel
 .\.venv\Scripts\python.exe -m pip install "C:\dev\osbi-v1"
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 5001
+.\.venv\Scripts\python.exe -m flask --app app run --debug --no-debugger --host localhost --port 5001
 ```
 
-Abre <http://127.0.0.1:5001>. Si OSBI se encuentra en otra carpeta, usa su ruta en el comando de instalación. Es una dependencia local; `flask-osbi==0.1.0` debe quedar instalado antes de resolver `requirements.txt`.
+Abre <http://localhost:5001>. El modo de desarrollo recarga el código y las plantillas al modificarlos; `--no-debugger` mantiene desactivado el depurador interactivo. Si OSBI se encuentra en otra carpeta, usa su ruta en el comando de instalación. Es una dependencia local; `flask-osbi==0.1.0` debe quedar instalado antes de resolver `requirements.txt`.
 
 El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para arrancar con ese entorno basta con el último comando. La instalación se realizó desde una copia de compilación en `.build/osbi` para no modificar el repositorio original de OSBI.
 
@@ -130,7 +130,7 @@ The official `@firebase/app`, `@firebase/app-check`, `@firebase/ai`, `@firebase/
 
 ## Límites del prototipo
 
-Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form is still a local preview and does not create a persisted store profile yet. My Store, Sales, and Settings contain example views. Checkout simulates a cart, payment provider, illustrative QR, and approval or rejection with local stock; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Personal is still in preparation. No real payments are processed.
+Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store, Sales, and Settings contain example views. Checkout simulates a cart, payment provider, illustrative QR, and approval or rejection with local stock; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Personal is still in preparation. No real payments are processed.
 
 ## Dirección visual y referencias
 
@@ -165,3 +165,27 @@ The existing authenticated Firestore write path performs the operation with owne
 Run `npm run test:voice` for confirmation lifecycle, transport and audio tests. Manual acceptance: ask for a product, verify no document exists before confirmation, confirm and hear the acknowledgement; repeat with edit/archive and discard.
 
 Voice audio diagnostics stay in the browser as packet counters, a signal/no-signal boolean and AudioContext state. The sidebar reflects actual capture rather than permission alone. No raw audio, device identity or transcripts are logged. Missing capture for six seconds ends the session with an actionable notice. The relay drains up to 32 input frames per iteration to prevent legacy worklet packet rates from accumulating a growing queue.
+
+## Store profile
+
+Sign in, open **Mi tienda**, enter a name (1–80 characters) and click **Guardar**. The profile is created only by that explicit save, at `stores/{uid}`. Subsequent sign-ins and page loads restore the confirmed name to the sidebar/header. Profile changes use server timestamps and monotonically increasing revisions; rules reject foreign/anonymous access, unknown fields, malformed names, stale updates, changed creation timestamps and deletion. Product subcollections keep their existing rules and records.
+
+The form and store identity distinguish confirmed data from pending writes. While offline, writes stay pending in this tab and navigation/logout guards apply; browser disk persistence is still not enabled. Profile loading waits for a server snapshot, so a cached absence is never treated as permission to overwrite an existing profile. Account switches clear the prior identity and unsubscribe; late callbacks cannot restore another account's name. Unsaved drafts survive product snapshot refreshes.
+
+Use `npm run test:profile` for name validation/UI lifecycle tests, and the Firebase emulator test suite for persisted reads, revisions and account isolation. Publish the reviewed `firestore.rules` on new deployments to grant owner access to the profile document.
+
+## Hybrid acceptance and disconnected proposals
+
+The command bar uses the browser Firebase AI Logic SDK for hybrid inference. Online **Automático** uses `PREFER_ON_DEVICE`; **Solo local** uses `ONLY_ON_DEVICE` and **Solo nube** uses `ONLY_IN_CLOUD`. With the browser reporting offline, automatic inference uses strict local mode to avoid attempting a cloud fallback. Nano must already be downloaded. Result labels come from the actual SDK `inferenceSource`; a local mode result without an on-device source is rejected. Runtime local failures are shown rather than silently resubmitting the instruction to the cloud.
+
+Prepare the page, sign-in and Nano online before disconnecting. Keep this tab open: there is no service worker/app-shell cache, no offline reload support and no disk draft storage. Valid proposals are retained only in tab memory and bound to the current account. Confirmation is disabled until connectivity and a fresh Firestore snapshot return. Reconnection revalidates the proposal with current records/revisions and displays a fresh review; it never commits automatically. Click explicitly after reviewing. Account changes, discard, replacement or closing the page remove the held draft. Already submitted Firestore writes remain governed by their existing pending-write/acknowledgement flow.
+
+Acceptance sequence:
+
+1. Prepare Nano online, select Solo local, set Chrome DevTools Network to Offline and submit a complete instruction. Expect `Respondió Nano · Local` and a proposal without a saved product.
+2. Restore Network to No throttling. Wait for the catalog to synchronize, review the regenerated before/after details and explicitly confirm. Verify Firestore acknowledgement.
+3. Repeat offline with Automático and prepared Nano: it must remain local. Without a prepared model, show an error without sending a generation request.
+4. Online, use a Chrome device/profile where Nano is unavailable and Automático: expect the cloud source. Compare with Solo nube.
+5. Change accounts while inference is pending or with a held draft: no proposal transfers to the next account.
+
+Run `npm run test:hybrid`. The tests bundle the real browser SDK because the Node artifact does not provide Chrome inference, and substitute only LanguageModel/HTTP boundaries. They prove routing, strict-local network isolation, offline cases and the reported inference source; they do not prove an actual Nano model ran. DOM tests cover offline result rendering and stale account results, and catalog confirmation tests cover reconnection/fresh revisions. A separate live probe verifies automatic fallback with Firebase AI Logic/App Check using an unavailable Nano API; physical Chrome/Nano offline acceptance is recorded separately.

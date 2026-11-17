@@ -1,5 +1,7 @@
 import { getToken } from '@firebase/app-check';
 import { startVoiceAudio } from './voice-audio.mjs';
+import lottie from 'lottie-web/build/player/lottie_light';
+import { createVoiceAnimation } from './voice-animation.mjs';
 import { getAuth } from '@firebase/auth';
 import { connectVoiceRelay } from './voice-relay.mjs';
 import { getFirebaseContext } from './firebase-client.js';
@@ -9,6 +11,12 @@ import { VoiceSession } from './voice-session.mjs';
 import { createRoniToast } from './roni-toast.js';
 
 const toggle = document.querySelector('#roni-voice-toggle');
+const playbackAnimation = createVoiceAnimation({
+  container: document.querySelector('#roni-voice-animation'),
+  fallback: document.querySelector('#roni-voice-fallback'),
+  status: document.querySelector('#roni-output-status'),
+  loadAnimation: options => lottie.loadAnimation(options),
+});
 const feedback = document.querySelector('#command-feedback');
 const showFeedback = createRoniToast(document.querySelector('#roni-toast'), feedback, document.querySelector('#roni-toast-close'));
 const form = document.querySelector('#roni-command-form');
@@ -64,8 +72,11 @@ const voice = new VoiceSession({
       },
     });
   },
-  startAudio: startVoiceAudio,
+  startAudio: session => startVoiceAudio(session, {
+    onPlaybackChange: active => playbackAnimation.setSpeaking(active),
+  }),
   onChange(state, error) {
+    if (state !== 'active') playbackAnimation.setSpeaking(false);
     clearTimeout(connectionTimer);
     clearTimeout(readyTimer);
     const [description, action] = labels[state];
