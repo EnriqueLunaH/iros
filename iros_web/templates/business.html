@@ -1,7 +1,7 @@
 {% extends 'osbi/base.html' %}
 {% from '_ui.html' import focus %}
 {% from '_icons.html' import icon, mark %}
-{% set titles = {'overview':'Inicio', 'store':'Mi tienda', 'history':'Ventas', 'charge':'Cobrar', 'streak':'Racha', 'privacy':'Privacidad', 'settings':'Ajustes'} %}
+{% set titles = {'overview':'Inicio', 'store':'Mi tienda', 'history':'Ventas', 'charge':'Cobrar', 'privacy':'Privacidad', 'settings':'Ajustes'} %}
 {% macro money(value) %}${{ '{:,.2f}'.format(value) }}{% endmacro %}
 {% macro products_list() %}
 <div id="overview-products" class="d-grid grid-cols-1 md-grid-cols-2 gap-lg"></div>
@@ -47,19 +47,19 @@
   </button>
   <p data-sidebar-authenticated hidden class="mx-lg mt-0 mb-lg fs-xs text-muted">Animación <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">Bar Loader de Lemon Studio · IconScout</a></p>
   <nav aria-label="Secciones del negocio" class="px-lg fg-1"><ul class="list-none m-0 p-0 d-flex fd-col gap-md">
-  {% for key, endpoint, label, symbol in [('overview','business_overview','Inicio','home'),('charge','business_extra','Cobrar','qr'),('store','business_store','Mi tienda','box'),('history','business_history','Ventas','receipt'),('streak','business_extra','Racha','flame'),('privacy','business_extra','Privacidad','shield'),('settings','business_extra','Ajustes','sliders')] %}
+  {% for key, endpoint, label, symbol in [('overview','business_overview','Inicio','home'),('charge','business_extra','Cobrar','qr'),('store','business_store','Mi tienda','box'),('history','business_history','Ventas','receipt'),('privacy','business_extra','Privacidad','shield'),('settings','business_extra','Ajustes','sliders')] %}
    <li><a href="{{ url_for(endpoint, page=key) if endpoint == 'business_extra' else url_for(endpoint) }}" {% if section == key %}aria-current="page"{% endif %} class="seller-nav d-flex ai-center gap-lg px-lg py-md rounded-xl reference-border border-solid fs-xl fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol, 'w-1-5 h-1-5') }}{{ label }}</a></li>
   {% endfor %}
   </ul></nav>
  </div>
 </aside>
 <main aria-label="IROS Business" id="workspace" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
+ {% if section != 'store' %}<h1 class="sr-only">{{ titles[section] }}</h1>{% endif %}
  <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0">
   <button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button>
-  {% set title_tag = 'p' if section == 'store' else 'h1' %}
-  <div class="fsh-0{% if section == 'store' %} xl-d-none{% endif %}">
+  <div class="fsh-0 xl-d-none">
    <p data-store-name class="business-mono m-0 fs-sm text-uppercase" hidden></p>
-   <{{ title_tag }} class="m-0 fs-3xl fw-800 lh-1"><span id="business-page-title" class="motion-highlight d-inline-block px-sm py-xs tone-lime">{{ titles[section] }}</span></{{ title_tag }}>
+   <p class="m-0 fs-3xl fw-800 lh-1" aria-hidden="true"><span id="business-page-title" class="motion-highlight d-inline-block px-sm py-xs tone-lime">{{ titles[section] }}</span></p>
   </div>
   <form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Instrucción escrita para Nano</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="¿Qué hacemos con tus productos?" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Enviar</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form>
  </header>

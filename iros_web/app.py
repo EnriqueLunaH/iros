@@ -60,7 +60,7 @@ def create_app(test_config=None):
 
     @app.get("/business/<page>")
     def business_extra(page):
-        if page not in {"charge", "streak", "privacy", "settings"}:
+        if page not in {"charge", "privacy", "settings"}:
             abort(404)
         return render_template("business.html", section=page, **dashboard_data())
 
