@@ -1,39 +1,15 @@
-/* OSBI extensions only. Rationale and sources: /change-log.md.
-   All layout, sizing, type, spacing, borders and UI states use OSBI utilities. */
-:root {
-  /* Exact IROS brand channels are not part of OSBI's primitive palette.
-     Configure OSBI's documented semantic variables; keep the scene's light theme. */
+/* The OSBI base template has no class block on the root scrolling element. */
+html:has(.landing-app) { scroll-padding-block-start: 5rem; }
+
+.landing-app {
   color-scheme: light;
-  --bg-base: 246 245 240;
-  --bg-surface: 235 238 228;
-  --text-main: 32 36 31;
-  --text-muted: 82 89 79;
-  --text-inverse: 255 255 255;
-  --border-subtle: 211 215 202;
-  --primary-base: 179 63 43;
-  --primary-hover: 149 49 33;
-  --success-base: 59 100 59;
   --danger-base: 168 43 43;
 }
 
-/* The catalog has block scroll padding only up to 5rem. The fixed navbar
-   and focus outline require 6rem of anchor clearance. */
-html { scroll-padding-block-start: 6rem; }
+/* OSBI shadows are soft and its largest non-pill radius is 16px. */
+.landing-card { border-radius: 28px; box-shadow: 8px 8px 0 rgb(var(--text-main)); }
+.landing-action { box-shadow: 4px 4px 0 rgb(var(--text-main)); }
+.landing-action:is(a, button):not(:disabled):hover { box-shadow: 2px 2px 0 rgb(var(--text-main)); }
 
-/* No utility provides a multi-stop gradient. The wash protects the copy
-   while the same canvas remains behind the entire desktop hero. */
-.hero-wash {
-  background: linear-gradient(90deg, rgb(var(--bg-base)) 0%, rgba(246,245,240,.98) 30%, rgba(246,245,240,.86) 40%, rgba(246,245,240,.15) 57%, transparent 68%), linear-gradient(0deg, rgb(var(--bg-base)), transparent 18%, transparent 90%, rgba(246,245,240,.5));
-}
-
-/* Renderer availability is a runtime state, absent from OSBI variants. */
-#iros-canvas { opacity: 0; }
-#hero-art.is-ready #iros-canvas { opacity: 1; }
-#hero-art.is-ready .shop-fallback { display: none; }
-
-@media (max-width: 63.999rem) {
-  /* The first-person camera needs a measured scene region below the copy.
-     OSBI inset tokens cannot express this content-dependent composition. */
-  .hero-art { inset-block-start: 20rem; inset-block-end: 4rem; }
-  .hero-wash { background: linear-gradient(180deg, rgb(var(--bg-base)) 0%, rgb(var(--bg-base)) 55%, transparent 63%, transparent 92%, rgb(var(--bg-base)) 100%); }
-}
+/* Dropdown writes an inline left offset before measuring the open panel. */
+#signin-popup.visibility-hidden { inset-inline: auto 0 !important; }

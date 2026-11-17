@@ -1,5 +1,5 @@
 <header class="d-flex fwx-wrap ai-end jc-between gap-xl mb-2xl">
-  <div><p class="store-kicker d-inline-block business-mono tone-blue px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">TU NEGOCIO</p><h2 class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">Mi tienda</h2><p class="m-0 mt-md fs-xl fw-600">Configura tu tienda y gestiona los productos que vendes.</p></div>
+  <div><p class="store-kicker d-inline-block business-mono tone-blue px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">TU NEGOCIO</p><h2 data-workspace-heading class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">Mi tienda</h2><p class="m-0 mt-md fs-xl fw-600">Configura tu tienda y gestiona los productos que vendes.</p></div>
   <button id="create-with-roni" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer {{ focus }}">{{ icon('plus') }}Crear con Roni</button>
 </header>
 <section aria-labelledby="store-name-title" class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-5 gap-xl ai-center mb-3xl">
@@ -9,7 +9,7 @@
 <p id="store-name-status" class="m-0 mb-lg fs-sm text-muted" role="status" aria-live="polite"></p>
 <section aria-labelledby="catalog-title">
   <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg">
-    <div><p class="m-0 business-mono fs-sm">CATÁLOGO · <span id="catalog-count">{{ products|length }} PRODUCTOS</span></p><h3 id="catalog-title" class="m-0 fs-3xl fw-400 tracking-tight">Productos</h3></div>
+    <div><p class="m-0 business-mono fs-sm">CATÁLOGO · <span id="catalog-count">{{ products|length }} PRODUCTOS</span></p><h3 data-workspace-heading id="catalog-title" class="m-0 fs-3xl fw-400 tracking-tight">Productos</h3></div>
     <div class="d-flex fwx-wrap sm-fwx-nowrap ai-center gap-md w-p100 lg-w-auto">
       <label class="d-flex ai-center gap-md p-lg rounded-xl reference-border border-solid border-subtle bg-white fg-1 min-w-0">
         {{ icon('search') }}<span class="sr-only">Buscar producto o categoría</span><input id="catalog-search" type="search" size="28" placeholder="Buscar producto o categoría" aria-controls="catalog-body" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-xl fw-600 {{ focus }}">

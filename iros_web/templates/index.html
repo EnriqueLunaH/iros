@@ -1,206 +1,299 @@
 {% extends 'osbi/base.html' %}
 {% from '_icons.html' import icon, mark %}
-{% from '_ui.html' import link, eyebrow, summary, focus %}
-{% from 'osbi/components.html' import button, accordion, accordion_item %}
+{% from '_ui.html' import focus, summary %}
+{% from 'osbi/components.html' import button, card, accordion, accordion_item %}
 {% set shell = 'w-p90 max-w-6xl mx-auto' %}
+{% set surface = 'reference-border border-solid border-subtle rounded-xl' %}
+{% set eyebrow = 'business-mono m-0 mb-md fs-sm text-uppercase' %}
+{% set section_title = 'm-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1' %}
+{% set menu_links = [('#experiencia', 'Cómo funciona'), ('#negocios', 'Para tu negocio'), ('#asistentes', 'Asistentes')] %}
+{% macro action(href, label, primary=false, glyph='arrow') -%}
+  <a href="{{ href }}" class="landing-action d-inline-flex ai-center jc-center gap-sm px-lg py-md rounded-lg border-2 border-solid border-subtle {{ 'tone-lime' if primary else 'bg-base hover-bg-surface' }} text-main decoration-none fw-600 {{ focus }}">{{ label }}{{ icon(glyph) }}</a>
+{%- endmacro %}
 {% block title %}IROS — Tu tienda. Un QR. Y listo.{% endblock %}
-{% block body_class %}ff-inter m-0 bg-base text-main lh-1-5{% endblock %}
+{% block body_class %}landing-app m-0 bg-base text-main lh-1-5{% endblock %}
 {% block head %}
-<meta name="description" content="Conoce IROS: prepara la venta con Roni, escanea el QR desde la app y revisa tu compra antes de autorizar. Prueba una demo sin registro ni cargos.">
-<meta name="theme-color" content="#f6f5f0">
+<meta name="description" content="Prepara la venta con Roni, comparte un QR y revisa tu compra en IROS. Prueba el recorrido sin registro ni cargos.">
+<meta name="theme-color" content="#fffaef">
 <meta property="og:title" content="IROS — Tu tienda. Un QR. Y listo.">
 <meta property="og:description" content="Una nueva conexión entre tu negocio y tus compras. Explora la demo de IROS sin registro ni cargos reales.">
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
-<link rel="preload" href="{{ osbi_asset('fonts/inter/inter-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
 {% endblock %}
 {% block body %}
-<a href="#contenido" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-primary p-lg">Saltar al contenido</a>
-{# OSBI Navbar: fixed/floating surface, lg breakpoint and mobile Drawer. #}
-<nav id="site-nav" aria-label="Navegación principal" class="position-fixed inset-t-lg inset-x-0 w-p100 z-50">
-  <div id="site-nav-inner" class="{{ shell }} h-4 px-lg d-flex ai-center gap-sm bg-base border-1 border-solid border-subtle rounded-xl shadow-sm">
-    <a href="#inicio" class="nav-brand text-main fw-800 fs-2xl tracking-tighter decoration-none {{ focus }}">IROS</a>
-    <div id="signin-dropdown" class="position-relative d-inline-flex ms-auto lg-ms-sm lg-order-last">
-      <button id="signin-open" type="button" data-dropdown-trigger aria-controls="signin-popup" aria-expanded="false" class="d-inline-flex ai-center gap-sm px-md py-sm h-3 bg-base text-main border-1 border-solid border-subtle rounded-lg fw-600 fs-sm cursor-pointer {{ focus }}">Ingresar <span data-dropdown-caret aria-hidden="true" class="d-inline-block transition-rotate duration-150">⌄</span></button>
-      <div id="signin-popup" aria-labelledby="signin-open" class="position-absolute min-w-2xs bg-base bg-opacity-100 border-1 border-solid border-subtle rounded-lg shadow-lg p-sm z-50 transform opacity-0 visibility-hidden pointer-events-none translate-y--2 transition-dropdown duration-150">
-        <a href="{{ url_for('business_overview') }}" class="d-block px-md py-md text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">Business</a>
-        <a href="{{ url_for('personal_access') }}" class="d-block px-md py-md text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">Personal</a>
-      </div>
-    </div>
-    <button id="site-nav-open" type="button" data-drawer-trigger aria-label="Abrir menú" aria-controls="site-nav-panel" aria-expanded="false" class="lg-d-none w-3 h-3 d-inline-flex ai-center jc-center fsh-0 border-0 bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('menu') }}</button>
+<a href="#contenido" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">Saltar al contenido</a>
+<nav id="site-nav" aria-label="Navegación principal" class="position-sticky inset-t-0 z-50 bg-base border-b-2 border-b-solid border-subtle">
+  <div id="site-nav-inner" class="{{ shell }} h-4 d-flex ai-center gap-sm lg-gap-lg">
+    <a href="#inicio" class="d-inline-flex ai-center gap-sm text-main fw-800 fs-3xl lh-1 tracking-tighter decoration-none {{ focus }}">{{ mark() }}IROS</a>
     <div data-drawer-backdrop class="position-fixed lg-position-static inset-0 w-p100 lg-w-auto h-100dvh lg-h-p100 lg-fg-1 bg-black lg-bg-transparent bg-opacity-50 lg-bg-opacity-100 opacity-0 lg-opacity-100 visibility-hidden lg-visibility-visible pointer-events-none lg-pointer-events-auto z-50">
-      <div id="site-nav-panel" data-drawer class="w-p100 sm-w-p75 lg-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 lg-translate-x-none overflow-y-auto lg-overflow-visible d-flex fd-col lg-fd-row lg-ai-center">
-        <header class="lg-d-none p-lg d-flex ai-center jc-between"><span class="fw-700 fs-xl">Explora IROS</span><button type="button" data-drawer-close aria-label="Cerrar menú" class="p-sm border-0 bg-transparent cursor-pointer text-main {{ focus }}">{{ icon('close') }}</button></header>
-        <ul class="list-none m-0 p-lg lg-p-0 lg-ms-auto d-flex fd-col lg-fd-row lg-ai-center gap-sm lg-gap-lg">
-          <li><a href="#experiencia" class="d-block p-sm fs-sm text-main decoration-none hover-text-primary {{ focus }}">Cómo funciona</a></li>
-          <li><a href="#negocios" class="d-block p-sm fs-sm text-main decoration-none hover-text-primary {{ focus }}">Para tu negocio</a></li>
-          <li><a href="#asistentes" class="d-block p-sm fs-sm text-main decoration-none hover-text-primary {{ focus }}">Tu IA</a></li>
-          <li class="lg-ms-lg">{{ link('#demo', 'Probar una compra', true) }}</li>
+      <div id="site-nav-panel" data-drawer class="w-p80 sm-w-p50 lg-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 lg-translate-x-none overflow-y-auto lg-overflow-visible overscroll-contain d-flex fd-col lg-fd-row lg-ai-center">
+        <header class="lg-d-none px-lg py-md d-flex ai-center jc-between gap-sm border-b-2 border-b-solid border-subtle">
+          <span class="fw-800 fs-2xl">Explora IROS</span>
+          <button type="button" data-drawer-close aria-label="Cerrar menú" class="d-inline-flex p-md border-0 bg-transparent cursor-pointer text-main {{ focus }}">{{ icon('close') }}</button>
+        </header>
+        <ul class="list-none m-0 p-lg lg-p-0 lg-mx-auto d-flex fd-col lg-fd-row lg-ai-center gap-xs lg-gap-lg">
+          {% for href, label in menu_links %}
+          <li><a href="{{ href }}" class="d-block px-md py-sm rounded-lg text-main decoration-none fw-600 hover-bg-surface {{ focus }}">{{ label }}</a></li>
+          {% endfor %}
+          <li class="lg-d-none mt-sm">{{ action('#demo', 'Probar una compra', true) }}</li>
         </ul>
       </div>
     </div>
+    <div id="signin-dropdown" class="position-relative d-inline-flex ms-auto lg-ms-0">
+      {% call button(id='signin-open', variant='outline', size='sm', class_name='h-3 border-2 hover-bg-surface', attrs={'data-dropdown-trigger':'', 'aria-controls':'signin-popup', 'aria-expanded':'false'}) %}
+        Ingresar <i data-dropdown-caret aria-hidden="true" class="bi bi-chevron-down transition-rotate duration-150"></i>
+      {% endcall %}
+      <div id="signin-popup" aria-labelledby="signin-open" class="position-absolute min-w-2xs bg-base border-2 border-solid border-subtle rounded-xl landing-action p-sm z-50 transform opacity-0 visibility-hidden pointer-events-none translate-y--2 transition-dropdown duration-150">
+        <a href="{{ url_for('business_overview') }}" class="d-flex ai-center gap-sm px-md py-sm text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">{{ icon('box') }}Business</a>
+        <a href="{{ url_for('personal_access') }}" class="d-flex ai-center gap-sm px-md py-sm text-main decoration-none rounded-lg hover-bg-surface {{ focus }}">{{ icon('bag') }}Personal</a>
+      </div>
+    </div>
+    <button id="site-nav-open" type="button" data-drawer-trigger aria-label="Abrir menú" aria-controls="site-nav-panel" aria-expanded="false" class="lg-d-none w-3 h-3 d-inline-flex ai-center jc-center fsh-0 border-2 border-solid border-subtle rounded-lg bg-base text-main cursor-pointer {{ focus }}">{{ icon('menu') }}</button>
   </div>
 </nav>
-<main id="contenido">
-  {# OSBI Hero composition; the animated background is the documented CSS exception. #}
-  <section id="inicio" class="hero position-relative isolation-isolate overflow-clip" aria-labelledby="hero-title">
-    <div id="hero-art" class="hero-art position-absolute inset-0 z-n1 pointer-events-none" role="img" aria-label="Escena sin audio en primera persona: entras a una tienda, tomas productos y el tendero prepara la venta con Roni. Escaneas su QR y ambos celulares muestran el resultado. En el producto, el cliente revisa y autoriza antes de pagar.">
-      <div class="shop-fallback position-absolute inset-e-0 inset-b-0 w-p100 lg-w-p50 h-20 d-flex ai-center jc-center gap-lg" aria-hidden="true">
-        {% for role in ['NEGOCIO', 'CLIENTE'] %}<div class="w-8 h-12 p-md border-4 border-solid border-gray-800 rounded-xl bg-surface d-flex fd-col ai-center jc-center gap-lg"><span class="fs-xs fw-700">IROS · {{ role }}</span><span class="fs-4xl text-success">✓</span><span class="fs-xs text-center">Compra confirmada</span></div>{% endfor %}
-      </div>
-      <canvas id="iros-canvas" class="w-p100 h-p100 d-block" aria-hidden="true"></canvas>
-    </div>
-    <div class="hero-wash position-absolute inset-0 z-n1 pointer-events-none" aria-hidden="true"></div>
-    <div class="h-6" aria-hidden="true"></div>
-    <div class="{{ shell }} position-relative">
-      <div class="d-flex ai-center jc-between gap-lg pt-lg"><p class="m-0 fs-xs fw-600 tracking-wider text-uppercase">Comercio local, conectado</p></div>
-      <div class="hero-grid d-grid grid-cols-1 lg-grid-cols-2 gap-lg">
-        <div class="hero-copy bg-base lg-bg-transparent py-lg lg-py-2xl min-w-0">
-          <h1 id="hero-title" class="m-0 fs-4xl sm-fs-5xl lg-fs-6xl xl-fs-7xl fw-600 lh-1 tracking-tighter"><span class="d-block">Tu tienda.</span><span class="d-block text-primary">Un QR. Y listo.</span></h1>
-          <p class="hero-description m-0 mt-lg max-w-md fs-sm lg-fs-base text-muted lh-1-75">Prepara la venta con Roni. Escanea desde IROS, revisa tu compra y autoriza el pago.</p>
-          <div class="hero-actions d-flex fwx-wrap ai-center gap-sm lg-gap-lg mt-lg">{{ link('#demo', 'Probar una compra', true) }}<a href="#experiencia" class="text-main fs-sm py-md underline-offset-4 {{ focus }}">Así funciona</a></div>
-          <p class="m-0 mt-lg fs-sm text-muted">Demo ilustrativa. Sin registro ni cargos reales.</p>
+
+<main id="contenido" tabindex="-1">
+  <section id="inicio" class="iros-dot-grid bg-surface border-b-2 border-b-solid border-subtle" aria-labelledby="hero-title">
+    <div class="{{ shell }} py-xl sm-py-3xl d-grid grid-cols-1 lg-grid-cols-2 ai-center gap-xl lg-gap-2xl">
+      <div class="min-w-0 py-sm lg-py-xl">
+        <p class="business-mono m-0 mb-lg d-inline-block px-md py-xs tone-pink border-2 border-solid border-subtle rounded-full fs-xs text-uppercase">Comercio local, conectado</p>
+        <h1 id="hero-title" class="m-0 fs-5xl sm-fs-7xl fw-800 lh-1 tracking-tighter"><span data-hero-line class="d-block">Tu tienda.</span><span data-hero-line class="d-block"><span id="hero-qr-title" class="motion-highlight d-inline-block tone-lime px-xs">Un QR.</span> <span class="whitespace-nowrap">Y listo.</span></span></h1>
+        <p class="m-0 mt-lg max-w-md fs-lg sm-fs-xl">Prepara la venta con Roni y comparte un QR. En IROS, tu cliente revisa la orden y autoriza el pago.</p>
+        <div class="d-flex fwx-wrap ai-center gap-md mt-xl">
+          {{ action('#demo', 'Probar una compra', true) }}
+          <a href="#experiencia" class="d-inline-flex ai-center gap-xs py-sm fw-600 text-main underline-offset-4 {{ focus }}">Cómo funciona</a>
         </div>
-        <div class="scene-space h-12 sm-h-16 lg-h-auto d-flex fd-col jc-end pb-lg lg-pb-xl min-w-0">
-          <div class="scene-story p-md rounded-xl bg-base bg-opacity-95 border-1 border-solid border-subtle max-w-sm mx-auto lg-ms-auto lg-me-0 w-p100" aria-hidden="true">
-            <div class="d-flex ai-center gap-md fs-xs"><span id="scene-step" class="text-primary fw-600 whitespace-nowrap">01 / 05</span><span id="scene-caption">Entra a tu tienda de siempre.</span></div>
-            <div class="scene-progress d-flex gap-xs my-sm">{% for n in range(5) %}<span class="flex-1 h-0-5 rounded-full {{ 'bg-primary' if n == 0 else 'bg-gray-200' }}"></span>{% endfor %}</div>
-            <p class="m-0 fs-xs text-muted">Una compra con IROS · Sin audio</p>
+        <p class="m-0 mt-lg d-flex ai-center gap-sm fs-sm text-muted">{{ icon('shield') }} Demo sin registro ni cargos reales.</p>
+      </div>
+      <figure id="hero-preview" class="landing-card {{ surface }} m-0 min-w-0 bg-base overflow-clip" aria-labelledby="scene-title">
+        <header class="d-flex ai-center jc-between fwx-wrap gap-xs px-lg py-md tone-blue border-b-2 border-b-solid border-subtle">
+          <strong id="scene-title" class="fs-base">Una compra en IROS</strong>
+          <span class="business-mono fs-xs text-uppercase">Del mostrador al celular</span>
+        </header>
+        <div id="hero-art" class="position-relative h-12 sm-h-18 lg-h-20 bg-surface overflow-clip"
+             role="img" aria-label="El negocio comparte un QR de la orden. El cliente lo escanea, revisa la compra y la confirma.">
+          <div class="shop-fallback position-absolute inset-0 iros-dot-grid tone-yellow d-flex ai-center jc-center gap-sm sm-gap-lg p-md" aria-hidden="true">
+            <div class="landing-action w-p50 max-w-xs min-w-0 bg-base border-2 border-solid border-subtle rounded-xl p-sm sm-p-md">
+              <span class="d-block business-mono fs-xs mb-sm">NEGOCIO</span>
+              <div class="d-flex ai-center jc-center h-6 bg-white border-2 border-solid border-subtle rounded-lg">
+                <img src="{{ url_for('static', filename='qr-example.svg') }}" alt="" class="w-4 h-4">
+              </div>
+              <strong class="d-block mt-sm fs-sm">Orden lista</strong>
+            </div>
+            {{ icon('arrow') }}
+            <div class="landing-action w-p50 max-w-xs min-w-0 bg-base border-2 border-solid border-subtle rounded-xl p-sm sm-p-md">
+              <span class="d-block business-mono fs-xs mb-sm">CLIENTE</span>
+              <div class="d-flex fd-col ai-center jc-center h-6 gap-sm tone-lime border-2 border-solid border-subtle rounded-lg">
+                {{ icon('check') }}<span class="fw-800 fs-xl sm-fs-3xl lh-1">$125.00</span>
+              </div>
+              <strong class="d-block mt-sm fs-sm">Compra confirmada</strong>
+            </div>
           </div>
+          <canvas id="iros-canvas" class="w-p100 h-p100 d-block" aria-hidden="true" hidden></canvas>
         </div>
-      </div>
-      <div class="py-md border-t-1 border-t-solid border-subtle d-flex ai-center jc-between gap-sm fs-xs">
-        <a href="#experiencia" class="text-main decoration-none {{ focus }}">Conoce el recorrido ↓</a>
-        <button type="button" class="motion-toggle d-inline-flex ai-center gap-sm p-sm text-muted border-0 bg-transparent cursor-pointer {{ focus }}" aria-pressed="false">{{ icon('play') }}<span class="whitespace-nowrap">Pausar movimiento</span></button>
-      </div>
+        <figcaption class="px-lg py-md border-t-2 border-t-solid border-subtle">
+          <div class="d-flex ai-center jc-between gap-md">
+            <p class="d-flex ai-start gap-sm m-0 fs-sm" aria-hidden="true"><span id="scene-step" class="business-mono fs-xs whitespace-nowrap" hidden></span><span id="scene-caption" class="fw-600">Del QR a la compra confirmada.</span></p>
+            <button type="button" class="motion-toggle d-inline-flex ai-center jc-center w-3 h-3 fsh-0 border-2 border-solid border-subtle rounded-lg bg-base text-main hover-bg-surface cursor-pointer {{ focus }}" hidden aria-pressed="false" aria-label="Pausar animación">
+              <span data-motion-pause>{{ icon('pause') }}</span>
+              <span data-motion-play hidden>{{ icon('play') }}</span>
+            </button>
+          </div>
+          <div class="scene-progress d-flex gap-xs mt-sm" aria-hidden="true" hidden>
+            {% for n in range(5) %}<span class="flex-1 h-0-5 rounded-full {{ 'bg-primary' if n == 0 else 'bg-gray-200' }}"></span>{% endfor %}
+          </div>
+        </figcaption>
+      </figure>
     </div>
   </section>
-  <div class="bg-surface border-y-1 border-y-solid border-subtle">
-    <div class="{{ shell }} py-lg d-flex fwx-wrap jc-between gap-lg fs-sm">
-      <span class="d-inline-flex ai-center gap-sm">{{ icon('shield') }} Tú autorizas el pago</span><span class="d-inline-flex ai-center gap-sm">{{ icon('bag') }} Tus compras, en IROS</span><span class="d-inline-flex ai-center gap-sm">{{ icon('connection') }} Tu catálogo, conectado</span>
+
+  <section id="experiencia" class="{{ shell }} py-3xl" aria-labelledby="experience-title" data-scroll-heading>
+    <div class="d-grid grid-cols-1 lg-grid-cols-2 gap-md lg-gap-2xl ai-end mb-xl">
+      <h2 id="experience-title" class="{{ section_title }}">Del mostrador a tu celular.</h2>
+      <p class="m-0 max-w-md text-muted">El negocio prepara la orden. El cliente la revisa y decide. Una misma compra, clara para los dos.</p>
     </div>
-  </div>
-  <section id="experiencia" class="{{ shell }} py-3xl" aria-labelledby="experience-title">
-    {{ eyebrow('01 / Del mostrador a tu celular') }}
-    <div class="d-grid grid-cols-1 lg-grid-cols-2 gap-lg ai-end mb-2xl"><h2 id="experience-title" class="m-0 fs-4xl lg-fs-5xl tracking-tight lh-1-25 fw-600">La compra de siempre.<br>Con menos vueltas.</h2><p class="m-0 max-w-md text-muted lg-js-end">El negocio prepara la orden. El cliente la revisa y decide. Una misma compra, clara para los dos.</p></div>
     <ol class="list-none m-0 p-0 d-grid grid-cols-1 md-grid-cols-3 gap-lg">
-      {% for number, glyph, title, content in [
-        ('01', 'spark', 'Prepara con Roni.', 'El vendedor reúne los productos con ayuda de su IA y revisa la orden antes de generar el QR.'),
-        ('02', 'scan', 'Escanea y revisa.', 'Abre el lector dentro de IROS. Comprueba el comercio, los productos y el total de tu compra.'),
-        ('03', 'check', 'Autoriza y sigue tu día.', 'El cliente autoriza con Google Pay. Tras la confirmación, ambos reciben el resultado y la compra queda en IROS.')
-      ] %}<li class="p-xl border-1 border-solid border-subtle rounded-xl bg-base"><div class="d-flex ai-center jc-between text-primary mb-xl">{{ icon(glyph) }}<span class="fs-xs fw-600">{{ number }}</span></div><h3 class="m-0 mb-sm fs-xl fw-600">{{ title }}</h3><p class="m-0 text-muted fs-sm lh-1-75">{{ content }}</p></li>{% endfor %}
+      {% for color, glyph, title, content in [
+        ('tone-pink', 'spark', 'Prepara con Roni', 'El vendedor reúne los productos con ayuda de su IA y revisa la orden antes de generar el QR.'),
+        ('tone-blue', 'scan', 'Escanea y revisa', 'El cliente abre el lector de IROS y comprueba el comercio, los productos y el total.'),
+        ('tone-lime', 'check', 'Autoriza tu compra', 'Tras la confirmación del pago, ambos reciben el resultado y la compra queda en IROS.')
+      ] %}
+      <li class="landing-action {{ surface }} {{ color }} p-lg sm-p-xl">
+        <div class="d-flex ai-center jc-between gap-sm mb-lg">
+          <span class="d-inline-flex p-sm bg-base border-2 border-solid border-subtle rounded-lg">{{ icon(glyph) }}</span>
+          <span class="business-mono fs-xs" aria-hidden="true">Paso {{ loop.index }}</span>
+        </div>
+        <h3 class="m-0 mb-xs fs-2xl fw-800">{{ title }}</h3>
+        <p class="m-0 fs-base">{{ content }}</p>
+      </li>
+      {% endfor %}
     </ol>
-    <p class="m-0 mt-lg fs-sm text-muted">Este es el flujo propuesto. La demo de abajo lo representa sin procesar pagos.</p>
   </section>
-  <section id="demo" class="bg-surface py-3xl" aria-labelledby="demo-title">
+
+  <section id="demo" class="iros-dot-grid bg-surface py-3xl border-y-2 border-y-solid border-subtle" aria-labelledby="demo-title" data-scroll-heading>
     <div class="{{ shell }} d-grid grid-cols-1 lg-grid-cols-12 gap-xl lg-gap-3xl ai-start">
       <div class="lg-col-span-5">
-        {{ eyebrow('02 / Pruébalo por ti mismo') }}
-        <h2 id="demo-title" class="m-0 fs-3xl lg-fs-5xl fw-600 tracking-tight lh-1-25">Una compra.<br>Los dos lados.</h2>
-        <p class="my-lg lg-my-xl fs-sm lg-fs-base text-muted lh-1-75">Empieza en el mostrador y termina en el celular del cliente. Ajusta los productos y recorre la compra a tu ritmo.</p>
-        <ol class="list-none m-0 p-0 d-grid grid-cols-4 lg-d-flex lg-fd-col gap-xs lg-gap-md" aria-label="Progreso de la compra de ejemplo">
+        <p class="{{ eyebrow }}">Demo interactiva</p>
+        <h2 id="demo-title" class="{{ section_title }}">Una compra.<br>Los dos lados.</h2>
+        <p class="my-lg fs-lg">Empieza en el mostrador y termina en el celular del cliente. Ajusta los productos y recorre la compra a tu ritmo.</p>
+        <ol class="list-none m-0 p-0 d-grid grid-cols-2 sm-grid-cols-4 lg-grid-cols-1 gap-sm" aria-label="Progreso de la compra de ejemplo">
           {% for key, name, detail in [('cart','Prepara la orden','Elige productos y cantidades.'),('qr','Comparte el QR','El negocio muestra la orden.'),('pay','Revisa la compra','El cliente comprueba el detalle.'),('success','Confirma','Ambos reciben el resultado.')] %}
-          <li data-stage="{{ key }}"{% if loop.first %} aria-current="step"{% endif %} class="d-flex fd-col lg-fd-row ai-start gap-xs lg-gap-md p-xs lg-p-md rounded-lg {{ 'bg-base text-main' if loop.first else 'text-muted' }}"><span class="fw-700 fs-sm pt-xs">0{{ loop.index }}</span><div><strong class="d-block fs-xs lg-fs-sm">{{ name }}</strong><span class="d-none lg-d-inline fs-sm">{{ detail }}</span></div></li>
+          <li data-stage="{{ key }}"{% if loop.first %} aria-current="step"{% endif %} class="d-flex ai-center gap-sm p-sm lg-p-md rounded-lg border-2 border-solid border-subtle {{ 'tone-lime' if loop.first else 'bg-base' }}">
+            <span class="business-mono fs-xs">0{{ loop.index }}</span>
+            <div><strong class="d-block fs-sm">{{ name }}</strong><span class="d-none lg-d-block fs-sm text-muted">{{ detail }}</span></div>
+          </li>
           {% endfor %}
         </ol>
-        <p class="m-0 mt-lg lg-mt-xl fs-xs lg-fs-sm d-flex ai-start gap-sm text-muted">{{ icon('shield') }}<span>Demo local: sin cuenta, sin tarjeta y sin cargos. Los datos de esta compra son de ejemplo.</span></p>
       </div>
-      <div class="lg-col-span-7 min-w-0">
-        <div class="border-1 border-solid border-subtle bg-base rounded-xl shadow-sm overflow-clip" id="demo-preview">
-          <div class="px-xl py-lg border-b-1 border-b-solid border-subtle d-flex ai-center jc-between gap-sm"><span id="demo-perspective" class="fw-700 fs-sm">IROS BUSINESS</span><span class="fs-xs text-primary fw-600">DEMO · SIN CARGOS</span></div>
-          <div class="demo-view p-lg sm-p-xl" id="view-cart">
-            <p class="m-0 mb-sm fs-xs fw-600 text-muted">CAFÉ DE LA ESQUINA</p><h3 tabindex="-1" class="m-0 fs-2xl fw-600">Prepara la orden.</h3><p class="m-0 mt-sm mb-xl fs-sm text-muted">Ajusta las cantidades. Puedes elegir entre 0 y 9 por producto.</p>
-            <div class="d-flex fd-col gap-md">
-            {% for key, title, price, glyph in [('coffee','Café de especialidad',65,'coffee'),('pastry','Croissant de almendra',60,'bag')] %}
-              <article data-product-card class="d-flex fwx-wrap ai-center gap-md border-1 border-solid border-subtle rounded-lg p-md">
-                <div data-product-media class="w-3 h-3 fsh-0 d-flex ai-center jc-center bg-surface rounded-lg text-primary">{{ icon(glyph) }}</div>
-                <div data-product-info class="flex-1 fb-half min-w-0"><h4 class="m-0 fs-sm fw-600">{{ title }}</h4><p class="m-0 mt-xs text-muted fs-sm">${{ price }}.00 MXN / unidad</p></div>
-                <div class="d-flex ai-center gap-xs ms-auto" role="group" aria-label="Cantidad de {{ title | lower }}">
-                  <button type="button" data-quantity="{{ key }}" data-delta="-1" aria-label="Quitar {{ title | lower }}" class="w-3 h-3 d-inline-flex ai-center jc-center border-1 border-solid border-subtle rounded-lg bg-base text-main cursor-pointer disabled-opacity-50 {{ focus }}">−</button>
-                  <output id="{{ key }}-quantity" class="w-2 text-center fw-600 fv-tabular-nums" aria-label="Cantidad de {{ title | lower }}">1</output>
-                  <button type="button" data-quantity="{{ key }}" data-delta="1" aria-label="Agregar {{ title | lower }}" class="w-3 h-3 d-inline-flex ai-center jc-center border-1 border-solid border-subtle rounded-lg bg-base text-main cursor-pointer disabled-opacity-50 {{ focus }}">+</button>
-                </div>
-              </article>
+
+      <div id="demo-preview" class="landing-card {{ surface }} bg-base overflow-clip min-w-0 lg-col-span-7">
+        <header class="px-lg sm-px-xl py-md border-b-2 border-b-solid border-subtle tone-blue d-flex ai-center jc-between fwx-wrap gap-sm">
+          <span id="demo-perspective" class="business-mono fs-sm">IROS BUSINESS</span>
+          <span class="px-sm py-xs bg-base border-2 border-solid border-subtle rounded-full business-mono fs-xs">SIN CARGOS</span>
+        </header>
+        <div class="demo-view p-lg sm-p-xl" id="view-cart">
+          <p class="m-0 mb-xs business-mono fs-xs text-muted text-uppercase">Café de la esquina</p>
+          <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">Prepara la orden</h3>
+          <p class="m-0 mt-sm mb-lg text-muted">Elige entre 0 y 9 unidades por producto.</p>
+          <div class="d-flex fd-col gap-sm">
+            {% for key, title, price, glyph, color in [('coffee','Café de especialidad',65,'coffee','tone-yellow'),('pastry','Croissant de almendra',60,'bag','tone-pink')] %}
+            <article data-product-card class="d-flex fwx-wrap ai-center gap-sm border-2 border-solid border-subtle bg-white rounded-xl p-md">
+              <div data-product-media class="w-3 h-3 fsh-0 d-flex ai-center jc-center {{ color }} border-2 border-solid border-subtle rounded-lg">{{ icon(glyph) }}</div>
+              <div data-product-info class="fg-1 fb-half min-w-0"><h4 class="m-0 fs-base fw-600">{{ title }}</h4><p class="m-0 text-muted fs-sm">${{ price }}.00 MXN / unidad</p></div>
+              <div data-product-actions class="d-flex ai-center gap-xs ms-auto" role="group" aria-label="Cantidad de {{ title | lower }}">
+                {% call button(variant='outline', size='sm', class_name='border-2 w-3 h-3 hover-bg-surface disabled-opacity-50', attrs={'data-quantity':key, 'data-delta':'-1', 'aria-label':'Quitar ' ~ (title | lower)}) %}{{ icon('minus') }}{% endcall %}
+                <output id="{{ key }}-quantity" class="w-1-5 text-center fw-600 fv-tabular-nums" aria-label="Cantidad de {{ title | lower }}">1</output>
+                {% call button(variant='outline', size='sm', class_name='border-2 w-3 h-3 hover-bg-surface disabled-opacity-50', attrs={'data-quantity':key, 'data-delta':'1', 'aria-label':'Agregar ' ~ (title | lower)}) %}{{ icon('plus') }}{% endcall %}
+              </div>
+            </article>
             {% endfor %}
-            </div>
-            <div class="d-flex ai-center jc-between gap-md my-xl"><span class="fs-sm">Total · MXN</span><strong data-total class="fs-3xl fw-600 fv-tabular-nums">$125.00</strong></div>
-            <p id="cart-feedback" class="m-0 mb-md fs-sm text-danger" hidden role="status">Agrega al menos un producto para crear el QR.</p>
-            {% call button(id='create-qr', class_name='w-p100 h-3', attrs={'aria-describedby':'cart-feedback'}) %}Crear QR de ejemplo {{ icon('scan') }}{% endcall %}
           </div>
-          <div class="demo-view p-lg sm-p-xl" id="view-qr" hidden>
-            <h3 tabindex="-1" class="m-0 fs-2xl fw-600">Muestra el QR al cliente.</h3><p class="mt-sm mb-lg text-muted fs-sm">La orden está lista para revisarse desde IROS.</p>
-            <div class="d-flex fd-col ai-center gap-sm mb-xl"><img src="{{ url_for('static', filename='qr-example.svg') }}" class="w-10 h-10 bg-white border-8 border-solid border-white" alt="QR ilustrativo, no válido para pagar"><span class="fs-xs text-muted">QR ILUSTRATIVO · ORDEN #IROS-001</span></div>
-            {{ summary('qr') }}
-            {% call button(id='view-customer', class_name='w-p100 h-3 mt-xl') %}Ver como cliente {{ icon('arrow') }}{% endcall %}
-            {{ button('Editar productos', variant='neutral', class_name='w-p100 h-3 mt-sm', attrs={'data-view':'cart'}) }}
+          <div class="d-flex ai-center jc-between gap-md my-lg pt-lg border-t-2 border-t-solid border-subtle"><span class="business-mono fs-sm">Total · MXN</span><strong data-total class="fs-3xl fw-800 fv-tabular-nums">$125.00</strong></div>
+          <p id="cart-feedback" class="m-0 mb-md fs-sm text-danger" hidden role="status">Agrega al menos un producto para crear el QR.</p>
+          {% call button(id='create-qr', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3', attrs={'aria-describedby':'cart-feedback'}) %}Crear QR de ejemplo {{ icon('scan') }}{% endcall %}
+        </div>
+        <div class="demo-view p-lg sm-p-xl" id="view-qr" hidden>
+          <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">Muestra el QR al cliente</h3>
+          <p class="mt-sm mb-lg text-muted">La orden está lista para revisarse desde IROS.</p>
+          <div class="d-flex fd-col ai-center gap-sm mb-lg p-lg tone-yellow border-2 border-solid border-subtle rounded-xl">
+            <img src="{{ url_for('static', filename='qr-example.svg') }}" class="w-8 h-8 bg-white border-8 border-solid border-white rounded-lg" alt="QR ilustrativo de la orden">
+            <span class="business-mono fs-xs text-center">QR ILUSTRATIVO · ORDEN #IROS-001</span>
           </div>
-          <div class="demo-view p-lg sm-p-xl" id="view-pay" hidden>
-            <h3 tabindex="-1" class="m-0 fs-2xl fw-600">Revisa antes de confirmar.</h3><p class="mt-sm mb-xl text-muted fs-sm">Ahora estás del lado del cliente. Comprueba el negocio, los productos y el total.</p>
-            {{ summary('pay') }}
-            <p class="my-lg fs-sm text-muted d-flex ai-start gap-sm">{{ icon('shield') }}<span>En IROS, aquí autorizarías con Google Pay. Esta demo solo simula el resultado; no abre una hoja de pago.</span></p>
-            {% call button(id='simulate-pay', class_name='w-p100 h-3') %}Simular confirmación {{ icon('check') }}{% endcall %}
-            {{ button('Editar productos', variant='neutral', class_name='w-p100 h-3 mt-sm', attrs={'data-view':'cart'}) }}
-            <button type="button" data-view="qr" class="w-p100 py-md mt-xs border-0 bg-transparent text-main fs-sm cursor-pointer {{ focus }}">Volver al QR</button>
-          </div>
-          <div class="demo-view p-lg sm-p-xl" id="view-success" hidden>
-            <div class="w-4 h-4 rounded-full bg-surface text-success d-flex ai-center jc-center mb-lg">{{ icon('check') }}</div>
-            <p class="m-0 mb-sm fs-xs fw-600 text-success">SIMULACIÓN COMPLETADA</p><h3 tabindex="-1" class="m-0 fs-2xl fw-600">Una buena compra conecta.</h3><p class="mt-sm mb-xl text-muted fs-sm">Así recibirían la confirmación el negocio y el cliente. No se realizó ningún cargo.</p>
-            {{ summary('success') }}
-            {{ button('Probar otra compra', class_name='w-p100 h-3 mt-xl', attrs={'data-view':'cart'}) }}
+          {{ summary() }}
+          {% call button(id='view-customer', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3 mt-lg') %}Ver como cliente {{ icon('arrow') }}{% endcall %}
+          {{ button('Editar productos', variant='outline', class_name='border-2 w-p100 h-3 mt-md hover-bg-surface', attrs={'data-view':'cart'}) }}
+        </div>
+        <div class="demo-view p-lg sm-p-xl" id="view-pay" hidden>
+          <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">Revisa antes de confirmar</h3>
+          <p class="mt-sm mb-lg text-muted">Comprueba el negocio, los productos y el total.</p>
+          {{ summary() }}
+          <p class="my-lg fs-sm text-muted d-flex ai-start gap-sm">{{ icon('shield') }}<span>En esta demo, solo simulas el resultado. En una orden real, tú autorizas el pago tras revisar el detalle.</span></p>
+          {% call button(id='simulate-pay', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3') %}Simular confirmación {{ icon('check') }}{% endcall %}
+          <div class="d-grid grid-cols-1 sm-grid-cols-2 gap-sm mt-md">
+            {{ button('Editar productos', variant='outline', class_name='border-2 h-3 hover-bg-surface', attrs={'data-view':'cart'}) }}
+            {{ button('Volver al QR', variant='outline', class_name='border-2 h-3 hover-bg-surface', attrs={'data-view':'qr'}) }}
           </div>
         </div>
-        <p class="demo-live sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="demo-view p-lg sm-p-xl" id="view-success" hidden>
+          <div class="w-3 h-3 rounded-full tone-lime border-2 border-solid border-subtle d-flex ai-center jc-center mb-md">{{ icon('check') }}</div>
+          <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">Compra confirmada</h3>
+          <p class="mt-sm mb-lg text-muted">Así reciben el resultado el negocio y el cliente. La simulación terminó sin cargos.</p>
+          {{ summary() }}
+          {{ button('Probar otra compra', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3 mt-lg', attrs={'data-view':'cart'}) }}
+        </div>
       </div>
+      <p class="demo-live sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     </div>
   </section>
-  <section id="negocios" class="{{ shell }} py-3xl" aria-labelledby="business-title">
-    {{ eyebrow('03 / Para quien está detrás del mostrador') }}
-    <div class="d-grid grid-cols-1 lg-grid-cols-2 gap-lg ai-end mb-2xl"><h2 id="business-title" class="m-0 fs-4xl lg-fs-5xl fw-600 tracking-tight lh-1-25">Más tiempo para tu gente.<br>Menos pendientes.</h2><p class="m-0 max-w-md text-muted lg-js-end">IROS Business propone reunir catálogo, inventario y ventas. Roni te ayuda a preparar el trabajo; tú mantienes el control.</p></div>
-    <div class="d-grid grid-cols-1 md-grid-cols-2 gap-lg">
-      <article class="p-xl rounded-xl bg-surface border-1 border-solid border-subtle">
-        <span class="fs-xs fw-600 text-primary">CATÁLOGO E INVENTARIO · PROPUESTA</span><h3 class="m-0 mt-lg mb-md fs-2xl fw-600">Tu tienda sigue contigo.</h3><p class="m-0 text-muted lh-1-75">Consulta el catálogo guardado en tu dispositivo y prepara cambios. Se sincronizan al recuperar conexión.</p><p class="m-0 mt-xl p-lg bg-base rounded-lg fs-sm fw-600">Para generar una orden cobrable y confirmar el pago, sí necesitas conexión.</p>
-      </article>
-      <article class="p-xl rounded-xl bg-surface border-1 border-solid border-subtle">
-        <span class="fs-xs fw-600 text-primary">GESTIÓN DEL NEGOCIO · EN EL PLAN</span><h3 class="m-0 mt-lg mb-md fs-2xl fw-600">Del mostrador a tus números.</h3><p class="m-0 text-muted lh-1-75">Un dashboard web para revisar catálogo y ventas según tus permisos. La primera conexión prevista con Workspace es exportar a Google Sheets.</p><p class="m-0 mt-xl p-lg bg-base rounded-lg fs-sm">Docs, Calendar y el checkout de iOS requieren validación adicional.</p>
-      </article>
+
+  <section id="negocios" class="{{ shell }} py-3xl" aria-labelledby="business-title" data-scroll-heading>
+    <div class="d-grid grid-cols-1 lg-grid-cols-2 gap-md lg-gap-2xl ai-end mb-xl">
+      <div><p class="{{ eyebrow }}">IROS Business</p><h2 id="business-title" class="{{ section_title }}">Tu tienda, en un solo lugar.</h2></div>
+      <p class="m-0 max-w-md text-muted">Gestiona catálogo, inventario y ventas. Roni te ayuda a preparar el trabajo y tú revisas los cambios.</p>
     </div>
+    <div class="d-grid grid-cols-1 md-grid-cols-2 gap-xl">
+      {% call card(class_name='landing-card ' ~ surface, attrs={'aria-labelledby':'store-info'}) %}
+        <div class="d-inline-flex p-sm tone-yellow border-2 border-solid border-subtle rounded-lg">{{ icon('box') }}</div>
+        <h3 id="store-info" class="m-0 mt-lg mb-sm fs-2xl fw-800">Catálogo e inventario</h3>
+        <p class="m-0 text-muted">Consulta tu catálogo y actualiza tus productos. Crear una orden cobrable y confirmar el pago requiere conexión.</p>
+      {% endcall %}
+      {% call card(class_name='landing-card ' ~ surface, attrs={'aria-labelledby':'sales-info'}) %}
+        <div class="d-inline-flex p-sm tone-coral border-2 border-solid border-subtle rounded-lg">{{ icon('receipt') }}</div>
+        <h3 id="sales-info" class="m-0 mt-lg mb-sm fs-2xl fw-800">Cobros y ventas</h3>
+        <p class="m-0 text-muted">Prepara una orden desde el mostrador y consulta las ventas confirmadas en Business.</p>
+      {% endcall %}
+    </div>
+    <div class="mt-xl">{{ action(url_for('business_overview'), 'Entrar a Business', false, 'north-east') }}</div>
   </section>
-  <section id="asistentes" class="bg-surface py-3xl" aria-labelledby="assistants-title">
-    <div class="{{ shell }} d-grid grid-cols-1 lg-grid-cols-2 gap-xl lg-gap-3xl ai-center">
-      <div>{{ eyebrow('04 / Inteligencia que te acompaña') }}<h2 id="assistants-title" class="m-0 fs-4xl lg-fs-5xl fw-600 tracking-tight lh-1-25">La IA prepara.<br>Tú decides.</h2><p class="my-xl text-muted lh-1-75">Roni acompaña al negocio. Eliot ayuda al cliente a consultar sus compras en IROS y preparar el siguiente paso.</p><p class="m-0 p-lg bg-base border-1 border-solid border-subtle rounded-lg fs-sm">IA local en dispositivos compatibles y respaldo en la nube cuando sea necesario. La disponibilidad depende del equipo y de sus recursos preparados.</p></div>
+
+  <section id="asistentes" class="iros-dot-grid bg-surface py-3xl border-y-2 border-y-solid border-subtle" aria-labelledby="assistants-title" data-scroll-heading>
+    <div class="{{ shell }} d-grid grid-cols-1 lg-grid-cols-2 ai-center gap-xl lg-gap-3xl">
+      <div>
+        <p class="{{ eyebrow }}">Asistentes de IROS</p>
+        <h2 id="assistants-title" class="{{ section_title }}">La IA prepara.<br>Tú decides.</h2>
+        <p class="my-lg fs-lg">Roni acompaña al negocio. Eliot está pensado para ayudar al cliente a consultar sus compras en IROS.</p>
+        <p class="m-0 max-w-md text-muted">La IA puede funcionar en el dispositivo cuando es compatible y recurrir a la nube según el modo elegido.</p>
+      </div>
       <div class="min-w-0">
-        <div id="assistant-tabs" role="tablist" aria-label="Elige un asistente" class="d-flex gap-sm mb-lg">
-          <button id="tab-roni" type="button" role="tab" aria-controls="panel-roni" aria-selected="true" class="flex-1 px-md py-md fw-600 border-0 rounded-lg bg-primary text-inverse cursor-pointer {{ focus }}">Roni · Negocio</button>
-          <button id="tab-eliot" type="button" role="tab" aria-controls="panel-eliot" aria-selected="false" class="flex-1 px-md py-md fw-600 border-0 rounded-lg bg-base text-main cursor-pointer {{ focus }}">Eliot · Cliente</button>
+        <div id="assistant-tabs" role="tablist" aria-label="Elige un asistente" class="d-flex gap-sm mb-md">
+          <button id="tab-roni" type="button" role="tab" aria-controls="panel-roni" aria-selected="true" class="landing-action flex-1 px-sm py-md fw-600 border-2 border-solid border-subtle rounded-lg tone-lime text-main cursor-pointer {{ focus }}">Roni · Negocio</button>
+          <button id="tab-eliot" type="button" role="tab" aria-controls="panel-eliot" aria-selected="false" class="landing-action flex-1 px-sm py-md fw-600 border-2 border-solid border-subtle rounded-lg bg-base text-main cursor-pointer {{ focus }}">Eliot · Cliente</button>
         </div>
-        {% for key, name, role, prompt, response, result, detail, note in [
-          ('roni','Roni','Tu compañero de negocio','Roni, agrega el pan de la casa a $35. Tenemos 20 piezas.','Esta sería la propuesta para tu catálogo:','Pan de la casa','20 piezas · $35.00 MXN','Revisas la propuesta antes de guardarla.'),
-          ('eliot','Eliot','Tu compañero de cada día','Eliot, ¿dónde compré el café de esta mañana?','Esta sería la compra registrada en IROS:','Café de la esquina','Café + croissant · $125.00 MXN','Eliot consulta tus compras en IROS; no importa todo tu historial de Google Wallet.')
+        {% for key, name, role, prompt, response, result, detail, note, color in [
+          ('roni','Roni','Catálogo','Roni, agrega el pan de la casa a $35. Tenemos 20 piezas.','Esta sería la propuesta para tu catálogo:','Pan de la casa','20 piezas · $35.00 MXN','Revisas la propuesta antes de guardarla.','tone-blue'),
+          ('eliot','Eliot','Compras','Eliot, ¿dónde compré el café de esta mañana?','Esta sería la compra registrada en IROS:','Café de la esquina','Café + croissant · $125.00 MXN','El ejemplo usa una compra de IROS.','tone-pink')
         ] %}
-        <div id="panel-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}" tabindex="0" class="{{ 'd-block' if loop.first else 'd-none' }} p-xl rounded-xl bg-base border-1 border-solid border-subtle {{ focus }}">
-          <div class="d-flex ai-center jc-between gap-lg pb-lg border-b-1 border-b-solid border-subtle"><div><strong class="d-block">{{ name }}</strong><span class="fs-xs text-muted">{{ role }}</span></div><span class="fs-xs text-primary">EJEMPLO</span></div>
-          <p class="my-lg ms-xl p-lg rounded-lg bg-surface fs-sm">{{ prompt }}</p><p class="m-0 mb-lg fs-sm text-muted">{{ response }}</p><div class="p-lg border-1 border-solid border-subtle rounded-lg"><strong class="d-block fs-sm">{{ result }}</strong><span class="fs-sm text-muted">{{ detail }}</span></div><p class="m-0 mt-lg fs-sm text-muted">{{ note }}</p>
+        <div id="panel-{{ key }}" role="tabpanel" aria-labelledby="tab-{{ key }}" tabindex="0" class="{{ 'd-block' if loop.first else 'd-none' }} landing-card {{ surface }} bg-base overflow-clip {{ focus }}">
+          <div class="d-flex ai-center jc-between gap-md px-lg py-md {{ color }} border-b-2 border-b-solid border-subtle"><strong class="fs-xl">{{ name }}</strong><span class="business-mono fs-xs text-uppercase">Ejemplo · {{ role }}</span></div>
+          <div class="p-lg sm-p-xl" data-assistant-content>
+            <p class="m-0 mb-lg ms-lg p-md rounded-lg bg-surface border-2 border-solid border-subtle">{{ prompt }}</p>
+            <p class="m-0 mb-sm fs-sm text-muted">{{ response }}</p>
+            <div class="p-md border-2 border-solid border-subtle rounded-lg bg-white"><strong class="d-block">{{ result }}</strong><span class="fs-sm text-muted">{{ detail }}</span></div>
+            <p class="m-0 mt-md fs-sm text-muted">{{ note }}</p>
+          </div>
         </div>
         {% endfor %}
       </div>
     </div>
   </section>
-  <section id="preguntas" class="{{ shell }} py-3xl d-grid grid-cols-1 lg-grid-cols-2 gap-xl lg-gap-3xl ai-start" aria-labelledby="faq-title">
-    <div>{{ eyebrow('Lo que conviene saber') }}<h2 id="faq-title" class="m-0 fs-4xl fw-600 tracking-tight lh-1-25">Todo claro.<br>Antes de empezar.</h2><p class="mt-xl mb-0 text-muted max-w-sm">Hoy puedes explorar una demo local. El pago conectado, la IA y la sincronización forman parte del producto propuesto.</p></div>
-    <div>{% call accordion(label='Preguntas sobre IROS') %}
-      {{ accordion_item('¿Esta página realiza cobros?', 'No. La demo es local, utiliza productos de ejemplo y no solicita datos personales ni conecta con una cuenta bancaria. El QR es ilustrativo y no sirve para pagar.') }}
-      {{ accordion_item('¿La IA puede pagar por mí?', 'La IA puede ayudarte a preparar el checkout. En el flujo propuesto, tú revisas la orden y autorizas mediante Google Pay. Iniciar sesión con Google no autoriza cobros futuros.') }}
-      {{ accordion_item('¿Qué funciona sin conexión?', 'El catálogo previamente guardado y la IA local en dispositivos compatibles pueden seguir disponibles. Crear una orden cobrable, consultar su estado y confirmar un pago requieren conexión.') }}
-      {{ accordion_item('¿Necesito una terminal para cobrar?', 'La propuesta usa el celular del negocio para mostrar el QR y el lector de IROS en el celular del cliente para consultarlo. No convierte el celular del vendedor en una terminal NFC.') }}
-      {{ accordion_item('¿En qué plataformas estará disponible?', 'La primera demostración propuesta prioriza Android y un dashboard web. La IA local depende de dispositivos compatibles. iOS y otras integraciones necesitan pruebas adicionales; todavía no hay una fecha de lanzamiento comercial.') }}
-    {% endcall %}</div>
+
+  <section id="preguntas" class="{{ shell }} py-3xl d-grid grid-cols-1 lg-grid-cols-2 gap-xl lg-gap-3xl ai-start" aria-labelledby="faq-title" data-scroll-heading>
+    <h2 id="faq-title" class="{{ section_title }}">Preguntas frecuentes</h2>
+    {% call accordion(label='Preguntas sobre IROS') %}
+      {% for question, answer in [
+        ('¿Esta página realiza cobros?', 'La demo usa productos de ejemplo y funciona sin registro ni cargos. Su QR es ilustrativo.'),
+        ('¿Quién autoriza el pago?', 'El cliente revisa la orden y autoriza el pago. La IA ayuda a preparar el catálogo o la compra.'),
+        ('¿Qué funciona sin conexión?', 'La IA local puede funcionar en equipos compatibles con los recursos ya preparados. Crear una orden cobrable y confirmar un pago requiere conexión.'),
+        ('¿Necesito una terminal para cobrar?', 'El flujo de IROS usa un QR que muestra el negocio. En su propio celular, el cliente abre y revisa la orden antes de pagar.'),
+        ('¿En qué plataformas puedo probarlo?', 'Puedes explorar la demo en esta página y abrir Business o Personal en tu navegador. La propuesta móvil prioriza Android.')
+      ] %}
+        {{ accordion_item(question, answer, class_name='border-2') }}
+      {% endfor %}
+    {% endcall %}
   </section>
-  <section class="bg-surface py-3xl border-y-1 border-y-solid border-subtle" aria-labelledby="closing-title"><div class="{{ shell }} d-flex fd-col md-fd-row md-ai-center jc-between gap-xl"><div><h2 id="closing-title" class="m-0 fs-3xl fw-600 tracking-tight">Tu próxima buena compra empieza aquí.</h2><p class="m-0 mt-sm text-muted">Explora los dos lados del mostrador.</p></div>{{ link('#demo','Probar una compra',true,'fsh-0') }}</div></section>
+
+  <section class="tone-blue border-y-2 border-y-solid border-subtle" aria-labelledby="closing-title">
+    <div class="{{ shell }} py-xl sm-py-2xl d-flex fd-col md-fd-row md-ai-center jc-between gap-lg">
+      <h2 id="closing-title" class="m-0 fs-3xl sm-fs-4xl fw-800 tracking-tighter lh-1">Prueba IROS desde el mostrador.</h2>
+      <div class="fsh-0">{{ action('#demo', 'Probar una compra', true) }}</div>
+    </div>
+  </section>
 </main>
-<footer class="{{ shell }} py-xl"><div class="d-flex fwx-wrap ai-center jc-between gap-lg"><a href="#inicio" class="fs-2xl fw-800 tracking-tighter text-main decoration-none {{ focus }}">IROS</a><a href="https://github.com/EnriqueLunaH/iros" class="text-muted fs-sm underline-offset-4 {{ focus }}">Conoce el proyecto en GitHub ↗</a><a href="#inicio" class="fs-sm text-main decoration-none {{ focus }}">Volver arriba ↑</a></div><p class="m-0 mt-lg fs-xs text-muted">© 2026 IROS · Prototipo para #BuildHybridAI. La landing no implementa pagos reales ni inferencia de IA.</p></footer>
+
+<footer class="{{ shell }} py-xl">
+  <div class="d-flex fwx-wrap ai-center jc-between gap-lg">
+    <a href="#inicio" class="d-inline-flex ai-center gap-sm fs-3xl fw-800 tracking-tighter text-main decoration-none {{ focus }}">{{ mark() }}IROS</a>
+    <a href="https://github.com/EnriqueLunaH/iros" class="d-inline-flex ai-center gap-sm text-main fs-sm underline-offset-4 {{ focus }}">Proyecto en GitHub {{ icon('north-east') }}</a>
+    <a href="#inicio" class="fs-sm text-main decoration-none {{ focus }}">Volver arriba ↑</a>
+  </div>
+  <p class="m-0 mt-md business-mono fs-xs text-muted">© 2026 IROS · Prototipo para #BuildHybridAI</p>
+</footer>
 {% endblock %}
 {% block scripts %}
 <script type="importmap">{"imports":{"three":"{{ url_for('static', filename='vendor/three.module.min.js') }}"}}</script>
+<script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
+<script defer src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/hero.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/landing.js') }}"></script>
 {% endblock %}

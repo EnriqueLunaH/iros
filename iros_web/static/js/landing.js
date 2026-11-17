@@ -2,6 +2,25 @@ import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 import Dropdown from '../vendor/osbi-dropdown.js';
+import { animate, emphasize, reveal, revealOnScroll } from './motion.mjs';
+
+if (window.scrollY === 0 && (!location.hash || location.hash === '#inicio')) {
+  animate(timeline => {
+    timeline.fromTo('[data-hero-line]', { opacity: .68, y: 12 }, {
+      opacity: 1, y: 0, stagger: .055, duration: .34, clearProps: 'opacity,transform',
+    }).fromTo('#hero-qr-title', { scale: .96, rotation: -3 }, {
+      scale: 1, rotation: 0, duration: .32, clearProps: 'transform',
+    }, .09).fromTo('#hero-preview', { opacity: .72, y: 10 }, {
+      opacity: 1, y: 0, duration: .33, clearProps: 'opacity,transform',
+    }, .09);
+  });
+}
+
+const steps = document.querySelector('#experiencia ol');
+revealOnScroll([
+  ...Array.from(document.querySelectorAll('[data-scroll-heading] h2'), heading => ({ trigger: heading, targets: [heading] })),
+  { trigger: steps, targets: steps.children, stagger: .06 },
+], { layout: document.querySelector('#contenido') });
 
 // OSBI Dropdown uses Floating UI computePosition/autoUpdate/offset/flip/shift.
 const [signinDropdown] = new Dropdown('#signin-open', {
@@ -33,12 +52,18 @@ navPanel.addEventListener('keydown', event => {
 
 const tabGroup = document.querySelector('#assistant-tabs');
 const tabs = [...tabGroup.querySelectorAll('[role="tab"]')];
+let selectedTab = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
 function syncTabStops() {
   tabs.forEach(tab => { tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1; });
 }
 new Tabs('#assistant-tabs', {
-  ui: { tab: { active: ['bg-primary', 'text-inverse'], inactive: ['bg-base', 'text-main'] } },
-  onTabChange: syncTabStops,
+  ui: { tab: { active: ['tone-lime'], inactive: ['bg-base'] } },
+  onTabChange(tab, panel) {
+    syncTabStops();
+    const next = tabs.indexOf(tab);
+    reveal(panel?.querySelector('[data-assistant-content]'), { x: next > selectedTab ? 12 : -12, y: 0, duration: .22 });
+    selectedTab = next;
+  },
 }).init();
 syncTabStops();
 tabGroup.addEventListener('keydown', event => {
@@ -58,7 +83,9 @@ const motionButton = document.querySelector('.motion-toggle');
 function setMotion(paused) {
   document.body.classList.toggle('motion-paused', paused);
   motionButton.setAttribute('aria-pressed', String(paused));
-  motionButton.querySelector('span').textContent = paused ? 'Activar movimiento' : 'Pausar movimiento';
+  motionButton.setAttribute('aria-label', paused ? 'Reanudar animación' : 'Pausar animación');
+  motionButton.querySelector('[data-motion-pause]').hidden = paused;
+  motionButton.querySelector('[data-motion-play]').hidden = !paused;
   window.dispatchEvent(new CustomEvent('iros:motion', { detail: { paused } }));
 }
 motionButton.addEventListener('click', () => setMotion(motionButton.getAttribute('aria-pressed') !== 'true'));
@@ -97,6 +124,7 @@ document.querySelectorAll('[data-quantity]').forEach(control => {
     const product = products[control.dataset.quantity];
     product.quantity = Math.max(0, Math.min(9, product.quantity + Number(control.dataset.delta)));
     live.textContent = `Compra de ejemplo actualizada. Total: ${updateTotal()} pesos mexicanos.`;
+    emphasize(document.querySelector('#view-cart [data-total]'));
   });
 });
 const announcements = {
@@ -105,19 +133,27 @@ const announcements = {
   pay: 'Vista del cliente. Revisa el comercio, los productos y el total antes de simular la confirmación.',
   success: 'Simulación completada. No se realizó ningún cargo.',
 };
+const stages = [...document.querySelectorAll('[data-stage]')];
+let currentStage = stages.findIndex(step => step.hasAttribute('aria-current'));
 function showView(name) {
   if (!Object.hasOwn(announcements, name)) return;
-  document.querySelectorAll('.demo-view').forEach(view => { view.hidden = view.id !== `view-${name}`; });
-  document.querySelectorAll('[data-stage]').forEach(step => {
+  const next = stages.findIndex(step => step.dataset.stage === name);
+  const view = document.querySelector(`#view-${name}`);
+  document.querySelectorAll('.demo-view').forEach(panel => { panel.hidden = panel !== view; });
+  stages.forEach(step => {
     const active = step.dataset.stage === name;
     if (active) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
-    step.classList.toggle('bg-base', active);
-    step.classList.toggle('text-main', active);
-    step.classList.toggle('text-muted', !active);
+    step.classList.toggle('tone-lime', active);
+    step.classList.toggle('bg-base', !active);
   });
   document.querySelector('#demo-perspective').textContent = name === 'pay' ? 'IROS · CLIENTE' : name === 'success' ? 'IROS · AMBOS CONECTADOS' : 'IROS BUSINESS';
-  document.querySelector(`#view-${name} h3`).focus();
+  view.querySelector('h3').focus();
   live.textContent = announcements[name];
+  if (currentStage !== next) {
+    reveal(view, { x: next > currentStage ? 14 : -14, y: 0 });
+    emphasize(stages[next]);
+    currentStage = next;
+  }
 }
 createQr.addEventListener('click', () => { if (!createQr.disabled) showView('qr'); });
 document.querySelector('#view-customer').addEventListener('click', () => showView('pay'));

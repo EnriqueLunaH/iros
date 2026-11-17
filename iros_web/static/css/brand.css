@@ -1,0 +1,48 @@
+/* IROS uses two fonts and exact color values outside the OSBI palette. */
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-400.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-600.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-800.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Business Mono'; src: url('../vendor/fonts/plex-mono-500.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+
+.business-app, .landing-app {
+  --bg-base: 255 250 239;
+  --bg-surface: 255 240 199;
+  --text-main: 21 21 21;
+  --text-muted: 82 80 70;
+  --border-subtle: 21 21 21;
+  --primary-base: 21 21 21;
+  --success-base: 49 112 0;
+  font-family: 'Business Bricolage', sans-serif;
+}
+.business-app button, .business-app input, .landing-app button { font-family: inherit; }
+.business-app [hidden], .landing-app [hidden] { display: none !important; }
+.business-mono { font-family: 'Business Mono', monospace; }
+
+.tone-lime { background-color: #b9f45d; }
+.tone-blue { background-color: #75d0f5; }
+.tone-pink { background-color: #ff9fd0; }
+.tone-coral { background-color: #ff6544; }
+.tone-yellow { background-color: #ffdf50; }
+
+/* OSBI has uniform rounded corners. This accent uses an asymmetric radius. */
+.motion-highlight { border-radius: 54% 33% 44% 34% / 16% 28% 20% 22%; }
+
+/* The workspace dot grid and 3px stroke are absent from OSBI. */
+.iros-dot-grid { background-image: radial-gradient(#15151528 1.4px, transparent 1.4px); background-size: 22px 22px; }
+.reference-border { border-width: 3px; }
+
+/* OSBI has no scrollbar utilities. Style native scrollbars wherever overflow creates them. */
+@media not (forced-colors: active) {
+  * { scrollbar-width: thin; scrollbar-color: #b9f45d #fff0c7; }
+
+  @supports selector(::-webkit-scrollbar) {
+    * { scrollbar-width: auto; scrollbar-color: auto; }
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #fff0c7; }
+    ::-webkit-scrollbar-track:vertical { border-inline-start: 2px solid #151515; }
+    ::-webkit-scrollbar-track:horizontal { border-block-start: 2px solid #151515; }
+    ::-webkit-scrollbar-thumb { background: #b9f45d; border: 2px solid #151515; border-radius: 12px; }
+    ::-webkit-scrollbar-thumb:hover { background: #75d0f5; }
+    ::-webkit-scrollbar-thumb:active { background: #ff9fd0; }
+  }
+}

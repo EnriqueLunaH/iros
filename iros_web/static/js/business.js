@@ -7,37 +7,6 @@ const trigger = document.querySelector('#admin-open');
 const panel = document.querySelector('#admin-panel');
 const content = document.querySelector('#business-content');
 
-// Enhance wheel scrolling only; touch, keyboard and the scrollbar stay native.
-if (window.gsap) {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let scrollTween;
-  let destination = panel.scrollTop;
-  const stopScroll = () => {
-    scrollTween?.kill();
-    scrollTween = null;
-    destination = panel.scrollTop;
-  };
-  panel.addEventListener('wheel', event => {
-    if (reducedMotion.matches || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-    const maximum = panel.scrollHeight - panel.clientHeight;
-    if (maximum <= 0) return;
-    const unit = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? panel.clientHeight : 1;
-    const next = Math.max(0, Math.min(maximum,
-      (scrollTween?.isActive() ? destination : panel.scrollTop) + event.deltaY * unit));
-    if (next === panel.scrollTop) return;
-    event.preventDefault();
-    destination = next;
-    scrollTween = window.gsap.to(panel, {
-      scrollTop: destination, duration: 0.3, ease: 'power2.out', overwrite: 'auto',
-    });
-  }, { passive: false });
-  ['pointerdown', 'touchstart', 'keydown', 'focusin'].forEach(type => {
-    panel.addEventListener(type, stopScroll, { passive: true });
-  });
-  reducedMotion.addEventListener('change', stopScroll);
-  window.addEventListener('resize', stopScroll, { passive: true });
-}
-
 new MutationObserver(() => {
   const open = trigger.getAttribute('aria-expanded') === 'true';
   content.inert = open;

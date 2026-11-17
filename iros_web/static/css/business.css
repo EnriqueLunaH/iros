@@ -3,25 +3,11 @@
    Exceptions: fonts absent from ff-*, exact brand colors, dotted surface,
    hard-offset shadows (OSBI only has soft shadows), and procedural orb drawing.
    See change-log.md for scope, source and verification. */
-@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-400.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-600.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-800.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Business Mono'; src: url('../vendor/fonts/plex-mono-500.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@import url('./brand.css');
 
 /* OSBI handles the layout, type, spacing, sizing, borders and controls.
    Exact reference widths/radii, palette, dot pattern and hard shadows are the
    small set of values not represented by its utility catalog. */
-.business-app {
- --bg-base:255 250 239; --bg-surface:255 240 199;
- --text-main:21 21 21; --text-muted:82 80 70; --border-subtle:21 21 21;
- --primary-base:21 21 21; --success-base:49 112 0;
- font-family:'Business Bricolage',sans-serif;
-}
-.business-app button,.business-app input {font-family:inherit;}
-.business-app [hidden] {display:none!important;}
-.business-mono {font-family:'Business Mono',monospace;}
-#business-content {background-image:radial-gradient(#15151528 1.4px,transparent 1.4px);background-size:22px 22px;}
-.reference-border {border-width:3px;}
 .reference-divider-bottom {border-block-end-width:3px;}
 .reference-divider-end {border-inline-end-width:3px;}
 .seller-brand {padding-block-end:20px;}
@@ -34,10 +20,9 @@
 .seller-card {border-radius:28px;box-shadow:8px 8px 0 #151515;}
 .overview-block {min-height:480px;}
 .inventory-stat {border-radius:24px;box-shadow:6px 6px 0 #151515;}
-.inventory-stat:nth-child(1),.tone-lime {background-color:#b9f45d;}
+.inventory-stat:nth-child(1) {background-color:#b9f45d;}
 .inventory-stat:nth-child(2),.avatar {background-color:#ff9fd0;}
 .inventory-stat:nth-child(3) {background-color:#ff6544;}
-.tone-blue {background-color:#75d0f5;}
 .seller-nav[aria-current='page'] {box-shadow:4px 4px 0 #151515;}
 .inventory-product {border-radius:20px;}
 .product-letter {width:54px;height:54px;background-color:#ffdf50;}
@@ -72,7 +57,7 @@
 .product-edit-dialog::backdrop {background:#15151599;}
 .product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
 .charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 #151515;}
-.catalog-row:nth-child(2) .product-letter,.tone-coral {background-color:#ff6544;}
+.catalog-row:nth-child(2) .product-letter {background-color:#ff6544;}
 .catalog-row:nth-child(3) .product-letter {background-color:#b9f45d;}
 .catalog-row:nth-child(4) .product-letter {background-color:#75d0f5;}
 .catalog-row:nth-child(5) .product-letter {background-color:#ff9fd0;}
@@ -88,14 +73,3 @@
 }
 .roni-toast.is-visible {visibility:visible;transform:translateY(0);transition-delay:0s;}
 @media(prefers-reduced-motion:reduce) {.roni-toast {transition:none;}}
-
-/* Native sidebar scrollbar, styled to match the outlined Business controls. */
-#admin-panel {scrollbar-width:thin;scrollbar-color:#b9f45d #fff0c7;}
-@supports selector(::-webkit-scrollbar) {
-  #admin-panel {scrollbar-width:auto;scrollbar-color:auto;}
-  #admin-panel::-webkit-scrollbar {width:12px;}
-  #admin-panel::-webkit-scrollbar-track {background:#fff0c7;border-left:2px solid #151515;}
-  #admin-panel::-webkit-scrollbar-thumb {background:#b9f45d;border:2px solid #151515;border-radius:12px;}
-  #admin-panel::-webkit-scrollbar-thumb:hover {background:#75d0f5;}
-  #admin-panel::-webkit-scrollbar-thumb:active {background:#ff9fd0;}
-}

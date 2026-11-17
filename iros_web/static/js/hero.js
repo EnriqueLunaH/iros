@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 
 const container = document.querySelector('#hero-art');
 const canvas = document.querySelector('#iros-canvas');
+const illustration = container.querySelector('.shop-fallback');
+const motionButton = document.querySelector('.motion-toggle');
+const progress = document.querySelector('.scene-progress');
+const stepLabel = document.querySelector('#scene-step');
+const caption = document.querySelector('#scene-caption');
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-const desktop = window.matchMedia(`(min-width: ${BREAKPOINTS.lg})`);
 const captions = [
   'Entra a tu tienda de siempre.',
   'Elige lo que necesitas.',
@@ -12,6 +15,13 @@ const captions = [
   'Escanea el QR desde tu celular.',
   'Listo. La compra los conecta a ambos.',
 ];
+
+function showScene(ready) {
+  container.dataset.renderer = ready ? 'threejs' : 'fallback';
+  illustration.hidden = ready;
+  canvas.hidden = motionButton.hidden = progress.hidden = stepLabel.hidden = !ready;
+  if (!ready) caption.textContent = 'Del QR a la compra confirmada.';
+}
 
 // One silent, procedural scene. No models, audio, video or remote assets.
 function buildShop() {
@@ -24,7 +34,7 @@ function buildShop() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xeeede5);
   scene.fog = new THREE.Fog(0xeeede5, 10, 24);
-  const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 45);
+  const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 45);
   scene.add(camera);
   scene.add(new THREE.HemisphereLight(0xfff8e9, 0xb6b7a0, 2.8));
   const sunlight = new THREE.DirectionalLight(0xfff3dd, 3.2);
@@ -257,7 +267,7 @@ function buildShop() {
     text(context, 'EL TENDERO HABLA CON SU IA', 512, 165, 21, '#8a6a54', 600);
   });
   mesh(new THREE.PlaneGeometry(2.7, .63), speechFace, speech);
-  speech.position.set(.12, 2.97, -1.9);
+  speech.position.set(.12, 2.65, -1.9);
   const voiceDots = new THREE.Group(); merchantPhone.group.add(voiceDots);
   for (let i = 0; i < 5; i++) sphere(voiceDots, .025, [-.1 + i * .05, -.15, .065], palette.cream);
 
@@ -283,15 +293,16 @@ function buildShop() {
   let elapsed = preference.matches ? 21 : 0;
   let paused = preference.matches || document.body.classList.contains('motion-paused');
   let visible = true, frame = 0, lastTime = performance.now(), currentStep = -1;
-  let customerX = .53, contextAvailable = true;
+  const customerX = .53;
+  let contextAvailable = true;
   const ease = (a, b, t) => { const p = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1); return p * p * (3 - 2 * p); };
   function path(object, from, to, progress) { object.position.set(...from).lerp(new THREE.Vector3(...to), progress); }
   function setStep(index) {
     if (currentStep === index) return;
     currentStep = index; container.dataset.step = String(index + 1);
-    document.querySelector('#scene-step').textContent = `0${index + 1} / 05`;
-    document.querySelector('#scene-caption').textContent = captions[index];
-    document.querySelectorAll('.scene-progress span').forEach((item, i) => { item.classList.toggle('bg-primary', i <= index); item.classList.toggle('bg-gray-200', i > index); });
+    stepLabel.textContent = `0${index + 1} / 05`;
+    caption.textContent = captions[index];
+    progress.querySelectorAll('span').forEach((item, i) => { item.classList.toggle('bg-primary', i <= index); item.classList.toggle('bg-gray-200', i > index); });
   }
   function update(t) {
     const enter = ease(0, 3.5, t), approach = ease(7, 10.5, t);
@@ -350,13 +361,8 @@ function buildShop() {
   function resize() {
     const { width, height } = container.getBoundingClientRect();
     if (!width || !height) return;
-    const mobile = !desktop.matches;
-    const compact = !mobile && window.innerWidth <= 1150;
-    customerX = compact ? .23 : .53;
-    camera.fov = mobile ? 52 : 44;
-    renderer.setSize(width, height, false); camera.aspect = width / height;
-    camera.setViewOffset(width, height, mobile ? 0 : -width * (compact ? .23 : .245), 0, width, height);
-    speech.position.y = mobile ? 2.65 : 2.97;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
     camera.updateProjectionMatrix(); requestRender();
   }
   const resizeObserver = new ResizeObserver(resize); resizeObserver.observe(container);
@@ -378,12 +384,12 @@ function buildShop() {
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault(); cancelAnimationFrame(frame); frame = 0;
     contextAvailable = false;
-    container.classList.remove('is-ready'); container.dataset.renderer = 'fallback';
-    canvas.style.opacity = '0'; setStep(4);
+    showScene(false);
   });
   canvas.addEventListener('webglcontextrestored', () => window.location.reload());
   resize(); update(elapsed); renderer.render(scene, camera);
-  container.classList.add('is-ready'); container.dataset.renderer = 'threejs'; requestRender();
+  showScene(true);
+  requestRender();
   window.addEventListener('pagehide', () => {
     cancelAnimationFrame(frame); resizeObserver.disconnect(); visibilityObserver.disconnect();
     document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('iros:motion', onMotion);
@@ -394,9 +400,6 @@ function buildShop() {
 
 try { buildShop(); }
 catch (error) {
-  container.dataset.renderer = 'fallback';
-  document.querySelector('#scene-step').textContent = '05 / 05';
-  document.querySelector('#scene-caption').textContent = captions[4];
-  document.querySelectorAll('.scene-progress span').forEach((item) => { item.classList.add('bg-primary'); item.classList.remove('bg-gray-200'); });
+  showScene(false);
   console.warn('Iros: se muestra la escena alternativa.', error.message);
 }
