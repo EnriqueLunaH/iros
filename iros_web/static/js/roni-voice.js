@@ -9,6 +9,7 @@ import { initNano } from './roni-nano.js';
 import { initCatalog } from './catalog-ui.js';
 import { VoiceSession } from './voice-session.mjs';
 import { createRoniToast } from './roni-toast.js';
+import { initBusinessPayments } from './payment-client.js';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const playbackAnimation = createVoiceAnimation({
@@ -19,6 +20,7 @@ const playbackAnimation = createVoiceAnimation({
 });
 const feedback = document.querySelector('#command-feedback');
 const showFeedback = createRoniToast(document.querySelector('#roni-toast'), feedback, document.querySelector('#roni-toast-close'));
+initBusinessPayments({ showFeedback });
 const form = document.querySelector('#roni-command-form');
 const command = document.querySelector('#roni-command');
 let connectionTimer;
@@ -37,7 +39,7 @@ function errorText(error) {
 }
 
 const labels = {
-  idle: ['Desconectada', 'Toca para conectar'],
+  idle: ['', 'Toca para conectar'],
   connecting: ['Conectando…', 'Toca para cancelar'],
   ready: ['Lista para hablar', 'Toca para iniciar voz'],
   starting: ['Abriendo micrófono…', 'Toca para cancelar'],
@@ -81,10 +83,12 @@ const voice = new VoiceSession({
     clearTimeout(readyTimer);
     const [description, action] = labels[state];
     document.querySelector('#roni-voice-action').textContent = action;
-    toggle.setAttribute('aria-label', `Roni: ${description}. ${action}`);
+    toggle.setAttribute('aria-label', `Roni: ${[description, action].filter(Boolean).join('. ')}`);
     toggle.disabled = state === 'stopping';
     toggle.setAttribute('aria-pressed', String(state === 'active'));
-    document.querySelector('#roni-sidebar-status').textContent = description;
+    const sidebarStatus = document.querySelector('#roni-sidebar-status');
+    sidebarStatus.textContent = description;
+    sidebarStatus.hidden = !description;
     document.querySelector('#roni-mic-status').textContent = state === 'active'
       ? 'Micrófono activo · Respuestas por voz'
       : 'El micrófono está apagado.';

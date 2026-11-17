@@ -1,5 +1,9 @@
 # Iros · landing
 
+Stripe Connect test payments, seller QR orders, customer scanning and confirmed
+sales/purchase histories are documented in [PAYMENTS.md](PAYMENTS.md). Server-only
+Stripe configuration is required; live keys are intentionally rejected.
+
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
 ## Ejecutar en Windows
@@ -54,7 +58,7 @@ Target resolution uses exact SKU or accent-insensitive full name, never an autom
 
 The UI distinguishes pending writes from cloud confirmation. Firestore's in-memory cache can queue writes while the page remains open; browser disk persistence and offline reload are not enabled on shared devices. Do not close a tab with pending writes: the app warns before leaving and prevents sign-out until they settle. Server rejection rolls back the optimistic snapshot. Authentication uses Firebase's browser session persistence. Initial cloud setup, first sign-in and loading the catalog require connectivity.
 
-Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout still simulates payment and deducts stock only within that simulation; it cannot change confirmed Firestore stock or process real payments. A material catalog change clears an in-progress simulated cart so it can be reviewed again. Inventory movements and payment settlement remain future backend work.
+Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout now creates server-priced orders and QR links for Stripe Connect test payments. Signed, verified payment events populate seller and customer histories. A material catalog change clears an unsubmitted cart. Inventory reservation and Firestore stock deduction remain future backend work; this version requires manual inventory adjustments. See PAYMENTS.md for configuration and acceptance.
 
 Tests:
 
@@ -130,7 +134,7 @@ The official `@firebase/app`, `@firebase/app-check`, `@firebase/ai`, `@firebase/
 
 ## Límites del prototipo
 
-Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store, Sales, and Settings contain example views. Checkout simulates a cart, payment provider, illustrative QR, and approval or rejection with local stock; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Personal is still in preparation. No real payments are processed.
+Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store uses the authenticated catalog, Sales lists confirmed test orders, and Personal provides the QR scanner, order summary and purchase history. Checkout uses Stripe Connect test direct charges after server configuration; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Live Stripe keys are intentionally rejected; no real payments are processed.
 
 ## Dirección visual y referencias
 

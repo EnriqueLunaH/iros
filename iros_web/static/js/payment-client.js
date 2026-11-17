@@ -1,0 +1,131 @@
+import { getAuth } from '@firebase/auth';
+import { getToken } from '@firebase/app-check';
+import { getFirebaseContext } from './firebase-client.js';
+import QRCode from 'qrcode';
+
+export async function paymentRequest(path, body) {
+  const { app, appCheck } = await getFirebaseContext();
+  const user = getAuth(app).currentUser;
+  if (!user) throw new Error('Inicia sesión para continuar.');
+  const [token, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, false)]);
+  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error('La cuenta cambió. Intenta nuevamente.');
+  const response = await fetch('/api/payments' + path, {
+    method: body === undefined ? 'GET' : 'POST', cache: 'no-store',
+    headers: { Authorization: 'Bearer ' + token, 'X-Firebase-AppCheck': attestation.token, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const result = await response.json();
+  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error('La cuenta cambió.');
+  if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
+  return result;
+}
+
+export const paymentMoney = cents => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
+
+export function renderPaymentHistory(container, orders) {
+  container.replaceChildren();
+  if (!orders.length) { container.textContent = 'Todavía no hay pagos confirmados.'; return; }
+  for (const order of orders) {
+    const item = document.createElement('article');
+    item.className = 'p-lg mb-lg rounded-xl border-2 border-solid border-subtle bg-white';
+    const title = document.createElement('h3'); title.className = 'm-0 fs-xl';
+    title.textContent = `${paymentMoney(order.total)} · Pago confirmado · Prueba`;
+    const detail = document.createElement('p'); detail.className = 'm-0 mt-sm';
+    detail.textContent = order.items.map(line => `${line.quantity} × ${line.name} (${paymentMoney(line.unitAmount)} c/u)`).join(' · ');
+    const date = document.createElement('p'); date.className = 'm-0 mt-sm fs-sm text-muted';
+    date.textContent = new Date(order.paid * 1000).toLocaleString('es-MX');
+    item.append(title, detail, date); container.append(item);
+  }
+}
+
+export function initBusinessPayments({ showFeedback }) {
+  const notified = new Set();
+  const confirmPayment = id => {
+    if (notified.has(id)) return;
+    notified.add(id); showFeedback('¡Pago confirmado! La venta quedó registrada en tu historial.');
+  };
+  window.irosPayments = { request: paymentRequest, qr: url => QRCode.toDataURL(url, { width: 300, margin: 3, errorCorrectionLevel: 'M' }), showFeedback, confirmPayment };
+  const connect = document.querySelector('#stripe-connect');
+  const onboarding = document.querySelector('#stripe-onboarding');
+  let resumeOnboarding = new URLSearchParams(location.search).get('stripe_onboarding') === 'refresh';
+  const status = document.querySelector('#stripe-account-status');
+  const linkedBadge = document.querySelector('#stripe-linked-badge');
+  const accountIdentity = document.querySelector('#stripe-account-identity');
+  const accountId = document.querySelector('#stripe-account-id');
+  function clearAccountIdentity() {
+    if (linkedBadge) linkedBadge.hidden = true;
+    if (accountIdentity) accountIdentity.hidden = true;
+    if (accountId) accountId.textContent = '';
+    if (onboarding) onboarding.hidden = true;
+  }
+  const settingsLink = document.querySelector('#stripe-settings-link');
+  const history = document.querySelector('#sales-history');
+  let account = null, timer, seen = null, refreshing = false;
+  async function refresh() {
+    if (refreshing || !account) return;
+    refreshing = true;
+    let accountVerified = false;
+    try {
+      if (status) {
+        const result = await paymentRequest('/account');
+        if (!account) return;
+        accountVerified = true;
+        status.textContent = result.ready ? 'Pagos de prueba habilitados.' : result.connected ? 'Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.' : connect ? 'Tu tienda todavía no tiene una cuenta Stripe vinculada.' : 'Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.';
+        if (linkedBadge) linkedBadge.hidden = !result.connected;
+        if (accountIdentity) accountIdentity.hidden = !result.connected || !result.accountId;
+        if (accountId) accountId.textContent = result.connected ? result.accountId || '' : '';
+        if (onboarding) onboarding.hidden = !result.connected || result.ready;
+        if (connect) {
+          connect.hidden = result.ready;
+          connect.textContent = result.connected ? 'Volver a vincular Stripe' : 'Vincular mi cuenta Stripe';
+        }
+        if (settingsLink) {
+          settingsLink.hidden = result.ready;
+          settingsLink.textContent = result.connected ? 'Revisar Stripe en Ajustes' : 'Vincular Stripe en Ajustes';
+        }
+      }
+      const { orders } = await paymentRequest('/history/sales');
+      if (!account) return;
+      if (seen) for (const order of orders) if (!seen.has(order.id)) confirmPayment(order.id);
+      seen = new Set(orders.map(order => order.id));
+      if (history) renderPaymentHistory(history, orders);
+    } catch (error) {
+      if (!accountVerified) clearAccountIdentity();
+      if (status) status.textContent = error.message;
+      if (history) history.textContent = error.message;
+    }
+    finally { refreshing = false; }
+  }
+  document.addEventListener('iros:auth', event => {
+    if (account === event.detail.uid) return;
+    clearInterval(timer); account = event.detail.uid;
+    clearAccountIdentity();
+    seen = null; notified.clear();
+    if (history) history.replaceChildren();
+    if (connect) { connect.disabled = !account; connect.hidden = false; }
+    if (onboarding) onboarding.disabled = !account;
+    if (settingsLink) settingsLink.hidden = false;
+    if (!account) { if (status) status.textContent = 'Inicia sesión para vincular tu cuenta de Stripe.'; return; }
+    void refresh(); timer = setInterval(refresh, 5000);
+    if (resumeOnboarding && onboarding) {
+      resumeOnboarding = false;
+      window.history.replaceState(null, '', '/business/settings#stripe-payments');
+      void startOnboarding();
+    }
+  });
+  connect?.addEventListener('click', async () => {
+    connect.disabled = true;
+    try { const result = await paymentRequest('/connect', {}); location.assign(result.url); }
+    catch (error) { showFeedback(error.message); connect.disabled = false; }
+  });
+  async function startOnboarding() {
+    if (!account) return;
+    onboarding.disabled = true;
+    try {
+      const result = await paymentRequest('/account/onboarding', {});
+      location.assign(result.url);
+    } catch (error) { showFeedback(error.message); onboarding.disabled = !account; }
+  }
+  onboarding?.addEventListener('click', startOnboarding);
+  window.addEventListener('pagehide', () => clearInterval(timer));
+}

@@ -8,6 +8,7 @@ from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
 from business_demo import dashboard_data
 from voice_relay import register_voice_relay
+from payments import register_payments
 
 
 def create_app(test_config=None):
@@ -20,8 +21,11 @@ def create_app(test_config=None):
         app.config[key] = os.getenv(key, "")
     if test_config:
         app.config.update(test_config)
+    for key in ('STRIPE_SECRET_KEY', 'STRIPE_CONNECT_CLIENT_ID', 'STRIPE_WEBHOOK_SECRET', 'PAYMENT_PUBLIC_URL'):
+        app.config.setdefault(key, os.getenv(key, ''))
     OSBI(app)
     register_voice_relay(app)
+    register_payments(app)
 
     @app.get("/business/voice-config")
     def business_voice_config():
@@ -69,8 +73,9 @@ def create_app(test_config=None):
         return redirect(url_for("business_overview"))
 
     @app.get("/personal/access")
+    @app.get("/personal")
     def personal_access():
-        return render_template("access.html")
+        return render_template("personal.html", order_id='', connect_return=False)
 
     @app.get("/health")
     def health():

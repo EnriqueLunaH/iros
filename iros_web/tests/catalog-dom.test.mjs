@@ -16,14 +16,16 @@ function page(path, filename) {
   window.matchMedia = () => media;
   window.HTMLElement.prototype.focus = function () {};
   Object.defineProperty(document, 'activeElement', { value: document.body });
+  const intervals = [];
   const context = vm.createContext({ window, document, MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent, matchMedia: () => media, console, setTimeout, clearTimeout,
+    setInterval(callback) { intervals.push(callback); return intervals.length; }, clearInterval() {},
     Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 }, updateSidebarSession });
   let code = readFileSync(filename, 'utf8');
   code = code.replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(code, context, { filename });
   const snapshot = products => document.dispatchEvent(new window.CustomEvent('iros:catalog', { detail: { products, ready: true, pending: false } }));
-  return { document, snapshot };
+  return { document, window, snapshot, intervals };
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
 
@@ -209,4 +211,36 @@ test('checkout uses catalog records, keeps carts for identical snapshots, and cl
   assert.match(document.querySelector('#charge-status').textContent, /catálogo cambió/);
   snapshot([]);
   assert.equal(document.querySelectorAll('[data-charge-product]').length, 0);
+});
+
+test('seller QR is a server order and only a confirmed server payment displays success', async () => {
+  const ui = page('/business/charge', 'static/js/charge.js');
+  let paid = false;
+  const calls = [], confirmations = [];
+  ui.window.irosPayments = {
+    async request(path, body) {
+      calls.push({ path, body });
+      return path === '/orders' ? { id: 'order-fixture', url: 'https://iros.example/pay/order-fixture', total: 6000 } : { status: paid ? 'paid' : 'checkout' };
+    },
+    async qr() { return 'data:image/png;base64,fixture'; },
+    showFeedback() {}, confirmPayment(id) { confirmations.push(id); },
+  };
+  ui.snapshot([coffee]);
+  ui.document.querySelector('[data-add-product="0"]').click();
+  ui.document.querySelector('#charge-continue').click();
+  ui.document.querySelector('#charge-generate').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.document.querySelector('#charge-qr').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-qr [data-charge-total]').textContent, '$60.00');
+  assert.equal(ui.document.querySelector('#charge-payment-link').getAttribute('href'), 'https://iros.example/pay/order-fixture');
+  assert.equal(calls[0].body.items[0].sku, coffee.sku);
+  assert.equal(calls[0].body.items[0].quantity, 1);
+  assert.equal(Object.hasOwn(calls[0].body.items[0], 'price'), false);
+  await ui.intervals[0]();
+  assert.deepEqual(confirmations, []);
+  paid = true;
+  await ui.intervals[0]();
+  assert.deepEqual(confirmations, ['order-fixture']);
+  assert.equal(ui.document.querySelector('#charge-count').textContent, '0 artículos');
+  assert.equal(ui.document.querySelector('#charge-approve'), null);
 });

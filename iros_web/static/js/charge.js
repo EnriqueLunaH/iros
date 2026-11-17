@@ -1,4 +1,4 @@
-// Checkout simulation uses the live catalog; payment and stock deductions remain local.
+// Server-priced orders and Stripe-confirmed payments use the authenticated catalog.
 let products = [];
 const cardContainer = document.querySelector('#charge-products');
 const cardTemplate = document.querySelector('#charge-product-template').content.querySelector('[data-charge-product]').cloneNode(true);
@@ -11,10 +11,9 @@ const count = () => quantities.reduce((a, b) => a + b, 0);
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 let phase = 'cart';
 let timer;
-let outcome;
-let suppressResultClose = false;
 let catalogFingerprint;
 let pulse;
+let activeOrder = null, activeOrderTotal = null, paymentTimer, checkingPayment = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function updatePulse() {
@@ -27,7 +26,7 @@ function updatePulse() {
 reducedMotion.addEventListener('change', updatePulse);
 
 function render() {
-  const amount = money(total());
+  const amount = money(phase === 'qr' ? activeOrderTotal ?? total() : total());
   $('#charge-count').textContent = `${count()} ${count() === 1 ? 'artículo' : 'artículos'}`;
   document.querySelectorAll('[data-charge-total]').forEach(el => { el.textContent = amount; });
   $('#charge-empty').hidden = count() > 0;
@@ -113,57 +112,66 @@ $('#charge-continue').addEventListener('click', () => {
   phase = 'gateway'; render(); $('#gateway-title').focus({ preventScroll: true });
 });
 function returnToCart() {
+  clearInterval(paymentTimer); activeOrder = null;
   clearTimeout(timer); phase = 'cart'; updatePulse(); render();
   $('#charge-status').textContent = 'Cobro cancelado. Puedes editar el carrito.';
   $('#charge-continue').focus({ preventScroll: true });
 }
 $('#charge-back').addEventListener('click', returnToCart);
-$('#charge-cancel').addEventListener('click', returnToCart);
-$('#charge-generate').addEventListener('click', () => {
+$('#charge-cancel').addEventListener('click', async () => {
+  if (!activeOrder) returnToCart();
+  else {
+    try { await window.irosPayments.request('/orders/' + activeOrder + '/cancel', {}); returnToCart(); }
+    catch (error) { window.irosPayments.showFeedback(error.message); }
+  }
+});
+$('#charge-generate').addEventListener('click', async () => {
   if (phase !== 'gateway' || !count()) return;
   phase = 'connecting'; render();
-  $('#charge-status').textContent = 'Simulando conexión con la pasarela.';
-  timer = setTimeout(() => {
+  $('#charge-status').textContent = 'Creando orden de pago con precios verificados.';
+  try {
+    if (!window.irosPayments) throw new Error('Espera a que cargue la sesión de pagos.');
+    const order = await window.irosPayments.request('/orders', { items: products.flatMap((p, i) => quantities[i] ? [{ sku: p.sku, quantity: quantities[i] }] : []) });
+    const qr = await window.irosPayments.qr(order.url);
+    activeOrder = order.id;
+    activeOrderTotal = order.total;
     phase = 'qr';
-    $('#charge-method-label').textContent = document.querySelector('[name="charge-method"]:checked').value === 'qr' ? 'QR IROS PAY' : 'BILLETERA DIGITAL';
-    $('#charge-reference').textContent = `Ref. DEMO-IROS-${crypto.getRandomValues(new Uint32Array(1))[0].toString().slice(0, 6)}`;
-    render(); updatePulse(); $('#charge-approve').focus({ preventScroll: true });
-    $('#charge-status').textContent = 'QR de simulación listo. Esperando el pago del cliente.';
-  }, 1200);
-});
-function result(approved) {
-  if (phase !== 'qr') return;
-  const amount = total();
-  const items = count();
-  outcome = approved;
-  phase = 'result'; updatePulse();
-  if (approved) { products.forEach((p, i) => { p.stock -= quantities[i]; }); quantities.fill(0); }
-  const dialog = $('#charge-result');
-  dialog.classList.toggle('tone-lime', approved); dialog.classList.toggle('tone-coral', !approved);
-  $('#charge-success-icon').hidden = !approved; $('#charge-failure-icon').hidden = approved;
-  $('#charge-result-label').textContent = approved ? 'PAGO APROBADO' : 'PAGO RECHAZADO';
-  $('#charge-result-title').textContent = approved ? '¡Listo, ya se cobró!' : 'El pago no pasó';
-  $('#charge-result-total').textContent = money(amount);
-  $('#charge-result-description').textContent = approved ? `${items} ${items === 1 ? 'artículo vendido' : 'artículos vendidos'}. Solo se descontó el stock de esta simulación; tu inventario en Firestore no cambió.` : 'El banco rechazó la operación simulada. Puedes intentar de nuevo con otro método.';
-  $('#charge-result-next').textContent = approved ? 'Nuevo cobro' : 'Intentar otra vez';
-  dialog.showModal();
-}
-$('#charge-approve').addEventListener('click', () => result(true));
-$('#charge-reject').addEventListener('click', () => result(false));
-$('#charge-result-next').addEventListener('click', () => $('#charge-result').close());
-$('#charge-result').addEventListener('close', () => {
-  if (suppressResultClose) { suppressResultClose = false; return; }
-  phase = outcome ? 'cart' : 'gateway'; render();
-  $('#charge-status').textContent = outcome ? 'Pago simulado aprobado. Carrito vacío, listo para un nuevo cobro.' : 'Pago simulado rechazado. Elige un método para reintentar.';
-  (outcome ? document.querySelector('[data-add-product="0"]') || $('#charge-search') : $('#charge-generate')).focus({ preventScroll: true });
+    $('#charge-method-label').textContent = 'IROS · STRIPE CONNECT · PRUEBA';
+    $('#charge-reference').textContent = 'Orden ' + order.id;
+    $('#charge-qr-image').src = qr;
+    $('#charge-payment-link').href = order.url;
+    render(); updatePulse(); $('#charge-payment-link').focus({ preventScroll: true });
+    $('#charge-status').textContent = 'QR listo. El cliente puede escanearlo desde IROS Personal.';
+    const current = activeOrder;
+    paymentTimer = setInterval(async () => {
+      if (checkingPayment || activeOrder !== current) return;
+      checkingPayment = true;
+      try {
+        const result = await window.irosPayments.request('/orders/' + current);
+        if (activeOrder !== current) return;
+        if (result.status === 'paid') {
+          clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'cart'; updatePulse(); render();
+          $('#charge-status').textContent = '¡Pago confirmado! La venta ya aparece en el historial.';
+          window.irosPayments.confirmPayment(current);
+        } else if (['expired', 'cancelled'].includes(result.status)) {
+          returnToCart(); window.irosPayments.showFeedback('La orden expiró o fue cancelada. Genera un nuevo QR.');
+        }
+      } catch (error) { $('#charge-status').textContent = error.message + ' Seguiremos verificando el pago.'; }
+      finally { checkingPayment = false; }
+    }, 3000);
+  } catch (error) {
+    phase = 'gateway'; render(); $('#charge-status').textContent = error.message;
+    window.irosPayments?.showFeedback(error.message);
+  }
 });
 function refreshCatalog(next) {
+  if (activeOrder && next.length) return;
+  if (!next.length) { clearInterval(paymentTimer); activeOrder = null; }
   const fingerprint = JSON.stringify(next.map(({ sku, name, category, price, stock }) => ({ sku, name, category, price, stock })));
   if (fingerprint === catalogFingerprint) return;
   catalogFingerprint = fingerprint;
   clearTimeout(timer);
   const hadItems = count() > 0 || phase !== 'cart';
-  if ($('#charge-result').open) { suppressResultClose = true; $('#charge-result').close(); }
   phase = 'cart'; updatePulse();
   products = next.map(product => ({ ...product }));
   quantities = products.map(() => 0);
@@ -182,9 +190,9 @@ function refreshCatalog(next) {
     cardContainer.append(card);
   });
   render(); filterProducts();
-  if (hadItems) $('#charge-status').textContent = 'El catálogo cambió. Revisa los productos y vuelve a preparar la orden simulada.';
+  if (hadItems) $('#charge-status').textContent = 'El catálogo cambió. Revisa los productos y vuelve a preparar la orden.';
 }
 document.addEventListener('iros:catalog', event => refreshCatalog(event.detail.ready ? event.detail.products.filter(p => !p._pending) : []));
 if (document.querySelector('#business-products').dataset.ready === 'true') refreshCatalog(JSON.parse(document.querySelector('#business-products').textContent).filter(p => !p._pending));
-window.addEventListener('pagehide', () => { clearTimeout(timer); pulse?.kill(); });
+window.addEventListener('pagehide', () => { clearTimeout(timer); clearInterval(paymentTimer); pulse?.kill(); });
 render();

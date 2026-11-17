@@ -2,9 +2,9 @@ import { build } from 'esbuild';
 import { writeFile } from 'node:fs/promises';
 
 const result = await build({
-  entryPoints: ['static/js/roni-voice.js'],
+  entryPoints: ['static/js/roni-voice.js', 'static/js/payments-personal.js'],
   bundle: true, format: 'esm', target: 'es2022', minify: true,
-  outfile: 'static/vendor/roni-voice.js', legalComments: 'eof', write: false,
+  outdir: 'static/vendor', legalComments: 'eof', write: false,
   // Escape multiline dependency strings before removing trailing whitespace.
   // This preserves their contents, including the audio worklet source.
   supported: { 'template-literal': false },

@@ -1,5 +1,36 @@
 # IROS landing — Change log
 
+## 2026-11-17 — Stripe Connect test QR payments
+
+Replace the Business payment simulation with server-priced orders and per-seller
+Connect OAuth for existing Stripe accounts. Generate a QR linking to an IROS order;
+Personal provides Google sign-in, camera scanning, item quantities/unit prices/line
+totals, the authoritative order total and a Stripe-hosted Checkout action. Direct
+charges belong to the connected seller account; no platform fee is added.
+
+Verify Firebase identity and App Check for authenticated operations. Bind and expire
+single-use OAuth states, keep secrets server-side, redact callback queries, serialize
+buyer claims and reuse Stripe idempotency keys. Signed webhooks retrieve the session
+under the connected account and verify amount, currency, metadata and paid status
+before atomically recording the order once. Sales and purchases query the same
+durable SQLite record with owner-specific access; polling displays confirmed-payment
+toasts. Browser redirects and duplicate events cannot manufacture a paid order.
+
+Support cancellation before Checkout, expiration, buyer isolation and pending states.
+Persist only in the ignored instance directory. Document durable single-server
+storage, HTTPS/mobile domains, Connect/webhook setup and two-account test acceptance
+in iros_web/PAYMENTS.md. This first version is test-only: live keys are rejected,
+inventory is checked at order creation but not reserved or decremented, and real
+Stripe/camera acceptance awaits the user's sandbox configuration. No credentials
+were requested in chat, committed, or used to make payments.
+
+Validation: seven payment backend tests cover prices, authentication, OAuth ownership,
+buyer claims, cancellation, expiration, signatures, amount mismatches, unpaid events,
+replays, histories and untrusted return URLs. Thirteen catalog/QR UI tests cover the
+actual encoder/decoder round-trip and a seller's server-confirmed payment flow.
+Thirty-seven voice regressions pass; the Python suite passes 31 tests with six
+emulator-dependent tests skipped. Browser inspection verifies the new Personal view.
+
 ## 2026-11-17 — Product editing dialog
 
 Open a native modal from each product's Edit action, populated with the selected name, category, price and stock. Keep the generated SKU read-only and preserve product identity in Firestore. Save through the existing authenticated catalog path with validation, revision checks, duplicate-submit protection and acknowledgement before closing. Preserve entered values after a rejected write and close the editor when the account changes.
