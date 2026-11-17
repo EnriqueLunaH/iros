@@ -1,0 +1,50 @@
+{% extends 'osbi/base.html' %}
+{% from '_ui.html' import focus %}
+{% from '_icons.html' import icon, mark %}
+{% set show_signin_media = not order_id and not connect_return %}
+{% block title %}IROS · Pagar y mis compras{% endblock %}
+{% block body_class %}business-app m-0 bg-base text-main lh-1-5{% endblock %}
+{% block head %}
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
+{% endblock %}
+{% block body %}
+<div{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
+{% if show_signin_media %}
+<aside id="personal-signin-media" aria-label="Video de bienvenida" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
+  <video aria-hidden="true" class="d-block w-p100 h-p100 object-cover" muted loop playsinline preload="none" poster="{{ url_for('static', filename='videos/hazeglow.jpg') }}">
+    <source src="{{ url_for('static', filename='videos/hazeglow.mp4') }}" type="video/mp4">
+  </video>
+  <button id="personal-video-toggle" type="button" hidden class="position-absolute inset-b-lg inset-e-lg d-inline-flex ai-center gap-sm px-md py-sm bg-base border-2 border-solid border-subtle rounded-lg text-main fs-sm fw-600 cursor-pointer {{ focus }}">
+    <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>Reproducir video</span>
+  </button>
+</aside>
+{% endif %}
+<main class="w-p90 max-w-3xl min-w-0 mx-auto py-2xl sm-py-3xl" data-payment-order="{{ order_id }}" data-connect-return="{{ 'true' if connect_return else 'false' }}">
+  <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-xl">
+    <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">{{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span></a>
+    <button id="buyer-logout" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Cerrar sesión</button>
+  </header>
+  <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Inicia sesión</h1>
+  <p id="payment-status" class="mt-md mb-lg text-muted" role="status" aria-live="polite">Accede a tus compras y revisa tus órdenes de pago.</p>
+  <button id="buyer-login" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-md mb-2xl rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
+  <section id="payment-summary" hidden class="seller-card p-xl reference-border border-solid border-subtle bg-white mb-xl" aria-labelledby="payment-title"><p class="business-mono fs-sm">ORDEN IROS · PRUEBA</p><h1 id="payment-title" class="fs-3xl m-0">Revisa tu compra</h1><ul id="payment-items" class="list-none p-0"></ul><p class="d-flex jc-between fs-2xl"><strong>Total a pagar (MXN)</strong><strong id="payment-total"></strong></p><button id="payment-pay" type="button" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl {{ focus }}">Realizar el pago</button><p class="fs-sm text-muted">Continuarás en Stripe para ingresar los datos de pago. No uses tarjetas reales en esta prueba.</p></section>
+  <section id="payment-scanner" class="seller-card p-lg sm-p-xl reference-border border-solid border-subtle bg-white mb-2xl" aria-labelledby="scan-title">
+    <h2 id="scan-title" class="d-flex ai-center gap-md fs-2xl m-0 mb-lg"><span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>Escanear QR de IROS</h2>
+    <button id="scan-start" type="button" class="px-lg py-md rounded-lg border-2 border-solid border-subtle tone-blue text-main fw-600 cursor-pointer {{ focus }}">Abrir cámara</button>
+    <button id="scan-stop" type="button" hidden class="px-lg py-md rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Detener cámara</button>
+    <video id="scan-video" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
+    <label for="scan-link" class="d-block mt-lg fs-sm fw-600">También puedes pegar el enlace del QR</label>
+    <form id="scan-form" class="d-flex fwx-wrap gap-md mt-sm">
+      <input id="scan-link" type="url" required class="fg-1 min-w-0 w-p100 sm-w-auto p-md rounded-lg border-2 border-solid border-subtle {{ focus }}" placeholder="https://tu-iros.com/pay/…">
+      <button type="submit" class="p-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Abrir orden</button>
+    </form>
+  </section>
+  <section aria-labelledby="purchases-title"><h2 id="purchases-title" class="fs-3xl">Mis compras</h2><div id="purchase-history">Inicia sesión para consultar tus compras.</div></section>
+  <a href="{{ url_for('business_extra', page='charge') }}" class="d-inline-flex ai-center gap-sm mt-xl text-main fw-600 underline-offset-4 {{ focus }}">Ir a Business {{ icon('north-east') }}</a>
+</main>
+</div>
+<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="Notificación de pago" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="Cerrar notificación" class="p-sm rounded-lg border-0 bg-transparent">Cerrar</button></aside>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>{% endblock %}
