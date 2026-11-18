@@ -72,7 +72,14 @@ async function refresh() {
       $('#payment-status').textContent = order.status === 'paid' ? 'Stripe confirmó tu pago. Ya aparece en tus compras.' : order.status === 'expired' ? 'La orden expiró. Pide un nuevo QR al tendero.' : 'Revisa los productos antes de pagar. La confirmación puede tardar unos segundos al volver de Stripe.';
       if (order.status === 'paid' && !lastPaid) { lastPaid = true; toast('¡Pago confirmado! Tu compra quedó registrada.'); }
     }
-    renderPaymentHistory($('#purchase-history'), (await paymentRequest('/history/purchases')).orders);
+    const orders = (await paymentRequest('/history/purchases')).orders;
+    renderPaymentHistory($('#purchase-history'), orders);
+    $('#personal-purchase-count').textContent = orders.length.toLocaleString('es-MX');
+    $('#personal-purchase-total').textContent = paymentMoney(orders.reduce((total, order) => total + order.total, 0));
+    $('#personal-history-badge').textContent = `${orders.length} ${orders.length === 1 ? 'PAGO' : 'PAGOS'}`;
+    const latest = orders[0];
+    $('#personal-last-purchase').textContent = latest ? new Date(latest.paid * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Aún no tienes compras';
+    $('#personal-last-detail').textContent = latest ? `${latest.items.length} ${latest.items.length === 1 ? 'producto' : 'productos'} · ${paymentMoney(latest.total)}` : 'Escanea un QR para comenzar';
   } catch (exception) { error(exception); }
   finally { refreshing = false; }
 }
@@ -125,12 +132,19 @@ getFirebaseContext().then(({ app }) => {
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     $('#buyer-login').hidden = !!user; $('#buyer-logout').hidden = !user;
     $('#personal-signin-title').hidden = !!user;
+    $('#personal-dashboard').hidden = !user;
+    $('#personal-user-name').textContent = user?.displayName?.trim().split(/\s+/)[0] || 'bienvenido';
     if (signInMedia) {
       signInMedia.hidden = !!user;
       signInMedia.parentElement.classList.toggle('lg-d-grid', !user);
       syncSignInVideo();
     }
     $('#payment-summary').hidden = true; $('#purchase-history').replaceChildren();
+    $('#personal-purchase-count').textContent = '—';
+    $('#personal-purchase-total').textContent = '—';
+    $('#personal-last-purchase').textContent = 'Cargando…';
+    $('#personal-last-detail').textContent = '';
+    $('#personal-history-badge').textContent = '…';
     status.textContent = user ? '' : signInPrompt;
     if (!user) { $('#purchase-history').textContent = 'Inicia sesión para consultar tus compras.'; return; }
     if (main.dataset.connectReturn === 'true') {

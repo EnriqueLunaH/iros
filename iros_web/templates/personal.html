@@ -8,6 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/personal.css') }}">
 {% endblock %}
 {% block body %}
 <div{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
@@ -21,7 +22,7 @@
   </button>
 </aside>
 {% endif %}
-<main class="w-p90 max-w-3xl min-w-0 mx-auto py-2xl sm-py-3xl" data-payment-order="{{ order_id }}" data-connect-return="{{ 'true' if connect_return else 'false' }}">
+<main class="personal-main w-p90 min-w-0 mx-auto py-2xl sm-py-3xl" data-payment-order="{{ order_id }}" data-connect-return="{{ 'true' if connect_return else 'false' }}">
   <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-xl">
     <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">{{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span></a>
     <button id="buyer-logout" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Cerrar sesión</button>
@@ -30,18 +31,37 @@
   <p id="payment-status" class="mt-md mb-lg text-muted" role="status" aria-live="polite">Accede a tus compras y revisa tus órdenes de pago.</p>
   <button id="buyer-login" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-md mb-2xl rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
   <section id="payment-summary" hidden class="seller-card p-xl reference-border border-solid border-subtle bg-white mb-xl" aria-labelledby="payment-title"><p class="business-mono fs-sm">ORDEN IROS · PRUEBA</p><h1 id="payment-title" class="fs-3xl m-0">Revisa tu compra</h1><ul id="payment-items" class="list-none p-0"></ul><p class="d-flex jc-between fs-2xl"><strong>Total a pagar (MXN)</strong><strong id="payment-total"></strong></p><button id="payment-pay" type="button" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl {{ focus }}">Realizar el pago</button><p class="fs-sm text-muted">Continuarás en Stripe para ingresar los datos de pago. No uses tarjetas reales en esta prueba.</p></section>
-  <section id="payment-scanner" class="seller-card p-lg sm-p-xl reference-border border-solid border-subtle bg-white mb-2xl" aria-labelledby="scan-title">
-    <h2 id="scan-title" class="d-flex ai-center gap-md fs-2xl m-0 mb-lg"><span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>Escanear QR de IROS</h2>
-    <button id="scan-start" type="button" class="px-lg py-md rounded-lg border-2 border-solid border-subtle tone-blue text-main fw-600 cursor-pointer {{ focus }}">Abrir cámara</button>
-    <button id="scan-stop" type="button" hidden class="px-lg py-md rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Detener cámara</button>
-    <video id="scan-video" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
-    <label for="scan-link" class="d-block mt-lg fs-sm fw-600">También puedes pegar el enlace del QR</label>
-    <form id="scan-form" class="d-flex fwx-wrap gap-md mt-sm">
-      <input id="scan-link" type="url" required class="fg-1 min-w-0 w-p100 sm-w-auto p-md rounded-lg border-2 border-solid border-subtle {{ focus }}" placeholder="https://tu-iros.com/pay/…">
-      <button type="submit" class="p-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Abrir orden</button>
-    </form>
-  </section>
-  <section aria-labelledby="purchases-title"><h2 id="purchases-title" class="fs-3xl">Mis compras</h2><div id="purchase-history">Inicia sesión para consultar tus compras.</div></section>
+  <div id="personal-dashboard" hidden class="personal-dashboard iros-dot-grid">
+    <section class="personal-welcome seller-card p-xl sm-p-2xl reference-border border-solid border-subtle bg-base mb-2xl" aria-labelledby="personal-welcome-title">
+      <p class="business-mono m-0 fs-sm">TU ESPACIO PERSONAL</p>
+      <h1 id="personal-welcome-title" class="m-0 mt-sm fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Hola, <span id="personal-user-name">bienvenido</span></h1>
+      <p class="m-0 mt-lg fs-lg">Tus compras y pagos confirmados, en un solo lugar.</p>
+    </section>
+    <section class="d-grid grid-cols-1 sm-grid-cols-3 gap-xl mb-2xl" aria-label="Resumen de compras">
+      <article class="inventory-stat personal-stat p-xl"><p class="business-mono m-0 fs-sm">COMPRAS</p><p id="personal-purchase-count" class="metric-value m-0 mt-sm fw-600 lh-1">—</p><p class="m-0 mt-sm fs-base fw-600">pagos confirmados</p></article>
+      <article class="inventory-stat personal-stat p-xl"><p class="business-mono m-0 fs-sm">GASTO TOTAL</p><p id="personal-purchase-total" class="personal-metric-value m-0 mt-sm fw-600 lh-1">—</p><p class="m-0 mt-sm fs-base fw-600">en compras de prueba</p></article>
+      <article class="inventory-stat personal-stat personal-stat-last p-xl"><p class="business-mono m-0 fs-sm">ÚLTIMA COMPRA</p><p id="personal-last-purchase" class="personal-last-date m-0 mt-sm fw-600 lh-1-25">Aún no tienes compras</p><p id="personal-last-detail" class="m-0 mt-sm fs-base fw-600">Escanea un QR para comenzar</p></article>
+    </section>
+    <div class="d-grid grid-cols-1 lg-grid-cols-5 gap-2xl">
+      <section id="payment-scanner" class="seller-card personal-block p-lg sm-p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="scan-title">
+        <p class="business-mono m-0 fs-sm">PAGO RÁPIDO</p>
+        <h2 id="scan-title" class="d-flex ai-center gap-md fs-2xl sm-fs-3xl m-0 mt-sm mb-lg"><span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>Escanea un QR</h2>
+        <p class="mt-0 mb-lg text-muted">Paga una orden de IROS desde el QR de tu tienda.</p>
+        <button id="scan-start" type="button" class="px-lg py-md rounded-lg border-2 border-solid border-subtle tone-blue text-main fw-600 cursor-pointer {{ focus }}">Abrir cámara</button>
+        <button id="scan-stop" type="button" hidden class="px-lg py-md rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Detener cámara</button>
+        <video id="scan-video" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
+        <label for="scan-link" class="d-block mt-lg fs-sm fw-600">O pega el enlace del QR</label>
+        <form id="scan-form" class="d-flex fwx-wrap gap-md mt-sm">
+          <input id="scan-link" type="url" required class="fg-1 min-w-0 w-p100 sm-w-auto p-md rounded-lg border-2 border-solid border-subtle {{ focus }}" placeholder="https://tu-iros.com/pay/…">
+          <button type="submit" class="p-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Abrir orden</button>
+        </form>
+      </section>
+      <section class="seller-card personal-block p-lg sm-p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="purchases-title">
+        <header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">TU ACTIVIDAD</p><h2 id="purchases-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Mis compras</h2></div><span id="personal-history-badge" class="personal-history-badge business-mono fs-sm">0 PAGOS</span></header>
+        <div id="purchase-history" aria-live="polite">Cargando tus compras…</div>
+      </section>
+    </div>
+  </div>
   <a href="{{ url_for('business_extra', page='charge') }}" class="d-inline-flex ai-center gap-sm mt-xl text-main fw-600 underline-offset-4 {{ focus }}">Ir a Business {{ icon('north-east') }}</a>
 </main>
 </div>

@@ -1,0 +1,24 @@
+.personal-main {max-width:1424px;}
+.personal-dashboard {padding-block:24px 40px;}
+.personal-welcome {background:linear-gradient(120deg,#fffaf0 0%,#fff0c7 100%);}
+.personal-welcome h1 {overflow-wrap:anywhere;}
+.personal-stat {min-height:168px;}
+.personal-stat:nth-child(1) {background:#b9f45d;}
+.personal-stat:nth-child(2) {background:#ff9fd0;}
+.personal-stat-last {background:#75d0f5;}
+.personal-metric-value {font-size:clamp(24px,3vw,40px);overflow-wrap:anywhere;}
+.personal-last-date {font-size:clamp(20px,2.3vw,30px);}
+.personal-block {min-height:380px;}
+.personal-history-badge {padding:8px 12px;border:2px solid #151515;border-radius:999px;background:#ffdf50;white-space:nowrap;}
+#purchase-history article {padding:20px;margin-block:0 16px;border-radius:20px;box-shadow:4px 4px 0 #151515;}
+#purchase-history article:last-child {margin-block-end:0;}
+#purchase-history article h3 {font-size:20px;}
+#purchase-history article p {line-height:1.5;}
+#purchase-history article p:last-child {font-family:'Business Mono',monospace;font-size:12px;}
+#payment-summary {margin-block:24px;box-shadow:6px 6px 0 #151515;}
+@media(max-width:639px) {
+ .personal-dashboard {padding-block-start:8px;}
+ .personal-welcome {padding:20px;}
+ .personal-stat {min-height:142px;}
+ .personal-block {min-height:0;}
+}
