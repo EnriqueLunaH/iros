@@ -1,0 +1,13 @@
+**
+!*.py
+!requirements.txt
+!templates/
+!templates/**
+!static/
+!static/**
+static/.qa/
+static/animations/bar-loader.json
+**/.env*
+**/*.pem
+**/*.key
+**/*.crt

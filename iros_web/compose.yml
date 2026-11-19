@@ -1,0 +1,43 @@
+name: iros-web
+
+services:
+  web:
+    restart: unless-stopped
+    build:
+      context: .
+      additional_contexts:
+        osbi: ${IROS_OSBI_DIR:-./.build/osbi}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      IROS_TRUST_PROXY: "1"
+      FIREBASE_APP_CHECK_DEBUG_LAN_HOST: ${IROS_LAN_ADDRESS:-}
+      PAYMENT_PUBLIC_URL: ${IROS_PUBLIC_ORIGIN:?Run scripts/start-docker.ps1 first}
+    volumes:
+      - ./instance:/app/instance
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    environment:
+      IROS_PUBLIC_ORIGIN: ${IROS_PUBLIC_ORIGIN:?Run scripts/start-docker.ps1 first}
+      IROS_HTTPS_PORT: ${IROS_HTTPS_PORT:-8443}
+      NGINX_ENVSUBST_FILTER: '^IROS_(PUBLIC_ORIGIN|HTTPS_PORT)$$'
+    depends_on:
+      web:
+        condition: service_healthy
+        restart: true
+    labels:
+      org.iros.certificate-sha256: ${IROS_CERTIFICATE_FINGERPRINT:?Run scripts/start-docker.ps1 first}
+    ports:
+      - "${IROS_HTTPS_PORT:-8443}:443"
+      - "127.0.0.1:5001:8080"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./.build/https/server:/etc/nginx/tls:ro

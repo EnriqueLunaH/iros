@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
+from werkzeug.middleware.proxy_fix import ProxyFix
 from business_demo import dashboard_data
 from voice_relay import register_voice_relay
 from payments import register_payments
@@ -28,6 +29,9 @@ def create_app(test_config=None):
         app.config[key] = os.getenv(key, "")
     if test_config:
         app.config.update(test_config)
+    if os.getenv("IROS_TRUST_PROXY") == "1":
+        # The container's Flask port is private. NGINX supplies this header.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
     for key in ('STRIPE_SECRET_KEY', 'STRIPE_CONNECT_CLIENT_ID', 'STRIPE_WEBHOOK_SECRET', 'PAYMENT_PUBLIC_URL'):
         app.config.setdefault(key, os.getenv(key, ''))
     OSBI(app)

@@ -47,6 +47,13 @@ Use an HTTPS development deployment or an authorized development tunnel to this
 server. Set `PAYMENT_PUBLIC_URL` to that exact origin and register that same
 callback/domain in Stripe and Firebase. HTTPS is also needed for the phone camera.
 
+The [Docker launcher](README.md#run-with-docker-and-https-on-windows) sets
+`PAYMENT_PUBLIC_URL` to the advertised HTTPS origin. Use the LAN URL on both
+devices for the same-origin QR scanner. If connecting a new seller, register the
+exact `/payments/connect/return` URL in Stripe Connect. When using the Stripe CLI,
+keep forwarding to `http://localhost:5001/api/payments/webhook`. Docker publishes
+this webhook route on loopback for the Stripe CLI.
+
 ## First QR acceptance
 
 1. In Business, sign in as the seller, open **Ajustes → Cuenta de Stripe**,

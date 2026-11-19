@@ -6,7 +6,46 @@ Stripe configuration is required; live keys are intentionally rejected.
 
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
-## Run on Windows
+## Run with Docker and HTTPS on Windows
+
+Start Docker Desktop with Linux containers and install `mkcert`. Create `iros_web/.env`
+from `.env.example` if needed. From the repository root, run:
+
+```powershell
+.\iros_web\scripts\start-docker.ps1 -TrustCertificate
+```
+
+The script builds Flask, starts NGINX with HTTPS, and prints the LAN and laptop
+URLs. Confirm the Windows certificate prompt on the first run. On later runs you
+can omit `-TrustCertificate`. Use `-Port` to change the default HTTPS port `8443`.
+NGINX redirects links opened with HTTP on that port to HTTPS.
+If the prepared Flask-OSBI package is missing from `iros_web/.build/osbi`, pass
+`-OsbiPath` with the folder containing its `pyproject.toml`.
+
+Transfer only the public CA file at `iros_web/.build/https/iros-local-ca.crt`
+to your phone through a trusted transfer. On Android, install it as a CA
+certificate in system settings. On iPhone, install the downloaded profile and
+enable full trust in **Settings → General → About → Certificate Trust Settings**.
+Open the printed HTTPS LAN URL in the phone browser and allow camera access in
+Personal. Keep the CA private key and server key on the development computer.
+Rerun the launcher if the LAN IP changes. It refreshes the server certificate
+while keeping the same CA, so the phone can keep trusting it.
+
+Use the same LAN URL on the laptop and phone when sharing payment QR codes. The
+HTTPS origin has its own browser storage, so sign in again and register its
+App Check debug token. Authorize the LAN host in Firebase Authentication when
+using a new address. See [PAYMENTS.md](PAYMENTS.md) for Stripe callback and webhook setup.
+
+NGINX publishes HTTPS on the LAN and reserves loopback port `5001` for Stripe CLI
+webhooks. The containers read `iros_web/.env` at runtime and persist payment data
+in `iros_web/instance`. Stop the native Flask server before starting Docker.
+To stop the containers, run this command from `iros_web`:
+
+```powershell
+docker compose --env-file .build/https/compose.env down
+```
+
+## Run Flask directly on Windows
 
 Run this command from the repository root:
 
