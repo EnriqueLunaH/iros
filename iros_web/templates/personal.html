@@ -25,12 +25,13 @@
 <main class="personal-main w-p90 min-w-0 mx-auto py-2xl sm-py-3xl" data-payment-order="{{ order_id }}" data-connect-return="{{ 'true' if connect_return else 'false' }}">
   <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-xl">
     <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">{{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span></a>
-    <button id="buyer-logout" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Cerrar sesión</button>
+    <button id="buyer-logout" type="button" hidden class="px-lg py-sm d-inline-flex ai-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}Cerrar sesión</button>
   </header>
+  {% include '_app_check_debug.html' %}
   <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Inicia sesión</h1>
   <p id="payment-status" class="mt-md mb-lg text-muted" role="status" aria-live="polite">Accede a tus compras y revisa tus órdenes de pago.</p>
   <button id="buyer-login" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-md mb-2xl rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
-  <section id="payment-summary" hidden class="seller-card p-xl reference-border border-solid border-subtle bg-white mb-xl" aria-labelledby="payment-title"><p class="business-mono fs-sm">ORDEN IROS · PRUEBA</p><h1 id="payment-title" class="fs-3xl m-0">Revisa tu compra</h1><ul id="payment-items" class="list-none p-0"></ul><p class="d-flex jc-between fs-2xl"><strong>Total a pagar (MXN)</strong><strong id="payment-total"></strong></p><button id="payment-pay" type="button" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl {{ focus }}">Realizar el pago</button><p class="fs-sm text-muted">Continuarás en Stripe para ingresar los datos de pago. No uses tarjetas reales en esta prueba.</p></section>
+  <section id="payment-summary" hidden class="seller-card p-xl reference-border border-solid border-subtle bg-white mb-xl" aria-labelledby="payment-title"><p class="business-mono fs-sm">ORDEN IROS · PRUEBA</p><h1 id="payment-title" class="fs-3xl m-0">Revisa tu compra</h1><ul id="payment-items" class="list-none p-0"></ul><p class="d-flex jc-between fs-2xl"><strong>Total a pagar (MXN)</strong><strong id="payment-total"></strong></p><button id="payment-pay" type="button" disabled aria-describedby="payment-checkout-status" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl disabled-opacity-50 {{ focus }}">Realizar el pago</button><p id="payment-checkout-status" role="status" class="m-0 text-main"></p><p class="fs-sm text-muted">Continuarás en Stripe para ingresar los datos de pago. No uses tarjetas reales en esta prueba.</p></section>
   <div id="personal-dashboard" hidden class="personal-dashboard iros-dot-grid">
     <section class="personal-welcome seller-card p-xl sm-p-2xl reference-border border-solid border-subtle bg-base mb-2xl" aria-labelledby="personal-welcome-title">
       <p class="business-mono m-0 fs-sm">TU ESPACIO PERSONAL</p>
@@ -58,6 +59,7 @@
       </section>
       <section class="seller-card personal-block p-lg sm-p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="purchases-title">
         <header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">TU ACTIVIDAD</p><h2 id="purchases-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Mis compras</h2></div><span id="personal-history-badge" class="personal-history-badge business-mono fs-sm">0 PAGOS</span></header>
+        <p id="purchase-history-status" class="m-0 text-muted" role="status"></p>
         <div id="purchase-history" aria-live="polite">Cargando tus compras…</div>
       </section>
     </div>

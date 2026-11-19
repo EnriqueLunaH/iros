@@ -83,6 +83,11 @@ callback/domain in Stripe and Firebase. HTTPS is also needed for the phone camer
    a successful history entry. The buyer who first starts Checkout owns that
    attempt; cancelling Checkout preserves their ability to resume the session.
 
+If Stripe rejects a request, use the reference shown in IROS to find the request
+in the sandbox logs. IROS records the Stripe status, error code and request ID
+when available. A failed Checkout request leaves the order available for retry
+until it expires.
+
 ## Persistence and boundaries
 
 - Orders, connected-account IDs and OAuth state hashes live in

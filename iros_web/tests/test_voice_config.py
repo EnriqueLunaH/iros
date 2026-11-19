@@ -12,6 +12,7 @@ class VoiceConfigTests(unittest.TestCase):
             'FIREBASE_APP_ID': 'public-app-id',
             'FIREBASE_APP_CHECK_SITE_KEY': '',
             'FIREBASE_APP_CHECK_DEBUG': 'true',
+            'FIREBASE_APP_CHECK_DEBUG_LAN_HOST': '',
             'GOOGLE_APPLICATION_CREDENTIALS': 'private-service-account.json',
             'SECRET_KEY': 'never-expose-this',
         })
@@ -23,15 +24,48 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertEqual(response.json['missing'], [])
         self.assertTrue(response.json['appCheckDebug'])
+        self.assertFalse(response.json['appCheckDebugLan'])
         self.assertEqual(response.json['textModel'], 'gemini-3.5-flash-lite')
         self.assertNotIn('never-expose-this', response.text)
         self.assertNotIn('private-service-account', response.text)
         self.assertEqual(set(response.json['firebase']), {'apiKey', 'authDomain', 'projectId', 'appId'})
 
     def test_debug_is_never_enabled_for_deployed_host(self):
-        response = self.client.get('/business/voice-config', base_url='https://iros.example')
-        self.assertFalse(response.json['appCheckDebug'])
-        self.assertIn('FIREBASE_APP_CHECK_SITE_KEY', response.json['missing'])
+        for host in ('iros.example', '8.8.8.8'):
+            self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = host
+            response = self.client.get('/business/voice-config', base_url=f'https://{host}')
+            self.assertFalse(response.json['appCheckDebug'])
+            self.assertFalse(response.json['appCheckDebugLan'])
+            self.assertIn('FIREBASE_APP_CHECK_SITE_KEY', response.json['missing'])
+
+    def test_lan_debug_requires_explicit_ip_and_respects_the_debug_switch(self):
+        def config(host):
+            return self.client.get('/business/voice-config', base_url=f'http://{host}:5001').json
+
+        self.assertFalse(config('192.168.1.10')['appCheckDebug'])
+        self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'
+        self.assertTrue(config('192.168.1.10')['appCheckDebug'])
+        self.assertTrue(config('192.168.1.10')['appCheckDebugLan'])
+        self.assertEqual(config('192.168.1.10')['missing'], [])
+        self.assertFalse(config('192.168.1.11')['appCheckDebug'])
+        self.app.config['FIREBASE_APP_CHECK_DEBUG'] = 'false'
+        self.assertFalse(config('192.168.1.10')['appCheckDebugLan'])
+        self.assertFalse(config('localhost')['appCheckDebug'])
+
+    def test_business_and_personal_render_the_copy_control(self):
+        for path in ('/business', '/personal'):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn('id="app-check-debug" hidden', response.text)
+            self.assertIn('id="app-check-debug-token" type="text" readonly', response.text)
+            self.assertIn('Copiar token', response.text)
+
+    def test_landing_renders_the_copy_control_on_the_configured_lan_address(self):
+        self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'
+        lan = self.client.get('/', base_url='http://192.168.1.10:5001')
+        self.assertIn('data-landing-app-check="public-app-id"', lan.text)
+        self.assertIn('id="app-check-debug-token"', lan.text)
+        self.assertNotIn('id="app-check-debug-token"', self.client.get('/').text)
 
     def test_missing_firebase_fields_are_reported(self):
         self.app.config['FIREBASE_APP_ID'] = ''

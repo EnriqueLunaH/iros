@@ -1,0 +1,11 @@
+{% from '_ui.html' import focus %}
+<details id="app-check-debug" hidden class="mb-xl px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white">
+  <summary class="fw-600 cursor-pointer {{ focus }}">Firebase App Check · registrar este navegador</summary>
+  <p id="app-check-debug-help" class="mt-md mb-sm fs-sm text-muted">Copia el token y regístralo en Firebase Console → App Check → tu app web → Administrar tokens de depuración. Después, recarga esta página.</p>
+  <label for="app-check-debug-token" class="d-block fs-sm fw-600">Token de depuración</label>
+  <div class="d-flex fwx-wrap ai-center gap-sm mt-sm">
+    <input id="app-check-debug-token" type="text" readonly inputmode="none" autocomplete="off" spellcheck="false" aria-describedby="app-check-debug-help" class="fg-1 min-w-0 w-p100 sm-w-auto px-md py-sm rounded-lg border-2 border-solid border-subtle business-mono fs-sm {{ focus }}">
+    <button type="button" disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Copiar token</button>
+  </div>
+  <p class="m-0 mt-sm text-muted fs-sm" role="status"></p>
+</details>

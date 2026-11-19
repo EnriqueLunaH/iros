@@ -6,21 +6,24 @@ Stripe configuration is required; live keys are intentionally rejected.
 
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
-## Ejecutar en Windows
+## Run on Windows
 
-Desde `iros_web`:
+Run this command from the repository root:
+
+```powershell
+.\iros_web\scripts\start.ps1
+```
+
+The launcher prints the LAN URL first for phones and other devices on the same network, followed by `http://localhost:5001/` for this computer. Flask reloads code and templates during development with the interactive debugger disabled. Use `-Port 5002` to select another port.
+
+To set up the virtual environment, run these commands from `iros_web`. Replace the example path with your local Flask-OSBI checkout.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade "setuptools>=77" wheel
-.\.venv\Scripts\python.exe -m pip install "C:\dev\osbi-v1"
+.\.venv\Scripts\python.exe -m pip install "C:\path\to\osbi-v1"
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m flask --app app run --debug --no-debugger --host localhost --port 5001
 ```
-
-Abre <http://localhost:5001>. El modo de desarrollo recarga el código y las plantillas al modificarlos; `--no-debugger` mantiene desactivado el depurador interactivo. Si OSBI se encuentra en otra carpeta, usa su ruta en el comando de instalación. Es una dependencia local; `flask-osbi==0.1.0` debe quedar instalado antes de resolver `requirements.txt`.
-
-El entorno `.venv` preparado durante la implementación ya incluye OSBI. Para arrancar con ese entorno basta con el último comando. La instalación se realizó desde una copia de compilación en `.build/osbi` para no modificar el repositorio original de OSBI.
 
 ## Qué incluye
 
@@ -103,7 +106,7 @@ Tool reads run on a bounded worker so audio keeps flowing; cancelled calls are d
 
 1. In Firebase Console, open **AI Logic**, complete **Gemini Developer API** setup, and enable the APIs requested by the setup wizard. This integration does not need a Gemini API key or a service-account key. Install `requirements.txt` to include the Flask WebSocket relay and public-key token verification dependencies.
 2. Copy `.env.example` to `.env` only if it does not exist. Preserve existing variables and set `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, and `FIREBASE_APP_ID` from your Firebase Web App configuration. Flask also loads this file when running `python app.py`.
-3. For development, open `http://localhost:5001/business` or `http://127.0.0.1:5001/business`. App Check debug mode is enabled only on these hosts, unless `FIREBASE_APP_CHECK_DEBUG=false`.
+3. For development, open `http://localhost:5001/business`. App Check debug mode is enabled on localhost by default. To test from a phone, run `scripts/start.ps1` and open the LAN URL it displays. The script supplies the detected address to `FIREBASE_APP_CHECK_DEBUG_LAN_HOST`. On the landing page, expand **Firebase App Check · registrar este navegador** and copy the browser's token. Business and Personal use that same token when opened at the same address in that browser. Register it under **App Check → your web app → Manage debug tokens** in Firebase Console, then reload. Set `FIREBASE_APP_CHECK_DEBUG=false` to disable debug mode.
 4. Sign in with Google, then click the **Roni card in the sidebar** to connect (open the navigation menu on mobile). The browser console prints an **App Check debug token**. Register it in **Firebase Console → App Check → your Web App → Manage debug tokens**. Treat this token as a credential and never commit it. Reload Business and reconnect. App Check must be enabled for Firebase AI Logic. Local debug tokens work independently of production attestation registration; an app may still show **Not registered** until its production provider is configured.
 5. Once the card says **Toca para iniciar voz**, click it again and allow microphone access. Roni immediately introduces herself in Spanish. Speak to Roni; responses use the `Kore` voice. The top command bar remains dedicated to Nano product proposals. Click the Roni card while voice is active to stop the microphone and close the session.
 
@@ -115,7 +118,7 @@ The local Werkzeug server uses a voice-route response adapter to prevent an HTTP
 
 Firebase Live may return its JSON envelopes as binary WebSocket messages. The relay decodes them as UTF-8 and forwards text frames. The browser adapter also accepts Blob and ArrayBuffer data, decoding asynchronous Blob messages in wire order so audio and interruptions stay synchronized. Parsing a Blob directly as JSON previously closed the session locally with a generic connection error, despite a successful Firebase handshake. Tests assert the actual downstream frame type and exercise browser binary data; Python-only JSON parsing would conceal this mismatch because it accepts both bytes and strings.
 
-For deployment, use HTTPS, register the app with **Fraud Defense (formerly reCAPTCHA Enterprise)** in App Check, and set `FIREBASE_APP_CHECK_SITE_KEY`. Debug mode is never enabled on remote domains. The hosting server/reverse proxy must support WebSocket upgrades to Flask and preserve the public request scheme/host for origin validation; configure forwarded headers only for a trusted proxy. Set `FIREBASE_LIVE_MODEL` to select a compatible model; the default is `gemini-3.1-flash-live-preview`. Roni can read products, prices and stock; voice changes produce a preview and require an explicit confirmation button; Firestore acknowledgement is reported back to the same voice session.
+For deployment, use HTTPS, register the app with **Fraud Defense (formerly reCAPTCHA Enterprise)** in App Check, set `FIREBASE_APP_CHECK_SITE_KEY`, and set `FIREBASE_APP_CHECK_DEBUG=false`. The hosting server/reverse proxy must support WebSocket upgrades to Flask and preserve the public request scheme/host for origin validation; configure forwarded headers only for a trusted proxy. Set `FIREBASE_LIVE_MODEL` to select a compatible model; the default is `gemini-3.1-flash-live-preview`. Roni can read products, prices and stock; voice changes produce a preview and require an explicit confirmation button; Firestore acknowledgement is reported back to the same voice session.
 
 Documentation: [Gemini Live with Firebase AI Logic](https://firebase.google.com/docs/ai-logic/live-api), [App Check development setup](https://firebase.google.com/docs/app-check/web/debug-provider), and [reCAPTCHA Enterprise](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider).
 

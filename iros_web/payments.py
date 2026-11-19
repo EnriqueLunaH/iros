@@ -18,8 +18,9 @@ from voice_relay import TokenVerifier
 
 
 class PaymentError(Exception):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, stripe_request_id=None):
         self.message, self.status = message, status
+        self.stripe_request_id = stripe_request_id
 
 
 class PaymentStore:
@@ -123,9 +124,31 @@ def register_payments(app):
                 data = {**(data or {}), 'client_secret': app.config['STRIPE_SECRET_KEY']}
             response = requests.request(method, host + path, data=data, headers=headers, timeout=(5, 25))
             if not response.ok:
-                raise PaymentError('Stripe no pudo completar la operación. Revisa la cuenta conectada e intenta nuevamente.', 502)
+                request_id = response.headers.get('Request-Id', '')
+                if not re.fullmatch(r'req_[a-zA-Z0-9]{1,64}', request_id):
+                    request_id = None
+                try:
+                    details = response.json().get('error', {})
+                except (ValueError, AttributeError):
+                    details = {}
+                if not isinstance(details, dict):
+                    details = {}
+                code = details.get('code')
+                if not isinstance(code, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,63}', code):
+                    code = None
+                app.logger.warning('Stripe rejected %s: status=%s code=%s request_id=%s',
+                                   request.endpoint, response.status_code, code, request_id)
+                message = 'Stripe no pudo completar la operación. Revisa la cuenta conectada e intenta nuevamente.'
+                if path == '/v1/checkout/sessions':
+                    message = 'Stripe no pudo abrir la página de pago. Intenta nuevamente.'
+                    if code in ('account_invalid', 'capability_not_active') or response.status_code in (401, 403):
+                        message = 'Stripe no permitió abrir el pago. Pide al negocio que revise su cuenta conectada de prueba.'
+                    elif details.get('param') == 'expires_at':
+                        message = 'Stripe no pudo usar el vencimiento de esta orden. Pide al negocio que genere un nuevo QR.'
+                raise PaymentError(message, 502, request_id)
             return response.json()
-        except requests.RequestException:
+        except requests.RequestException as error:
+            app.logger.warning('Stripe request failed for %s: %s', request.endpoint, type(error).__name__)
             raise PaymentError('No fue posible conectar con Stripe. Intenta nuevamente.', 502) from None
 
     def account_for(uid):
@@ -137,7 +160,10 @@ def register_payments(app):
 
     @app.errorhandler(PaymentError)
     def payment_error(error):
-        return jsonify(error=error.message), error.status
+        payload = {'error': error.message}
+        if error.stripe_request_id:
+            payload['stripeRequestId'] = error.stripe_request_id
+        return jsonify(payload), error.status
 
     @app.after_request
     def payment_headers(response):

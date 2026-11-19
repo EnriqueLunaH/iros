@@ -16,6 +16,7 @@ export function initCatalog({ showFeedback }) {
   let operation = null;
   let accountId = null;
   let inFlight = false;
+  let signingOut = false;
   let completion = null;
   let draft = null, waiting = false;
   let editor;
@@ -36,8 +37,7 @@ export function initCatalog({ showFeedback }) {
       profile.update(state);
       updateSidebarSession(document, !!state.user);
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
-      logout.hidden = !state.user;
-      logout.disabled = state.pending || state.profilePending || inFlight;
+      updateLogout(state);
       status.textContent = !state.user ? 'Inicia sesión con Google para abrir tu catálogo. Los productos pertenecen a tu cuenta.' :
         state.error ? 'No se pudo abrir el catálogo. Revisa la configuración de Firestore.' :
         !state.ready ? 'Cargando tu catálogo…' : state.pending ? 'Cambios pendientes de confirmar en la nube.' :
@@ -59,7 +59,17 @@ export function initCatalog({ showFeedback }) {
   });
   editor = initProductEditor({ document, catalog, showFeedback, errorText: catalogError });
   login.addEventListener('click', () => { void catalog.login().catch(error => showFeedback(catalogError(error))); });
-  logout.addEventListener('click', () => { void catalog.logout().catch(error => showFeedback(catalogError(error))); });
+  function updateLogout(state) {
+    logout.disabled = signingOut || state.pending || state.profilePending || inFlight;
+  }
+  logout.addEventListener('click', async () => {
+    if (logout.disabled || !catalog.state.user) return;
+    signingOut = true;
+    updateLogout(catalog.state);
+    try { await catalog.logout(); }
+    catch (error) { showFeedback(catalogError(error)); }
+    finally { signingOut = false; updateLogout(catalog.state); }
+  });
   function clear(notify = true) {
     const callback = completion;
     completion = null;
@@ -81,7 +91,7 @@ export function initCatalog({ showFeedback }) {
       const queued = catalog.enqueue(operation);
       inFlight = true;
       clear(false);
-      logout.disabled = true;
+      updateLogout(catalog.state);
       label.textContent = 'CAMBIO ENVIADO · PENDIENTE';
       note.textContent = 'El cambio se verá en el catálogo mientras Firebase confirma. Si no hay internet, quedará pendiente en esta pestaña.';
       queued.ack.then(() => {
@@ -98,7 +108,7 @@ export function initCatalog({ showFeedback }) {
         note.textContent = 'No se confirmó el cambio. El catálogo vuelve al estado autorizado; genera una nueva propuesta.';
         showFeedback(catalogError(error));
         report(callback, { status: 'rejected', message: 'Firestore rechazó el cambio. No se confirmó.' });
-      }).finally(() => { inFlight = false; logout.disabled = catalog.state.pending || catalog.state.profilePending; });
+      }).finally(() => { inFlight = false; updateLogout(catalog.state); });
     } catch (error) {
       clear(false);
       note.textContent = catalogError(error);

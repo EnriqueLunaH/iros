@@ -166,6 +166,25 @@ class PaymentsTests(unittest.TestCase):
         self.event(order, event_type='checkout.session.expired')
         self.assertEqual(self.request('/orders/' + order, uid='buyer').json['status'], 'expired')
 
+    def test_checkout_rejection_exposes_reference_and_preserves_open_order(self):
+        order = self.order()
+        path = '/orders/' + order + '/checkout'
+        rejected = type('StripeError', (), {
+            'ok': False, 'status_code': 400, 'headers': {'Request-Id': 'req_checkoutFixture'},
+            'json': lambda self: {'error': {'code': 'parameter_invalid_integer', 'param': 'expires_at',
+                                            'message': 'unfiltered Stripe body'}},
+        })()
+        with patch('payments.requests.request', return_value=rejected), self.assertLogs(self.app.logger, 'WARNING') as logs:
+            response = self.request(path, {}, 'buyer')
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json['stripeRequestId'], 'req_checkoutFixture')
+        self.assertIn('nuevo QR', response.json['error'])
+        self.assertIn('req_checkoutFixture', logs.output[0])
+        self.assertNotIn('unfiltered Stripe body', logs.output[0])
+        self.assertNotIn('unfiltered Stripe body', response.get_data(as_text=True))
+        self.assertEqual(self.request('/orders/' + order, uid='buyer').json['status'], 'open')
+        self.assertEqual(self.request(path, {}, 'buyer').status_code, 200)
+
     def test_authentication_and_unconfigured_ui(self):
         self.assertEqual(self.client.get('/api/payments/history/sales').status_code, 401)
         self.app.config['STRIPE_SECRET_KEY'] = ''

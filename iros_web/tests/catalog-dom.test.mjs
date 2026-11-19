@@ -32,14 +32,18 @@ const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45
 test('sidebar starts with sign-in only and follows sign-in and sign-out', () => {
   const { document } = page('/business', 'static/js/business.js');
   const login = document.querySelector('#catalog-login');
+  const logout = document.querySelector('#catalog-logout');
   const protectedElements = [...document.querySelectorAll('[data-sidebar-authenticated]')];
   assert.equal(document.querySelectorAll('#catalog-login').length, 1);
   assert.ok(document.querySelector('#admin-panel').contains(login));
-  assert.equal(protectedElements.length, 3);
+  assert.equal(document.querySelectorAll('#catalog-logout').length, 1);
+  assert.ok(document.querySelector('#admin-panel').contains(logout));
+  assert.equal(logout.hidden, true);
   assert.equal(login.hidden, false);
   assert.ok(protectedElements.every(element => element.hidden));
   updateSidebarSession(document, true);
   assert.equal(login.hidden, true);
+  assert.equal(logout.hidden, false);
   assert.equal(document.querySelector('[data-sidebar-store]').hidden, true);
   assert.equal(document.querySelector('#roni-voice-toggle').hidden, false);
   assert.ok([...document.querySelectorAll('[data-store-name]')].every(element => element.hidden && element.textContent === ''));
@@ -48,6 +52,7 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   assert.ok(protectedElements.every(element => !element.hidden));
   updateSidebarSession(document, false);
   assert.equal(login.hidden, false);
+  assert.equal(logout.hidden, true);
   assert.ok(protectedElements.every(element => element.hidden));
 });
 

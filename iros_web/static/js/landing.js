@@ -3,6 +3,10 @@ import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 import Dropdown from '../vendor/osbi-dropdown.js';
 import { animate, emphasize, reveal, revealOnScroll } from './motion.mjs';
+import { showLanDebugToken } from './app-check-debug.mjs';
+
+const lanAppCheck = document.querySelector('[data-landing-app-check]');
+if (lanAppCheck) void showLanDebugToken(lanAppCheck.dataset.landingAppCheck).catch(() => {});
 
 if (window.scrollY === 0 && (!location.hash || location.hash === '#inicio')) {
   animate(timeline => {

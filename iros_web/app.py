@@ -1,6 +1,7 @@
 """IROS demo and seller workspace. All sales shown are illustrative."""
 
 import os
+from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,13 +12,19 @@ from voice_relay import register_voice_relay
 from payments import register_payments
 
 
+PRIVATE_LAN_NETWORKS = tuple(IPv4Network(network) for network in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+))
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     load_dotenv(Path(__file__).with_name(".env"))
     # Only these public Firebase web settings may reach the browser.
     for key in ("FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID",
                 "FIREBASE_APP_ID", "FIREBASE_APP_CHECK_SITE_KEY",
-                "FIREBASE_APP_CHECK_DEBUG", "FIREBASE_LIVE_MODEL", "FIREBASE_TEXT_MODEL"):
+                "FIREBASE_APP_CHECK_DEBUG", "FIREBASE_APP_CHECK_DEBUG_LAN_HOST",
+                "FIREBASE_LIVE_MODEL", "FIREBASE_TEXT_MODEL"):
         app.config[key] = os.getenv(key, "")
     if test_config:
         app.config.update(test_config)
@@ -27,10 +34,24 @@ def create_app(test_config=None):
     register_voice_relay(app)
     register_payments(app)
 
+    def app_check_debug_mode():
+        if app.config["FIREBASE_APP_CHECK_DEBUG"].lower() == "false":
+            return False, False
+        host = request.host.partition(":")[0]
+        if host in {"localhost", "127.0.0.1"}:
+            return True, False
+        if host != app.config["FIREBASE_APP_CHECK_DEBUG_LAN_HOST"]:
+            return False, False
+        try:
+            address = IPv4Address(host)
+        except ValueError:
+            return False, False
+        lan_debug = any(address in network for network in PRIVATE_LAN_NETWORKS)
+        return lan_debug, lan_debug
+
     @app.get("/business/voice-config")
     def business_voice_config():
-        local = request.host.split(":")[0] in {"localhost", "127.0.0.1"}
-        debug = local and app.config["FIREBASE_APP_CHECK_DEBUG"].lower() != "false"
+        debug, lan_debug = app_check_debug_mode()
         fields = {"apiKey": "FIREBASE_API_KEY", "authDomain": "FIREBASE_AUTH_DOMAIN",
                   "projectId": "FIREBASE_PROJECT_ID", "appId": "FIREBASE_APP_ID"}
         missing = [key for name, key in fields.items()
@@ -41,6 +62,7 @@ def create_app(test_config=None):
             "firebase": {name: app.config[key] for name, key in fields.items()},
             "appCheckSiteKey": app.config["FIREBASE_APP_CHECK_SITE_KEY"],
             "appCheckDebug": debug,
+            "appCheckDebugLan": lan_debug,
             "model": app.config["FIREBASE_LIVE_MODEL"] or "gemini-3.1-flash-live-preview",
             "textModel": app.config["FIREBASE_TEXT_MODEL"] or "gemini-3.5-flash-lite",
             "missing": missing,
@@ -48,7 +70,8 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        _, lan_debug = app_check_debug_mode()
+        return render_template("index.html", lan_app_check_id=app.config["FIREBASE_APP_ID"] if lan_debug else "")
 
     @app.get("/business")
     def business_overview():

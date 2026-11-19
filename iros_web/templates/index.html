@@ -54,6 +54,11 @@
 </nav>
 
 <main id="contenido" tabindex="-1">
+  {% if lan_app_check_id %}
+  <div class="{{ shell }} pt-lg" data-landing-app-check="{{ lan_app_check_id }}">
+    {% include '_app_check_debug.html' %}
+  </div>
+  {% endif %}
   <section id="inicio" class="iros-dot-grid bg-surface border-b-2 border-b-solid border-subtle" aria-labelledby="hero-title">
     <div class="{{ shell }} py-xl sm-py-3xl d-grid grid-cols-1 lg-grid-cols-2 ai-center gap-xl lg-gap-2xl">
       <div class="min-w-0 py-sm lg-py-xl">
