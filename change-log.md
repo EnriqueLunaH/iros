@@ -1,5 +1,15 @@
 # IROS landing — Change log
 
+## 2026-11-19 — Local network testing and Personal checkout
+
+- Start one Flask server on Windows for both the development computer and devices on the same network. The launcher prints the LAN URL first and keeps the interactive debugger disabled.
+- Copy the Firebase App Check debug token from the landing page, Business, or Personal during LAN testing. All three pages share the token when opened in the same browser at the same origin.
+- Authorize the development host in Firebase Authentication for Google sign-in over the local network. If the launcher's LAN address changes, add the new host under **Authentication → Settings → Authorized domains**.
+- Add a Personal dashboard with confirmed purchase counts, spending totals, the latest purchase, QR scanning, and purchase history. Clear purchase data on account changes and ignore responses from previous sessions.
+- Show separate checkout and purchase-history errors. Display a Stripe request reference when available and keep open orders available for retry after a rejected Checkout request.
+
+Verified both launcher URLs and App Check token reuse across the three pages. Confirmed Google sign-in and access to the Personal dashboard on a phone over Wi-Fi. JavaScript and Python checks passed, with six Firebase emulator tests skipped.
+
 ## 2026-11-17 — Stripe Connect test QR payments
 
 Replace the Business payment simulation with server-priced orders and per-seller
