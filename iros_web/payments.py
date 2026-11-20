@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlparse
 
 import requests
-from flask import abort, jsonify, redirect, render_template, request
+from flask import abort, jsonify, redirect, render_template, request, url_for
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
 
@@ -244,7 +244,7 @@ def register_payments(app):
     @app.get('/payments/connect/return')
     def payment_connect_return():
         # OAuth parameters are consumed in an authenticated POST, never a GET mutation.
-        return render_template('personal.html', connect_return=True, order_id='')
+        return render_template('personal.html', section='connect')
 
     @app.post('/api/payments/connect/complete')
     def payment_connect_complete():
@@ -288,7 +288,8 @@ def register_payments(app):
             db.execute('BEGIN IMMEDIATE')
             if order_id:
                 payable_order(db, order_id, uid)
-            return_url = origin + ('/pay/' + order_id if order_id else '/personal')
+            return_url = origin + (url_for('payment_page', order_id=order_id) if order_id
+                                   else url_for('personal_section', section='payment-methods'))
             row = db.execute('SELECT customer FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
             if row:
                 customer_id = row['customer']
@@ -382,7 +383,7 @@ def register_payments(app):
     @app.get('/pay/<order_id>')
     def payment_page(order_id):
         store().order(order_id)
-        return render_template('personal.html', order_id=order_id, connect_return=False)
+        return render_template('personal.html', section='order', order_id=order_id)
 
     @app.get('/api/payments/orders/<order_id>')
     def payment_order_get(order_id):

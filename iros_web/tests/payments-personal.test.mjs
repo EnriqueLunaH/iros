@@ -13,28 +13,33 @@ const orderId = 'a'.repeat(32);
 const orderPath = '/orders/' + orderId;
 const origin = 'https://iros.example';
 const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open' };
-const html = JSON.parse(execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c', `
+const python = process.env.IROS_TEST_PYTHON || (process.platform === 'win32' ? resolve('.venv/Scripts/python.exe') : 'python3');
+const html = JSON.parse(execFileSync(python, ['-X', 'utf8', '-c', `
 import json
 from app import create_app
 from flask import render_template
 app = create_app({'TESTING': True})
 with app.test_request_context():
-    print(json.dumps([render_template('personal.html', order_id=order_id, connect_return=False)
-                      for order_id in ('', '${orderId}')]))
+    print(json.dumps({section: render_template('personal.html', section=section, order_id='${orderId}' if section == 'order' else '')
+                      for section in ('overview', 'scan', 'purchases', 'payment-methods', 'order', 'connect')}))
 `], { encoding: 'utf8' }));
 const source = readFileSync('static/js/payments-personal.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
 
-async function personalPage(paymentRequest, { showOrder = true, signedIn = true, signInWithPopup } = {}) {
-  const { window, document } = parseHTML(html[Number(showOrder)]);
+async function personalPage(paymentRequest, { section = 'order', signedIn = true, signInWithPopup, search = '' } = {}) {
+  const { window, document } = parseHTML(html[section]);
   const get = id => document.getElementById(id);
   const navigations = [];
+  const historyChanges = [];
   const timeouts = new Map();
   const stopped = [];
   let signIn, poll, scan;
   const video = get('scan-video');
-  video.play = async () => {};
-  video.readyState = 2;
-  if (!showOrder) document.querySelector('#personal-signin-media video').pause = () => {};
+  if (video) {
+    video.play = async () => {};
+    video.readyState = 2;
+  }
+  const welcomeVideo = document.querySelector('#personal-signin-media video');
+  if (welcomeVideo) welcomeVideo.pause = () => {};
   const createElement = document.createElement.bind(document);
   document.createElement = (...args) => {
     const element = createElement(...args);
@@ -47,7 +52,8 @@ async function personalPage(paymentRequest, { showOrder = true, signedIn = true,
     paymentMoney: cents => `$${cents / 100}`, renderPaymentHistory() {}, createRoniToast: () => () => {},
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
     GoogleAuthProvider: class {}, googleSignInError, signInWithPopup,
-    location: { origin, search: '', assign: path => navigations.push(path) },
+    location: { origin, search, pathname: '/personal/' + section, assign: path => navigations.push(path) },
+    history: { replaceState: (...args) => historyChanges.push(args.at(-1)) },
     matchMedia: () => ({ matches: false, addEventListener() {} }), BREAKPOINTS: { lg: '64rem' },
     setTimeout(callback) { const key = Symbol(); timeouts.set(key, callback); return key; },
     clearTimeout: key => timeouts.delete(key), setInterval: callback => { poll = callback; }, clearInterval() {},
@@ -58,13 +64,13 @@ async function personalPage(paymentRequest, { showOrder = true, signedIn = true,
   await settle();
   await signIn(signedIn ? { uid: 'test-buyer' } : null);
   await settle();
-  return { get, navigations, stopped, scan: () => scan(250), poll, expireReads: () => timeouts.forEach(callback => callback()) };
+  return { get, navigations, historyChanges, stopped, signIn, scan: () => scan(250), poll, expireReads: () => timeouts.forEach(callback => callback()) };
 }
 
 test('Personal explains when Firebase rejects the host or the Google window closes', async () => {
   const authErrors = ['auth/unauthorized-domain', 'auth/popup-closed-by-user'];
   const { get } = await personalPage(async () => ({ orders: [] }), {
-    showOrder: false,
+    section: 'overview',
     signedIn: false,
     signInWithPopup: async () => { throw Object.assign(new Error('Firebase error'), { code: authErrors.shift() }); },
   });
@@ -80,7 +86,7 @@ test('Personal explains when Firebase rejects the host or the Google window clos
 });
 
 test('a recognized QR stops the camera and opens the order; checkout waits for a click', async () => {
-  const scanner = await personalPage(async () => ({ orders: [] }), { showOrder: false });
+  const scanner = await personalPage(async () => assert.fail('The scanner does not need payment data'), { section: 'scan' });
   scanner.get('scan-start').click();
   await settle();
   scanner.scan();
@@ -95,13 +101,15 @@ test('a recognized QR stops the camera and opens the order; checkout waits for a
     requests.push(path);
     if (body) return { url: checkoutUrl };
     if (path === orderPath) return order;
-    throw new Error('No se pudo consultar el historial.');
+    if (path === '/buyer/card') return { card: null };
+    assert.fail('The order does not load purchase history');
   });
   assert.equal(buyer.get('payment-summary').hidden, false);
   assert.match(buyer.get('payment-items').textContent, /2 × Café/);
   assert.equal(buyer.get('payment-total').textContent, '$90');
-  assert.match(buyer.get('purchase-history-status').textContent, /No se pudo consultar el historial/);
-  assert.equal(buyer.get('personal-last-purchase').textContent, 'Historial no disponible');
+  assert.equal(buyer.get('purchase-history'), null);
+  assert.equal(buyer.get('scan-start'), null);
+  assert.ok(requests.every(path => path === orderPath || path === '/buyer/card'));
   assert.equal(buyer.get('payment-pay').disabled, false);
   assert.deepEqual(buyer.navigations, []);
   buyer.get('payment-pay').click();
@@ -134,32 +142,64 @@ test('a saved test card pays the order in place after the buyer clicks', async (
   assert.equal(page.get('payment-pay').disabled, true);
 });
 
-test('a failed order shows its error and still loads the purchase history', async () => {
+test('a failed order shows its error and keeps the purchase history link available', async () => {
   const { get } = await personalPage(async path => {
     if (path === orderPath) throw new Error('No encontramos esta orden.');
-    return { orders: [] };
+    return { card: null };
   });
   assert.equal(get('payment-summary').hidden, true);
-  assert.equal(get('payment-status').textContent, 'No encontramos esta orden.');
-  assert.equal(get('personal-last-purchase').textContent, 'Aún no tienes compras');
-  assert.equal(get('personal-purchase-count').textContent, '0');
+  assert.equal(get('payment-order-status').textContent, 'No encontramos esta orden.');
+  assert.ok(get('personal-dashboard').querySelector('a[href="/personal/purchases"]'));
 });
 
 test('a stalled order times out and can recover on the next refresh', async () => {
   let stalledSignal;
   const buyer = await personalPage(async (path, _, signal) => {
-    if (path !== orderPath) return { orders: [] };
+    if (path !== orderPath) return { card: null };
     if (stalledSignal) return order;
     stalledSignal = signal;
     return new Promise(() => {});
   });
-  assert.equal(buyer.get('personal-last-purchase').textContent, 'Aún no tienes compras');
-  assert.match(buyer.get('payment-status').textContent, /Cargando la orden/);
+  assert.match(buyer.get('payment-order-status').textContent, /Cargando la orden/);
   buyer.expireReads();
   await settle();
   assert.equal(stalledSignal.aborted, true);
-  assert.match(buyer.get('payment-status').textContent, /tardó demasiado/);
+  assert.match(buyer.get('payment-order-status').textContent, /tardó demasiado/);
   await buyer.poll();
   assert.equal(buyer.get('payment-summary').hidden, false);
   assert.equal(buyer.get('payment-pay').disabled, false);
+});
+
+test('a direct purchase-history visit waits for Firebase and clears data when the session ends', async () => {
+  const requests = [];
+  const buyer = await personalPage(async path => {
+    requests.push(path);
+    return { orders: [order] };
+  }, { section: 'purchases', signedIn: false });
+  assert.equal(buyer.get('personal-dashboard').hidden, true);
+  assert.equal(buyer.get('buyer-login').disabled, false);
+  assert.deepEqual(requests, []);
+  await buyer.signIn({ uid: 'test-buyer' });
+  await settle();
+  assert.equal(buyer.get('personal-dashboard').hidden, false);
+  assert.equal(buyer.get('personal-access').hidden, true);
+  assert.equal(buyer.get('personal-history-badge').textContent, '1 pago');
+  assert.equal(buyer.get('personal-purchase-count'), null);
+  assert.deepEqual(requests, ['/history/purchases']);
+  await buyer.signIn(null);
+  assert.equal(buyer.get('personal-dashboard').hidden, true);
+  assert.equal(buyer.get('personal-history-badge').textContent, '');
+});
+
+test('the card setup return confirms the card in its dedicated view', async () => {
+  const requests = [];
+  const buyer = await personalPage(async (path, body) => {
+    requests.push([path, body?.sessionId]);
+    return { card: { brand: 'visa', last4: '4242' } };
+  }, { section: 'payment-methods', search: '?stripe_setup=cs_test_example' });
+  assert.deepEqual(requests, [['/buyer/card/complete', 'cs_test_example']]);
+  assert.deepEqual(buyer.historyChanges, ['/personal/payment-methods']);
+  assert.match(buyer.get('buyer-card-current').textContent, /VISA.*4242/);
+  assert.match(buyer.get('buyer-card-status').textContent, /confirmó/);
+  assert.equal(buyer.get('buyer-card-remove').hidden, false);
 });

@@ -102,7 +102,16 @@ def create_app(test_config=None):
     @app.get("/personal/access")
     @app.get("/personal")
     def personal_access():
-        return render_template("personal.html", order_id='', connect_return=False)
+        if "stripe_setup" in request.args:
+            return redirect(url_for("personal_section", section="payment-methods",
+                                    stripe_setup=request.args["stripe_setup"]))
+        return render_template("personal.html", section="overview")
+
+    @app.get("/personal/<section>")
+    def personal_section(section):
+        if section not in {"scan", "purchases", "payment-methods"}:
+            abort(404)
+        return render_template("personal.html", section=section)
 
     @app.get("/health")
     def health():

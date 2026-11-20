@@ -1,8 +1,23 @@
 {% extends 'osbi/base.html' %}
 {% from '_ui.html' import focus %}
 {% from '_icons.html' import icon, mark %}
-{% set show_signin_media = not order_id and not connect_return %}
-{% block title %}IROS · Pagar y mis compras{% endblock %}
+{% set sections = [
+  ('overview', 'home', url_for('personal_access')),
+  ('scan', 'qr', url_for('personal_section', section='scan')),
+  ('purchases', 'receipt', url_for('personal_section', section='purchases')),
+  ('payment-methods', 'card', url_for('personal_section', section='payment-methods')),
+] %}
+{% set titles = {
+  'overview': 'Inicio', 'scan': 'Pagar con QR', 'purchases': 'Mis compras',
+  'payment-methods': 'Método de pago', 'order': 'Revisa tu compra', 'connect': 'Conectar con Stripe',
+} %}
+{% set show_signin_media = section not in ('order', 'connect') %}
+{% macro personal_brand() %}
+<a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">
+  {{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span>
+</a>
+{% endmacro %}
+{% block title %}{{ titles[section] }} · IROS Personal{% endblock %}
 {% block body_class %}business-app m-0 bg-base text-main lh-1-5{% endblock %}
 {% block head %}
 <meta name="referrer" content="no-referrer">
@@ -11,82 +26,66 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/personal.css') }}">
 {% endblock %}
 {% block body %}
-<div{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
-{% if show_signin_media %}
-<aside id="personal-signin-media" aria-label="Video de bienvenida" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
-  <video aria-hidden="true" class="d-block w-p100 h-p100 object-cover" muted loop playsinline preload="none" poster="{{ url_for('static', filename='videos/hazeglow.jpg') }}">
-    <source src="{{ url_for('static', filename='videos/hazeglow.mp4') }}" type="video/mp4">
-  </video>
-  <button id="personal-video-toggle" type="button" hidden class="position-absolute inset-b-lg inset-e-lg d-inline-flex ai-center gap-sm px-md py-sm bg-base border-2 border-solid border-subtle rounded-lg text-main fs-sm fw-600 cursor-pointer {{ focus }}">
-    <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>Reproducir video</span>
-  </button>
-</aside>
-{% endif %}
-<main class="personal-main w-p90 min-w-0 mx-auto py-2xl sm-py-3xl" data-payment-order="{{ order_id }}" data-connect-return="{{ 'true' if connect_return else 'false' }}">
-  <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-xl">
-    <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">{{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span></a>
-    <button id="buyer-logout" type="button" hidden class="px-lg py-sm d-inline-flex ai-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}Cerrar sesión</button>
-  </header>
+<main data-personal-section="{{ section }}" data-payment-order="{{ order_id|default('') }}">
+  <div id="personal-access"{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
+    {% if show_signin_media %}
+    <aside id="personal-signin-media" aria-label="Video de bienvenida" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
+      <video aria-hidden="true" class="d-block w-p100 h-p100 object-cover" muted loop playsinline preload="none" poster="{{ url_for('static', filename='videos/hazeglow.jpg') }}">
+        <source src="{{ url_for('static', filename='videos/hazeglow.mp4') }}" type="video/mp4">
+      </video>
+      <button id="personal-video-toggle" type="button" hidden class="position-absolute inset-b-lg inset-e-lg d-inline-flex ai-center gap-sm px-md py-sm bg-base border-2 border-solid border-subtle rounded-lg text-main fs-sm fw-600 cursor-pointer {{ focus }}">
+        <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>Reproducir video</span>
+      </button>
+    </aside>
+    {% endif %}
+    <section class="personal-signin mx-auto py-2xl sm-py-3xl" aria-labelledby="personal-signin-title">
+      <header class="mb-2xl">{{ personal_brand() }}</header>
+      <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Inicia sesión</h1>
+      <p id="payment-status" class="mt-md mb-lg text-muted" role="status">Comprobando tu sesión…</p>
+      <button id="buyer-login" type="button" disabled class="personal-action store-action d-inline-flex ai-center gap-md px-xl py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
+      <noscript><p>Activa JavaScript para iniciar sesión en IROS.</p></noscript>
+      <p class="mt-xl"><a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Ir a Business {{ icon('north-east') }}</a></p>
+    </section>
+  </div>
   {% include '_app_check_debug.html' %}
-  <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Inicia sesión</h1>
-  <p id="payment-status" class="mt-md mb-lg text-muted" role="status" aria-live="polite">Accede a tus compras y revisa tus órdenes de pago.</p>
-  <button id="buyer-login" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-md mb-2xl rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
-  <section id="payment-summary" hidden class="seller-card p-xl reference-border border-solid border-subtle bg-white mb-xl" aria-labelledby="payment-title">
-    <p class="business-mono fs-sm">ORDEN IROS · PRUEBA</p>
-    <h1 id="payment-title" class="fs-3xl m-0">Revisa tu compra</h1>
-    <ul id="payment-items" class="list-none p-0"></ul>
-    <p class="d-flex jc-between fs-2xl"><strong>Total a pagar (MXN)</strong><strong id="payment-total"></strong></p>
-    <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl disabled-opacity-50 {{ focus }}">Realizar el pago</button>
-    <p id="payment-checkout-status" role="status" class="m-0 text-main"></p>
-    <p id="payment-method-note" class="fs-sm text-muted"></p>
-    <button id="payment-alternate" type="button" hidden class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Pagar en Stripe Checkout</button>
-  </section>
-  <div id="personal-dashboard" hidden class="personal-dashboard iros-dot-grid">
-    <section class="personal-welcome seller-card p-xl sm-p-2xl reference-border border-solid border-subtle bg-base mb-2xl" aria-labelledby="personal-welcome-title">
-      <p class="business-mono m-0 fs-sm">TU ESPACIO PERSONAL</p>
-      <h1 id="personal-welcome-title" class="m-0 mt-sm fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Hola, <span id="personal-user-name">bienvenido</span></h1>
-      <p class="m-0 mt-lg fs-lg">Tus compras y pagos confirmados, en un solo lugar.</p>
-    </section>
-    <section class="seller-card p-lg sm-p-xl reference-border border-solid border-subtle bg-base mb-2xl" aria-labelledby="buyer-card-title">
-      <h2 id="buyer-card-title" class="m-0 fs-2xl fw-600">Método de pago de prueba</h2>
-      <p id="buyer-card-current" class="mb-sm text-main"></p>
-      <p class="mt-0 text-muted fs-sm">Guarda una tarjeta de prueba en Stripe para pagar tus órdenes de IROS con un toque. Stripe puede pedir verificación adicional.</p>
-      <div class="d-flex fwx-wrap gap-sm">
-        <button id="buyer-card-setup" type="button" disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Vincular tarjeta en Stripe</button>
-        <button id="buyer-card-remove" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Quitar tarjeta</button>
+
+  <div id="personal-dashboard" hidden class="{{ 'personal-workspace' if section != 'connect' }}">
+    {% if section != 'connect' %}
+    <a href="#personal-page-title" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">Saltar al contenido</a>
+    <aside class="personal-sidebar bg-base border-subtle">
+      <div class="personal-sidebar-brand">{{ personal_brand() }}</div>
+      <nav class="personal-nav" aria-label="Secciones de Personal">
+        <ul class="list-none m-0 p-0">
+          {% for key, symbol, href in sections %}
+          <li><a href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} class="personal-action seller-nav d-flex ai-center gap-sm px-md py-sm rounded-lg border-2 border-solid fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol) }}{{ titles[key] }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <div class="personal-sidebar-actions">
+        <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Business {{ icon('north-east') }}</a>
+        <button id="buyer-logout" type="button" aria-label="Cerrar sesión" class="personal-action d-inline-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white hover-bg-surface text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}<span class="personal-logout-label">Cerrar sesión</span></button>
       </div>
-      <p id="buyer-card-status" class="m-0 mt-sm text-muted" role="status"></p>
-    </section>
-    <section class="d-grid grid-cols-1 sm-grid-cols-3 gap-xl mb-2xl" aria-label="Resumen de compras">
-      <article class="inventory-stat personal-stat p-xl"><p class="business-mono m-0 fs-sm">COMPRAS</p><p id="personal-purchase-count" class="metric-value m-0 mt-sm fw-600 lh-1">—</p><p class="m-0 mt-sm fs-base fw-600">pagos confirmados</p></article>
-      <article class="inventory-stat personal-stat p-xl"><p class="business-mono m-0 fs-sm">GASTO TOTAL</p><p id="personal-purchase-total" class="personal-metric-value m-0 mt-sm fw-600 lh-1">—</p><p class="m-0 mt-sm fs-base fw-600">en compras de prueba</p></article>
-      <article class="inventory-stat personal-stat personal-stat-last p-xl"><p class="business-mono m-0 fs-sm">ÚLTIMA COMPRA</p><p id="personal-last-purchase" class="personal-last-date m-0 mt-sm fw-600 lh-1-25">Aún no tienes compras</p><p id="personal-last-detail" class="m-0 mt-sm fs-base fw-600">Escanea un QR para comenzar</p></article>
-    </section>
-    <div class="d-grid grid-cols-1 lg-grid-cols-5 gap-2xl">
-      <section id="payment-scanner" class="seller-card personal-block p-lg sm-p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="scan-title">
-        <p class="business-mono m-0 fs-sm">PAGO RÁPIDO</p>
-        <h2 id="scan-title" class="d-flex ai-center gap-md fs-2xl sm-fs-3xl m-0 mt-sm mb-lg"><span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>Escanea un QR</h2>
-        <p class="mt-0 mb-lg text-muted">Paga una orden de IROS desde el QR de tu tienda.</p>
-        <button id="scan-start" type="button" class="px-lg py-md rounded-lg border-2 border-solid border-subtle tone-blue text-main fw-600 cursor-pointer {{ focus }}">Abrir cámara</button>
-        <button id="scan-stop" type="button" hidden class="px-lg py-md rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Detener cámara</button>
-        <video id="scan-video" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
-        <label for="scan-link" class="d-block mt-lg fs-sm fw-600">O pega el enlace del QR</label>
-        <form id="scan-form" class="d-flex fwx-wrap gap-md mt-sm">
-          <input id="scan-link" type="url" required class="fg-1 min-w-0 w-p100 sm-w-auto p-md rounded-lg border-2 border-solid border-subtle {{ focus }}" placeholder="https://tu-iros.com/pay/…">
-          <button type="submit" class="p-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Abrir orden</button>
-        </form>
-        <p id="scan-status" class="m-0 mt-sm text-muted" role="status"></p>
-      </section>
-      <section class="seller-card personal-block p-lg sm-p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="purchases-title">
-        <header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">TU ACTIVIDAD</p><h2 id="purchases-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Mis compras</h2></div><span id="personal-history-badge" class="personal-history-badge business-mono fs-sm">0 PAGOS</span></header>
-        <p id="purchase-history-status" class="m-0 text-muted" role="status"></p>
-        <div id="purchase-history" aria-live="polite">Cargando tus compras…</div>
-      </section>
+    </aside>
+    {% endif %}
+
+    <div class="personal-content iros-dot-grid bg-surface min-w-0">
+      <div class="personal-content-inner mx-auto">
+        {% if section == 'overview' %}{% include '_personal_overview.html' %}
+        {% elif section == 'scan' %}{% include '_personal_scan.html' %}
+        {% elif section == 'purchases' %}{% include '_personal_purchases.html' %}
+        {% elif section == 'payment-methods' %}{% include '_personal_methods.html' %}
+        {% elif section == 'order' %}{% include '_personal_order.html' %}
+        {% elif section == 'connect' %}
+        <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-page-title">
+          <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl fw-800 tracking-tighter lh-1">Conectar con Stripe</h1>
+          <p id="personal-connect-status" role="status" class="mt-lg mb-0 text-muted">Conectando con Stripe…</p>
+          <a href="{{ url_for('business_extra', page='settings') }}#stripe-payments" class="personal-action d-inline-flex ai-center gap-sm mt-md text-main fw-600 underline-offset-4 {{ focus }}">Volver a Ajustes de Business {{ icon('arrow') }}</a>
+        </section>
+        {% endif %}
+      </div>
     </div>
   </div>
-  <a href="{{ url_for('business_extra', page='charge') }}" class="d-inline-flex ai-center gap-sm mt-xl text-main fw-600 underline-offset-4 {{ focus }}">Ir a Business {{ icon('north-east') }}</a>
 </main>
-</div>
-<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="Notificación de pago" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="Cerrar notificación" class="p-sm rounded-lg border-0 bg-transparent">Cerrar</button></aside>
+<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="Notificación de pago" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="Cerrar notificación" class="personal-action px-sm rounded-lg border-0 bg-transparent {{ focus }}">Cerrar</button></aside>
 {% endblock %}
 {% block scripts %}<script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>{% endblock %}

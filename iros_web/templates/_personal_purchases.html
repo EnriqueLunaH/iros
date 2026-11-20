@@ -1,0 +1,15 @@
+<header class="personal-page-header d-flex fwx-wrap ai-center jc-between gap-lg">
+  <div>
+    <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Mis compras</h1>
+    <p class="mt-md mb-0 text-muted">Consulta los productos, importes y fechas de tus pagos confirmados.</p>
+  </div>
+  <a href="{{ url_for('personal_section', section='scan') }}" class="personal-action d-inline-flex ai-center gap-sm px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 decoration-none {{ focus }}">{{ icon('qr') }}Pagar con QR</a>
+</header>
+<section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="purchases-title">
+  <header class="d-flex fwx-wrap ai-center jc-between gap-md mb-lg">
+    <h2 id="purchases-title" class="m-0 fs-2xl fw-800">Historial de pagos</h2>
+    <span id="personal-history-badge" hidden class="personal-history-badge business-mono fs-sm"></span>
+  </header>
+  <p id="purchase-history-status" class="m-0 text-muted" role="status"></p>
+  <div id="purchase-history" aria-live="polite">Cargando tus compras…</div>
+</section>

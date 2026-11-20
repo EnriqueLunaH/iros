@@ -1,0 +1,16 @@
+<header class="personal-page-header">
+  <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Método de pago</h1>
+  <p class="mt-md mb-0 text-muted">Administra la tarjeta de prueba que usas para pagar en IROS.</p>
+</header>
+<section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="buyer-card-title">
+  <h2 id="buyer-card-title" class="d-flex ai-center gap-md fs-2xl m-0 mb-md">
+    <span class="d-inline-flex p-sm tone-pink border-2 border-solid border-subtle rounded-lg">{{ icon('card') }}</span>Tarjeta de prueba
+  </h2>
+  <p id="buyer-card-current" class="m-0 mt-lg mb-sm fs-xl fw-800" aria-live="polite">Consultando tarjeta…</p>
+  <p class="mt-0 text-muted">Guarda una tarjeta de prueba en Stripe para pagar tus órdenes con un toque. Stripe puede pedir verificación adicional.</p>
+  <div class="d-flex fwx-wrap gap-md">
+    <button id="buyer-card-setup" type="button" disabled class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Vincular tarjeta en Stripe</button>
+    <button id="buyer-card-remove" type="button" hidden class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Quitar tarjeta</button>
+  </div>
+  <p id="buyer-card-status" class="personal-feedback mb-0 text-muted" role="status"></p>
+</section>

@@ -10,28 +10,43 @@ import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js'
 const $ = selector => document.querySelector(selector);
 const toast = createRoniToast($('#payment-toast'), $('#payment-toast-message'), $('#payment-toast-close'));
 const main = document.querySelector('main');
+const section = main.dataset.personalSection;
 const orderId = main.dataset.paymentOrder;
+const isOverview = section === 'overview';
+const isMethods = section === 'payment-methods';
+const isConnect = section === 'connect';
+const access = $('#personal-access');
+const workspace = $('#personal-dashboard');
 const oauth = new URLSearchParams(location.search);
 let setupSessionId = oauth.get('stripe_setup');
-if (main.dataset.connectReturn === 'true') history.replaceState(null, '', location.pathname);
+if (isConnect) history.replaceState(null, '', location.pathname);
 let auth, account = null, timer, stream, frame, lastPaid = false, refreshing = false, cameraGeneration = 0;
 let sessionVersion = 0;
-let focusSignIn = false;
+let focusSignIn = false, focusWorkspace = false;
 let checkoutInFlight = false, orderPayable = false;
 let savedCard = null, cardBusy = false, cardLoaded = false, useHostedCheckout = false;
-let historyLoaded = false;
+let historySnapshot;
 const loginButton = $('#buyer-login');
 const logoutButton = $('#buyer-logout');
 const payButton = $('#payment-pay');
 const alternatePay = $('#payment-alternate');
 const checkoutStatus = $('#payment-checkout-status');
 const cardSetup = $('#buyer-card-setup');
+const orderCardSetup = $('#payment-card-setup');
 const cardRemove = $('#buyer-card-remove');
 const cardStatus = $('#buyer-card-status');
 const status = $('#payment-status');
+const orderStatus = $('#payment-order-status');
 const scanStatus = $('#scan-status');
+const scanStart = $('#scan-start');
+const scanStop = $('#scan-stop');
+const scanVideo = $('#scan-video');
+const purchaseHistory = $('#purchase-history');
 const purchaseHistoryStatus = $('#purchase-history-status');
-const signInPrompt = status.textContent;
+const historyBadge = $('#personal-history-badge');
+const signInPrompt = isConnect ? 'Inicia sesión con tu cuenta de Business para continuar.'
+  : orderId ? 'Accede a tu cuenta Personal para revisar y pagar la orden.'
+  : 'Accede a tu perfil Personal para consultar tus compras y pagar con QR.';
 const error = exception => { status.textContent = exception.message; };
 
 const signInMedia = $('#personal-signin-media');
@@ -51,7 +66,7 @@ if (signInMedia) {
 
   syncSignInVideo = () => {
     const shouldPlay = playbackRequested ?? (desktop.matches && !reducedMotion.matches);
-    if (shouldPlay && !signInMedia.hidden && !document.hidden) {
+    if (shouldPlay && !access.hidden && !document.hidden) {
       // The poster remains available if the browser blocks autoplay.
       void video.play().catch(updateVideoToggle);
     } else {
@@ -88,10 +103,13 @@ async function readPayment(path) {
 }
 
 function updatePaymentControls() {
+  if (!orderId) return;
   const payWithCard = savedCard && !useHostedCheckout;
-  payButton.disabled = checkoutInFlight || !orderPayable;
+  payButton.disabled = checkoutInFlight || cardBusy || !orderPayable;
   alternatePay.hidden = !payWithCard || !orderPayable;
-  alternatePay.disabled = checkoutInFlight;
+  alternatePay.disabled = checkoutInFlight || cardBusy;
+  orderCardSetup.hidden = !orderPayable || !cardLoaded || !!savedCard;
+  orderCardSetup.disabled = checkoutInFlight || cardBusy;
   $('#payment-method-note').textContent = !orderPayable ? '' : payWithCard
     ? `Pagarás con tu tarjeta de prueba ${savedCard.brand} terminada en ${savedCard.last4}.`
     : 'Continuarás en Stripe Checkout. Usa un método de pago de prueba.';
@@ -99,11 +117,14 @@ function updatePaymentControls() {
 
 function renderBuyerCard(card) {
   savedCard = card;
-  $('#buyer-card-current').textContent = card ? `${card.brand.toUpperCase()} •••• ${card.last4}` : 'Sin tarjeta vinculada';
-  cardSetup.textContent = card ? 'Cambiar tarjeta en Stripe' : 'Vincular tarjeta en Stripe';
-  cardSetup.disabled = cardBusy || !cardLoaded;
-  cardRemove.hidden = !card;
-  cardRemove.disabled = cardBusy;
+  if (isMethods) {
+    $('#buyer-card-current').textContent = card ? `${card.brand.toUpperCase()} •••• ${card.last4}`
+      : cardLoaded ? 'Sin tarjeta vinculada' : 'Consultando tarjeta…';
+    cardSetup.textContent = card ? 'Cambiar tarjeta en Stripe' : 'Vincular tarjeta en Stripe';
+    cardSetup.disabled = cardBusy || !cardLoaded;
+    cardRemove.hidden = !card;
+    cardRemove.disabled = cardBusy;
+  }
   updatePaymentControls();
 }
 
@@ -118,11 +139,11 @@ async function loadBuyerCard(version) {
     if (setupSessionId) {
       setupSessionId = null;
       history.replaceState(null, '', location.pathname);
-      cardStatus.textContent = 'Stripe confirmó tu tarjeta de prueba.';
+      (cardStatus || checkoutStatus).textContent = 'Stripe confirmó tu tarjeta de prueba.';
     }
   } catch (exception) {
     if (version !== sessionVersion) return;
-    cardStatus.textContent = exception.message;
+    if (cardStatus || setupSessionId) (cardStatus || checkoutStatus).textContent = exception.message;
     cardLoaded = true;
     renderBuyerCard(null);
   }
@@ -151,13 +172,14 @@ async function refreshOrder(version) {
       expired: 'La orden expiró. Pide un nuevo QR al tendero.',
       cancelled: 'La orden fue cancelada. Pide un nuevo QR al tendero.',
     };
-    status.textContent = messages[order.status] || 'Revisa los productos antes de pagar. La confirmación puede tardar unos segundos al volver de Stripe.';
+    const message = messages[order.status] || 'Revisa los productos antes de pagar. La confirmación puede tardar unos segundos al volver de Stripe.';
+    if (orderStatus.textContent !== message) orderStatus.textContent = message;
     if (order.status === 'paid' && !lastPaid) { lastPaid = true; toast('¡Pago confirmado! Tu compra quedó registrada.'); }
   } catch (exception) {
     if (version !== sessionVersion) return;
     orderPayable = false;
     updatePaymentControls();
-    if (status.textContent !== exception.message) status.textContent = exception.message;
+    if (orderStatus.textContent !== exception.message) orderStatus.textContent = exception.message;
   }
 }
 
@@ -166,21 +188,26 @@ async function refreshHistory(version) {
     const { orders } = await readPayment('/history/purchases');
     if (version !== sessionVersion) return;
     if (purchaseHistoryStatus.textContent) purchaseHistoryStatus.textContent = '';
-    renderPaymentHistory($('#purchase-history'), orders);
-    $('#personal-purchase-count').textContent = orders.length.toLocaleString('es-MX');
-    $('#personal-purchase-total').textContent = paymentMoney(orders.reduce((total, order) => total + order.total, 0));
-    $('#personal-history-badge').textContent = `${orders.length} ${orders.length === 1 ? 'PAGO' : 'PAGOS'}`;
-    const latest = orders[0];
-    $('#personal-last-purchase').textContent = latest ? new Date(latest.paid * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Aún no tienes compras';
-    $('#personal-last-detail').textContent = latest ? `${latest.items.length} ${latest.items.length === 1 ? 'producto' : 'productos'} · ${paymentMoney(latest.total)}` : 'Escanea un QR para comenzar';
-    historyLoaded = true;
+    const snapshot = JSON.stringify(orders);
+    if (snapshot === historySnapshot) return;
+    if (purchaseHistory) {
+      renderPaymentHistory(purchaseHistory, orders);
+      historyBadge.textContent = `${orders.length.toLocaleString('es-MX')} ${orders.length === 1 ? 'pago' : 'pagos'}`;
+      historyBadge.hidden = false;
+    } else {
+      $('#personal-purchase-count').textContent = orders.length.toLocaleString('es-MX');
+      $('#personal-purchase-total').textContent = paymentMoney(orders.reduce((total, order) => total + order.total, 0));
+      const latest = orders[0];
+      $('#personal-last-purchase').textContent = latest ? new Date(latest.paid * 1000).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Aún no tienes compras';
+      $('#personal-last-detail').textContent = latest ? `${latest.items.length} ${latest.items.length === 1 ? 'producto' : 'productos'} · ${paymentMoney(latest.total)}` : 'Escanea un QR para comenzar';
+    }
+    historySnapshot = snapshot;
   } catch (exception) {
     if (version !== sessionVersion) return;
     if (purchaseHistoryStatus.textContent !== exception.message) purchaseHistoryStatus.textContent = exception.message;
-    if (!historyLoaded) {
-      $('#purchase-history').replaceChildren();
-      $('#personal-last-purchase').textContent = 'Historial no disponible';
-      $('#personal-history-badge').textContent = '—';
+    if (historySnapshot === undefined) {
+      if (purchaseHistory) purchaseHistory.replaceChildren();
+      else $('#personal-last-purchase').textContent = 'Historial no disponible';
     }
   }
 }
@@ -190,7 +217,8 @@ async function refresh() {
   const version = sessionVersion;
   refreshing = true;
   try {
-    await Promise.all([orderId ? refreshOrder(version) : undefined, refreshHistory(version)]);
+    if (orderId) await refreshOrder(version);
+    else await refreshHistory(version);
   } finally {
     if (version === sessionVersion) refreshing = false;
   }
@@ -203,41 +231,43 @@ function startRefresh() {
 loginButton.addEventListener('click', async () => {
   if (loginButton.disabled) return;
   loginButton.disabled = true;
+  focusWorkspace = true;
   try {
-    if (!auth) throw new Error('Espera a que cargue la sesión.');
     await signInWithPopup(auth, new GoogleAuthProvider());
   } catch (exception) {
+    focusWorkspace = false;
     status.textContent = googleSignInError(exception) || exception.message;
   } finally {
-    loginButton.disabled = false;
+    loginButton.disabled = !!account;
   }
 });
-logoutButton.addEventListener('click', async () => {
+logoutButton?.addEventListener('click', async () => {
   if (!account || logoutButton.disabled) return;
   logoutButton.disabled = true;
   focusSignIn = true;
   try { await signOut(auth); }
-  catch (exception) { focusSignIn = false; error(exception); }
+  catch (exception) { focusSignIn = false; toast(exception.message); }
   finally { logoutButton.disabled = false; }
 });
-cardSetup.addEventListener('click', async () => {
-  if (!account || cardBusy) return;
+(cardSetup || orderCardSetup)?.addEventListener('click', async () => {
+  if (!account || cardBusy || (orderId && (!orderPayable || checkoutInFlight))) return;
   const version = sessionVersion;
+  const setupStatus = cardStatus || checkoutStatus;
   cardBusy = true;
   renderBuyerCard(savedCard);
-  cardStatus.textContent = 'Abriendo Stripe para guardar tu tarjeta…';
+  setupStatus.textContent = 'Abriendo Stripe para guardar tu tarjeta…';
   try {
-    const result = await paymentRequest('/buyer/card/setup', { orderId: orderId && orderPayable ? orderId : null });
+    const result = await paymentRequest('/buyer/card/setup', { orderId: orderId || null });
     if (version === sessionVersion) location.assign(result.url);
   } catch (exception) {
     if (version !== sessionVersion) return;
     cardBusy = false;
     renderBuyerCard(savedCard);
-    cardStatus.textContent = exception.message;
+    setupStatus.textContent = exception.message;
   }
 });
 
-cardRemove.addEventListener('click', async () => {
+cardRemove?.addEventListener('click', async () => {
   if (!account || !savedCard || cardBusy) return;
   const version = sessionVersion;
   cardBusy = true;
@@ -258,7 +288,7 @@ cardRemove.addEventListener('click', async () => {
 });
 
 async function startCheckout(payWithCard) {
-  if (!account || !orderPayable || checkoutInFlight) return;
+  if (!account || !orderPayable || checkoutInFlight || cardBusy) return;
   const version = sessionVersion;
   checkoutInFlight = true;
   updatePaymentControls();
@@ -278,7 +308,6 @@ async function startCheckout(payWithCard) {
     } else {
       checkoutStatus.textContent = result.paid ? 'Stripe confirmó tu pago.' : 'Stripe está procesando tu pago.';
       await refreshOrder(version);
-      if (result.paid) await refreshHistory(version);
     }
   } catch (exception) {
     if (version !== sessionVersion) return;
@@ -290,8 +319,8 @@ async function startCheckout(payWithCard) {
     }
   }
 }
-payButton.addEventListener('click', () => startCheckout(Boolean(savedCard && !useHostedCheckout)));
-alternatePay.addEventListener('click', () => startCheckout(false));
+payButton?.addEventListener('click', () => startCheckout(Boolean(savedCard && !useHostedCheckout)));
+alternatePay?.addEventListener('click', () => startCheckout(false));
 function openScanned(value) {
   const path = paymentLink(value, location.origin);
   stopCamera();
@@ -299,97 +328,112 @@ function openScanned(value) {
   location.assign(path);
 }
 function stopCamera() {
+  if (!scanStart) return;
   cameraGeneration++;
   cancelAnimationFrame(frame); stream?.getTracks().forEach(track => track.stop()); stream = null;
-  $('#scan-video').srcObject = null; $('#scan-video').hidden = true; $('#scan-stop').hidden = true; $('#scan-start').disabled = false;
+  scanVideo.srcObject = null; scanVideo.hidden = true; scanStop.hidden = true; scanStart.disabled = false;
 }
-$('#scan-form').addEventListener('submit', event => { event.preventDefault(); try { openScanned($('#scan-link').value); } catch (exception) { scanStatus.textContent = exception.message; } });
-$('#scan-stop').addEventListener('click', stopCamera);
-$('#scan-start').addEventListener('click', async () => {
-  $('#scan-start').disabled = true;
+$('#scan-form')?.addEventListener('submit', event => { event.preventDefault(); if (!account) return; try { openScanned($('#scan-link').value); } catch (exception) { scanStatus.textContent = exception.message; } });
+scanStop?.addEventListener('click', () => { stopCamera(); scanStart.focus(); });
+scanStart?.addEventListener('click', async () => {
+  if (!account) return;
+  scanStart.disabled = true;
   scanStatus.textContent = '';
   const generation = ++cameraGeneration;
   try {
     const acquired = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 } }, audio: false });
     if (generation !== cameraGeneration || document.hidden) { acquired.getTracks().forEach(track => track.stop()); return; }
     stream = acquired;
-    const video = $('#scan-video'); video.srcObject = stream; video.hidden = false; $('#scan-stop').hidden = false; await video.play();
+    scanVideo.srcObject = stream; scanVideo.hidden = false; scanStop.hidden = false;
+    await scanVideo.play();
+    if (generation !== cameraGeneration) return;
     const canvas = document.createElement('canvas'); const context = canvas.getContext('2d', { willReadFrequently: true });
     let last = 0;
     function scan(now) {
       if (!stream) return;
-      if (now - last > 200 && video.readyState >= 2) {
-        last = now; canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-        context.drawImage(video, 0, 0); const image = context.getImageData(0, 0, canvas.width, canvas.height);
+      if (now - last > 200 && scanVideo.readyState >= 2) {
+        last = now; canvas.width = scanVideo.videoWidth; canvas.height = scanVideo.videoHeight;
+        context.drawImage(scanVideo, 0, 0); const image = context.getImageData(0, 0, canvas.width, canvas.height);
         const result = jsQR(image.data, image.width, image.height);
         if (result) { try { openScanned(result.data); return; } catch (exception) { scanStatus.textContent = exception.message; } }
       }
       frame = requestAnimationFrame(scan);
     }
     frame = requestAnimationFrame(scan);
-  } catch { stopCamera(); scanStatus.textContent = 'No se pudo abrir la cámara. Permite el acceso y usa HTTPS; también puedes pegar el enlace del QR.'; }
+  } catch {
+    if (generation !== cameraGeneration) return;
+    stopCamera();
+    scanStatus.textContent = 'No se pudo abrir la cámara. Permite el acceso y usa HTTPS; también puedes pegar el enlace del QR.';
+  }
 });
 window.addEventListener('pagehide', () => { clearInterval(timer); stopCamera(); });
 window.addEventListener('pageshow', event => {
-  if (event.persisted && account && main.dataset.connectReturn !== 'true') {
-    scanStatus.textContent = '';
-    checkoutInFlight = false;
-    checkoutStatus.textContent = '';
-    cardBusy = false;
-    renderBuyerCard(savedCard);
-    startRefresh();
-  }
+  if (!event.persisted || !account || isConnect) return;
+  if (scanStatus) scanStatus.textContent = '';
+  if (checkoutStatus) checkoutStatus.textContent = '';
+  checkoutInFlight = cardBusy = false;
+  renderBuyerCard(savedCard);
+  if (isMethods || orderId) void loadBuyerCard(sessionVersion);
+  if (orderId || purchaseHistoryStatus) startRefresh();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
 getFirebaseContext().then(({ app }) => {
   auth = getAuth(app);
   onAuthStateChanged(auth, async user => {
     const version = ++sessionVersion;
-    const wasSignedIn = !!account;
+    stopCamera();
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     refreshing = false;
-    historyLoaded = false;
+    historySnapshot = undefined;
     checkoutInFlight = orderPayable = false;
     cardBusy = cardLoaded = useHostedCheckout = false;
-    cardStatus.textContent = '';
+    if (cardStatus) cardStatus.textContent = '';
     renderBuyerCard(null);
-    checkoutStatus.textContent = '';
-    loginButton.hidden = !!user; logoutButton.hidden = !user;
-    $('#personal-signin-title').hidden = !!user;
-    $('#personal-dashboard').hidden = !user;
-    $('#personal-user-name').textContent = user?.displayName?.trim().split(/\s+/)[0] || 'bienvenido';
-    if (signInMedia) {
-      signInMedia.hidden = !!user;
-      signInMedia.parentElement.classList.toggle('lg-d-grid', !user);
-      syncSignInVideo();
+    if (orderId) {
+      checkoutStatus.textContent = '';
+      orderStatus.textContent = 'Cargando la orden…';
+      $('#payment-summary').hidden = true;
+      $('#payment-items').replaceChildren();
+      $('#payment-total').textContent = '';
     }
-    $('#payment-summary').hidden = true;
-    $('#payment-items').replaceChildren();
-    $('#payment-total').textContent = '';
-    $('#purchase-history').textContent = 'Cargando tus compras…';
-    $('#personal-purchase-count').textContent = '—';
-    $('#personal-purchase-total').textContent = '—';
-    $('#personal-last-purchase').textContent = 'Cargando…';
-    $('#personal-last-detail').textContent = '';
-    $('#personal-history-badge').textContent = '…';
-    purchaseHistoryStatus.textContent = '';
-    scanStatus.textContent = '';
-    status.textContent = user ? (orderId ? 'Cargando la orden…' : '') : signInPrompt;
+    if (purchaseHistory) {
+      purchaseHistory.textContent = 'Cargando tus compras…';
+      historyBadge.hidden = true;
+      historyBadge.textContent = '';
+    }
+    if (isOverview) {
+      $('#personal-user-name').textContent = user?.displayName?.trim().split(/\s+/)[0] || 'bienvenido';
+      $('#personal-purchase-count').textContent = '—';
+      $('#personal-purchase-total').textContent = '—';
+      $('#personal-last-purchase').textContent = 'Cargando…';
+      $('#personal-last-detail').textContent = '';
+    }
+    if (purchaseHistoryStatus) purchaseHistoryStatus.textContent = '';
+    if (scanStatus) scanStatus.textContent = '';
+    access.hidden = !!user;
+    workspace.hidden = !user;
+    loginButton.disabled = !!user;
+    syncSignInVideo?.();
     if (!user) {
-      if (wasSignedIn) stopCamera();
-      $('#purchase-history').textContent = 'Inicia sesión para consultar tus compras.';
+      status.textContent = signInPrompt;
       if (focusSignIn) { focusSignIn = false; loginButton.focus(); }
       return;
     }
-    if (main.dataset.connectReturn === 'true') {
+    if (focusWorkspace) {
+      focusWorkspace = false;
+      $('#personal-page-title').focus();
+    }
+    if (isConnect) {
       try {
         if (oauth.get('error')) throw new Error('La conexión con Stripe fue cancelada.');
         await paymentRequest('/connect/complete', { code: oauth.get('code'), state: oauth.get('state') });
         if (version === sessionVersion) location.replace('/business/settings#stripe-payments');
-      } catch (exception) { if (version === sessionVersion) error(exception); }
+      } catch (exception) {
+        if (version === sessionVersion) $('#personal-connect-status').textContent = exception.message;
+      }
       return;
     }
-    void loadBuyerCard(version);
-    startRefresh();
+    if (isMethods || orderId) void loadBuyerCard(version);
+    if (orderId || purchaseHistoryStatus) startRefresh();
   });
 }).catch(error);

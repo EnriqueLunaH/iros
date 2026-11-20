@@ -166,8 +166,11 @@ class PaymentsTests(unittest.TestCase):
         setup = self.request('/buyer/card/setup', {}, 'buyer')
         self.assertEqual(setup.status_code, 200)
         self.assertEqual(setup.json['url'], self.setup_session['url'])
-        self.assertEqual(self.calls[-1][2]['data']['currency'], 'mxn')
-        self.assertFalse(any(name.startswith('payment_method_types') for name in self.calls[-1][2]['data']))
+        data = self.calls[-1][2]['data']
+        self.assertEqual(data['currency'], 'mxn')
+        self.assertEqual(data['cancel_url'], 'http://localhost:5001/personal/payment-methods')
+        self.assertEqual(data['success_url'], data['cancel_url'] + '?stripe_setup={CHECKOUT_SESSION_ID}')
+        self.assertFalse(any(name.startswith('payment_method_types') for name in data))
         payload = {'sessionId': self.setup_session['id']}
         self.assertEqual(self.request('/buyer/card/complete', payload, 'intruder').status_code, 403)
         saved = self.request('/buyer/card/complete', payload, 'buyer')
@@ -286,6 +289,33 @@ class PaymentsTests(unittest.TestCase):
         self.assertNotIn(b'Simular aprobado', self.client.get('/business/charge').data)
         self.assertNotIn(b'sk_test_fixture', self.client.get('/business/voice-config').data)
         self.assertNotIn(b'whsec_fixture', self.client.get('/personal').data)
+
+    def test_personal_routes_render_only_their_section_behind_the_sign_in_gate(self):
+        sections = {
+            '/personal': 'personal-purchase-count',
+            '/personal/scan': 'scan-form',
+            '/personal/purchases': 'purchase-history',
+            '/personal/payment-methods': 'buyer-card-setup',
+        }
+        for path, section_id in sections.items():
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                html = response.get_data(as_text=True)
+                self.assertIn('id="personal-dashboard" hidden', html)
+                self.assertIn(f'href="{path}" aria-current="page"', html)
+                for candidate in sections.values():
+                    self.assertEqual(f'id="{candidate}"' in html, candidate == section_id)
+        self.assertEqual(self.client.get('/personal/unknown').status_code, 404)
+        self.assertEqual(self.client.get('/api/payments/history/purchases').status_code, 401)
+        self.assertEqual(self.client.get('/api/payments/buyer/card').status_code, 401)
+
+    def test_legacy_card_setup_return_opens_payment_methods_with_the_session(self):
+        for path in ('/personal', '/personal/access'):
+            response = self.client.get(path + '?stripe_setup=cs_test_old')
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.location, '/personal/payment-methods?stripe_setup=cs_test_old')
 
     def test_cannot_change_order_status_from_return_url_and_invalid_json_is_rejected(self):
         order = self.order()
