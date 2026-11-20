@@ -6,40 +6,49 @@ Stripe configuration is required; live keys are intentionally rejected.
 
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
-## Run with Docker and HTTPS on Windows
+## Test QR payments with Docker and HTTPS
 
-Start Docker Desktop with Linux containers and install `mkcert`. Create `iros_web/.env`
-from `.env.example` if needed. From the repository root, run:
+On Windows, start Docker Desktop with Linux containers, install `mkcert`, and
+connect your computer and phone to the same network. Create `iros_web/.env` from
+`.env.example` if needed. Run this command from the repository root:
 
 ```powershell
 .\iros_web\scripts\start-docker.ps1 -TrustCertificate
 ```
 
-The script builds Flask, starts NGINX with HTTPS, and prints the LAN and laptop
-URLs. Confirm the Windows certificate prompt on the first run. On later runs you
-can omit `-TrustCertificate`. Use `-Port` to change the default HTTPS port `8443`.
-NGINX redirects links opened with HTTP on that port to HTTPS.
-If the prepared Flask-OSBI package is missing from `iros_web/.build/osbi`, pass
-`-OsbiPath` with the folder containing its `pyproject.toml`.
+The terminal prints one URL for both devices and the Stripe Connect callback URI.
+Docker publishes HTTPS on the selected IPv4 address. IROS uses that origin for
+QR links, Stripe returns, and the **Personal** scanner. If your computer has
+several interfaces, use `-LanAddress` with the Wi-Fi or Ethernet address shown by
+`ipconfig`. If the launcher cannot find a LAN interface, it prints a warning and
+serves the app at `https://localhost:8443/` for testing on that computer.
 
-Transfer only the public CA file at `iros_web/.build/https/iros-local-ca.crt`
-to your phone through a trusted transfer. On Android, install it as a CA
-certificate in system settings. On iPhone, install the downloaded profile and
-enable full trust in **Settings → General → About → Certificate Trust Settings**.
-Open the printed HTTPS LAN URL in the phone browser and allow camera access in
-Personal. Keep the CA private key and server key on the development computer.
-Rerun the launcher if the LAN IP changes. It refreshes the server certificate
-while keeping the same CA, so the phone can keep trusting it.
+Confirm the Windows certificate prompt the first time you use
+`-TrustCertificate`. You can omit the flag on later runs. Transfer the public CA
+certificate at `iros_web/.build/https/iros-local-ca.crt` to your phone. On Android,
+install it as a CA certificate. On iPhone, install the profile and enable full
+trust under **Settings → General → About → Certificate Trust Settings**. Open
+the HTTPS URL on the phone and grant camera permission in **Personal**. Keep
+the private keys on the development computer.
+[mkcert](https://github.com/FiloSottile/mkcert#mobile-devices) ·
+[Apple](https://support.apple.com/en-us/102390) ·
+[Browser camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
-Use the same LAN URL on the laptop and phone when sharing payment QR codes. The
-HTTPS origin has its own browser storage, so sign in again and register its
-App Check debug token. Authorize the LAN host in Firebase Authentication when
-using a new address. See [PAYMENTS.md](PAYMENTS.md) for Stripe callback and webhook setup.
+See [PAYMENTS.md](PAYMENTS.md#test-the-stripe-sandbox-from-two-devices) to enable
+Firebase in both browsers and receive sandbox webhooks through Stripe CLI.
+The launcher reserves loopback port `5001` for webhook forwarding. Stop the
+native Flask server if it already uses that port.
 
-NGINX publishes HTTPS on the LAN and reserves loopback port `5001` for Stripe CLI
-webhooks. The containers read `iros_web/.env` at runtime and persist payment data
-in `iros_web/instance`. Stop the native Flask server before starting Docker.
-To stop the containers, run this command from `iros_web`:
+Rerun the launcher if the IP address changes. It issues a new certificate under
+the same CA. Existing QR links retain the previous IP. A DHCP reservation can
+keep the URL stable for repeated tests. If the computer can open the URL but the
+phone cannot, check that your network allows devices to communicate and that
+Windows Firewall allows TCP on the HTTPS port for your private network. Use
+`-Port` to change the default port `8443`. If `iros_web/.build/osbi` is missing,
+use `-OsbiPath` to point to the Flask-OSBI package containing `pyproject.toml`.
+
+Test data is stored in `iros_web/instance`. To stop the containers, run this
+command from `iros_web`:
 
 ```powershell
 docker compose --env-file .build/https/compose.env down

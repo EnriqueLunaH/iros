@@ -5,7 +5,9 @@ import jsQR from 'jsqr';
 import { paymentLink } from '../static/js/payment-link.mjs';
 
 test('the actual QR encoder and camera decoder round-trip an IROS order', () => {
-  const url = 'https://iros.example/pay/' + 'a'.repeat(32);
+  const origin = 'https://192.168.1.20:8443';
+  const orderPath = '/pay/' + 'a'.repeat(32);
+  const url = origin + orderPath;
   const { modules } = QRCode.create(url, { errorCorrectionLevel: 'M' });
   const scale = 6, margin = 4, width = (modules.size + margin * 2) * scale;
   const pixels = new Uint8ClampedArray(width * width * 4).fill(255);
@@ -17,7 +19,9 @@ test('the actual QR encoder and camera decoder round-trip an IROS order', () => 
     }
   }
   assert.equal(jsQR(pixels, width, width).data, url);
-  assert.equal(paymentLink(url, 'https://iros.example'), '/pay/' + 'a'.repeat(32));
+  assert.equal(paymentLink(url, origin), orderPath);
+  assert.throws(() => paymentLink(url, 'https://localhost:8443'));
+  assert.throws(() => paymentLink(url, 'https://192.168.1.20:9443'));
 });
 
 test('camera links reject external destinations, scripts and non-order paths', () => {

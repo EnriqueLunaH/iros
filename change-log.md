@@ -1,5 +1,14 @@
 # IROS landing — Change log
 
+## 2026-11-20 — First mobile QR purchase in the Stripe sandbox
+
+- Use one HTTPS origin for the seller's computer and the buyer's phone. The Docker launcher displays the LAN URL and the Stripe Connect callback, and Stripe CLI webhooks use a loopback-only port.
+- Show actionable Google sign-in and Firebase App Check errors while keeping browser registration and order access tied to the configured development origin.
+- Fix Checkout session creation by using the payment methods enabled in the Stripe Dashboard.
+- Let buyers save a test card in Stripe from Personal and pay a reviewed QR order with one tap. IROS verifies direct charges on the seller's connected account before recording the purchase. Checkout remains available when Stripe requires additional verification.
+
+Validation: The first end-to-end phone purchase succeeded in the Stripe sandbox. Automated checks covered QR scanning, card ownership, duplicate payment attempts, Checkout fallback, and confirmed histories. A separate sandbox check verified that a saved-card payment appeared once in each test history.
+
 ## 2026-11-19 — Local network testing and Personal checkout
 
 - Start one Flask server on Windows for both the development computer and devices on the same network. The launcher prints the LAN URL first and keeps the interactive debugger disabled.

@@ -1,22 +1,24 @@
 import { getAuth } from '@firebase/auth';
 import { getToken } from '@firebase/app-check';
 import { getFirebaseContext } from './firebase-client.js';
+import { openDebugRegistration } from './app-check-debug.mjs';
 import QRCode from 'qrcode';
 
-export async function paymentRequest(path, body) {
+export async function paymentRequest(path, body, signal) {
   const { app, appCheck, config } = await getFirebaseContext();
   const user = getAuth(app).currentUser;
   if (!user) throw new Error('Inicia sesión para continuar.');
   const [token, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, false).catch(error => {
-    if (!error?.code?.startsWith('appCheck/')) throw error;
+    if (signal?.aborted || !error?.code?.startsWith('appCheck/')) throw error;
     if (config.appCheckDebug && Number(error.customData?.httpStatus) === 403) {
-      throw new Error('Firebase App Check rechazó este navegador. Verifica que su token de depuración esté registrado para la app web de IROS en Firebase y recarga la página.');
+      openDebugRegistration(config);
+      throw new Error('Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» al inicio de esta página para ver los pasos.');
     }
     throw new Error('No se pudo verificar este navegador con Firebase App Check. Recarga la página y vuelve a intentarlo.');
   })]);
   if (getAuth(app).currentUser?.uid !== user.uid) throw new Error('La cuenta cambió. Intenta nuevamente.');
   const response = await fetch('/api/payments' + path, {
-    method: body === undefined ? 'GET' : 'POST', cache: 'no-store',
+    method: body === undefined ? 'GET' : 'POST', cache: 'no-store', signal,
     headers: { Authorization: 'Bearer ' + token, 'X-Firebase-AppCheck': attestation.token, 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });

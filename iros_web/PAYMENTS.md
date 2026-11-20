@@ -5,7 +5,65 @@ OAuth and creates a direct Checkout charge on that account. It does not collect
 money into IROS's account or charge an application fee. Only `sk_test_` keys and
 test webhook events are accepted. No live payments are enabled.
 
-## Configure locally
+## Test the Stripe sandbox from two devices
+
+1. Select the platform's **sandbox** in Stripe and enable Connect OAuth for
+   accounts with access to the Stripe Dashboard. Set the test Connect client
+   ID and test secret key in `iros_web/.env`.
+2. In another terminal, sign Stripe CLI into the same sandbox, keep this
+   command running, and save the signing secret it prints as
+   `STRIPE_WEBHOOK_SECRET` in `iros_web/.env`.
+
+   ```powershell
+   stripe listen --forward-connect-to http://127.0.0.1:5001/api/payments/webhook --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,payment_intent.succeeded"
+   ```
+
+   Stripe CLI forwards connected-account events to IROS over loopback on the
+   computer running Docker. Keep both running during the test. If the CLI
+   returns `403`, list authorized sandboxes with `stripe login list` and select
+   the correct account with `stripe switch`.
+   [Stripe Connect webhooks](https://docs.stripe.com/connect/webhooks?accounts-namespace=v1#test-webhooks-locally)
+3. [Start Docker with HTTPS](README.md#test-qr-payments-with-docker-and-https).
+   The launcher sets `PAYMENT_PUBLIC_URL` to the origin it prints. To connect a
+   seller, register the full callback URI printed by the launcher, including
+   the port, in the sandbox Connect settings. Register the new URI before
+   reconnecting if the IP or port changes.
+   [Stripe OAuth reference](https://docs.stripe.com/connect/oauth-reference#authorize-the-account)
+4. Add the **IP address without the port** to Firebase Authentication's
+   **Authorized domains**. Open the printed HTTPS URL on both devices and sign
+   in with different Google accounts. In each browser, open
+   **Firebase App Check · registrar este navegador** and register its debug
+   token for the sandbox web app in Firebase App Check.
+   [Authorized domains](https://firebase.google.com/docs/auth/faq-and-troubleshooting) ·
+   [App Check for web development](https://firebase.google.com/docs/app-check/web/debug-provider)
+5. On the computer, open **Business → Cobrar** and generate a QR with a connected
+   Stripe account enabled for charges. On the phone, open **Personal → Abrir
+   cámara** or scan the QR with the phone camera and open the link in the browser.
+   Review the total and select **Realizar el pago**. If you have no saved card,
+   use Stripe Checkout with the documented test Visa, a future expiration
+   date, and a three-digit CVC. Check **Ventas** and **Mis compras** after Stripe
+   confirms the payment. Stripe and Firebase require internet access.
+   [Stripe test cards](https://docs.stripe.com/testing)
+
+### One-tap payments in Personal
+
+1. In **Personal → Método de pago de prueba**, select **Vincular tarjeta en
+   Stripe**. Add a test card on the Stripe page and return to IROS. This step
+   saves the card for future orders without making a charge.
+2. Scan an order and review its total and the displayed card. Select
+   **Realizar el pago** to charge the card on the seller's connected account.
+   IROS updates the histories after verifying the amount and status with Stripe.
+   If Stripe requires additional verification, continue in Stripe Checkout
+   after IROS cancels the previous attempt.
+3. Select **Quitar tarjeta** to stop using the saved payment method in IROS.
+
+The buyer uses a Stripe Customer on the platform. Sellers connect the account
+that receives charges through Connect OAuth. Checkout uses the payment methods
+enabled in the Stripe Dashboard. One-tap payments require a saved test card.
+[Save a card](https://docs.stripe.com/payments/checkout/save-and-reuse?payment-ui=stripe-hosted) ·
+[Direct charges with saved cards](https://docs.stripe.com/connect/direct-charges-multiple-accounts)
+
+## Run Flask directly or use a public development environment
 
 1. Create a Stripe sandbox/test platform and enable Connect. Enable OAuth for
    connecting existing accounts; obtain the **test** Connect client ID (`ca_…`).
@@ -27,12 +85,12 @@ test webhook events are accepted. No live payments are enabled.
 4. Configure an event destination for **connected accounts**, pointing to
    `https://YOUR-IROS-HOST/api/payments/webhook`. Subscribe to snapshot events
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`
-   and `checkout.session.expired`. Put its signing secret in the local
+   `checkout.session.expired` and `payment_intent.succeeded`. Put its signing secret in the local
    `STRIPE_WEBHOOK_SECRET`. This is different from an API secret key.
 5. Alternatively, for local testing, use the official Stripe CLI:
 
    ```powershell
-   stripe listen --forward-connect-to http://localhost:5001/api/payments/webhook --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired"
+   stripe listen --forward-connect-to http://localhost:5001/api/payments/webhook --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,payment_intent.succeeded"
    ```
 
    Use the signing secret printed by this listener while it is running.
@@ -46,13 +104,6 @@ For a phone scanning a computer's QR, `localhost` points to the phone itself.
 Use an HTTPS development deployment or an authorized development tunnel to this
 server. Set `PAYMENT_PUBLIC_URL` to that exact origin and register that same
 callback/domain in Stripe and Firebase. HTTPS is also needed for the phone camera.
-
-The [Docker launcher](README.md#run-with-docker-and-https-on-windows) sets
-`PAYMENT_PUBLIC_URL` to the advertised HTTPS origin. Use the LAN URL on both
-devices for the same-origin QR scanner. If connecting a new seller, register the
-exact `/payments/connect/return` URL in Stripe Connect. When using the Stripe CLI,
-keep forwarding to `http://localhost:5001/api/payments/webhook`. Docker publishes
-this webhook route on loopback for the Stripe CLI.
 
 ## First QR acceptance
 
@@ -79,9 +130,10 @@ this webhook route on loopback for the Stripe CLI.
    pago** and complete Stripe Checkout with Stripe's documented test card
    `4242 4242 4242 4242`, a future expiration and any test CVC. Never use a real card.
 5. Return to IROS. It may display a short pending period while the webhook arrives.
-   Both open pages show a toast only after the server verifies the signed webhook,
-   retrieves the session under the connected account, and matches the amount,
-   currency and order metadata. Returning to the success URL alone proves nothing.
+   For Checkout, the server verifies the signed webhook, retrieves the session
+   under the connected account and matches the amount, currency and order
+   metadata. For saved-card payments it verifies the PaymentIntent with the
+   connected account. Both pages report the payment after server confirmation.
 6. Verify **Business → Ventas** and **Personal → Mis compras**. Each uses the same
    persisted paid order and shows the item snapshot. Replay the Stripe event:
    there must still be exactly one entry in each history.
@@ -97,10 +149,10 @@ until it expires.
 
 ## Persistence and boundaries
 
-- Orders, connected-account IDs and OAuth state hashes live in
-  `instance/payments.sqlite3`, excluded from Git. Firebase ID/App Check tokens,
-  Stripe OAuth access/refresh tokens and card data are never persisted here.
-  Cards are collected by Stripe-hosted Checkout.
+- Orders, Stripe account and customer IDs, OAuth state hashes and saved
+  payment-method references live in `instance/payments.sqlite3`, excluded from
+  Git. For the display, IROS only stores the card brand and last four digits.
+  Stripe-hosted Checkout collects card details.
 - Use one application deployment with a durable, backed-up database volume for
   this prototype. Multiple independent servers or ephemeral storage need a shared
   transactional database before deployment. OAuth states expire after ten minutes;

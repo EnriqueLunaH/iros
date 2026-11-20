@@ -54,6 +54,20 @@ async function copyToken(input) {
   }
 }
 
+export function openDebugRegistration({ firebase, appCheckDebugLan }) {
+  const panel = document.querySelector('#app-check-debug');
+  const registration = panel?.querySelector('[data-app-check-registration]');
+  if (!registration?.hidden) return;
+  panel.querySelector('[data-app-check-local]').hidden = appCheckDebugLan;
+  panel.querySelector('[data-app-check-lan]').hidden = !appCheckDebugLan;
+  panel.querySelector('[data-app-check-console]').href =
+    `https://console.firebase.google.com/project/${encodeURIComponent(firebase.projectId)}/appcheck/apps`;
+  panel.querySelector('[data-app-check-app-id]').textContent = firebase.appId;
+  registration.hidden = false;
+  panel.hidden = false;
+  panel.open = true;
+}
+
 export async function showLanDebugToken(appId) {
   const panel = document.querySelector('#app-check-debug');
   const status = panel.querySelector('[role="status"]');

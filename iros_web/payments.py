@@ -18,9 +18,10 @@ from voice_relay import TokenVerifier
 
 
 class PaymentError(Exception):
-    def __init__(self, message, status=400, stripe_request_id=None):
+    def __init__(self, message, status=400, stripe_request_id=None, stripe_status=None):
         self.message, self.status = message, status
         self.stripe_request_id = stripe_request_id
+        self.stripe_status = stripe_status
 
 
 class PaymentStore:
@@ -30,6 +31,9 @@ class PaymentStore:
         with self.db() as db:
             db.executescript('''
                 CREATE TABLE IF NOT EXISTS accounts (uid TEXT PRIMARY KEY, account TEXT UNIQUE NOT NULL);
+                CREATE TABLE IF NOT EXISTS buyer_cards (
+                  uid TEXT PRIMARY KEY, customer TEXT UNIQUE NOT NULL, setup_session TEXT,
+                  method TEXT, brand TEXT, last4 TEXT);
                 CREATE TABLE IF NOT EXISTS oauth (state TEXT PRIMARY KEY, uid TEXT, expires INTEGER);
                 CREATE TABLE IF NOT EXISTS orders (
                   id TEXT PRIMARY KEY, seller TEXT NOT NULL, account TEXT NOT NULL,
@@ -61,7 +65,7 @@ def view_order(order):
     status = order['status']
     if status == 'open' and order['created'] + 1800 < time.time():
         status = 'expired'
-    return dict(id=order['id'], status=status, items=json.loads(order['items']),
+    return dict(id=order['id'], status=status, items=json.loads(order['items']), hostedCheckout=bool(order['checkout_url']),
                 total=order['total'], currency='mxn', created=order['created'], paid=order['paid'])
 
 
@@ -69,8 +73,9 @@ def register_payments(app):
     class RedactOAuth(logging.Filter):
         def filter(self, record):
             message = record.getMessage()
-            if '/payments/connect/return?' in message:
-                record.msg = re.sub(r'(/payments/connect/return)\?[^ ]+', r'\1?[redacted]', message)
+            if '/payments/connect/return?' in message or 'stripe_setup=' in message:
+                record.msg = re.sub(r'(/payments/connect/return)\?[^ ]+|(stripe_setup=)[^& ]+',
+                                    lambda match: (match[2] or match[1] + '?') + '[redacted]', message)
                 record.args = ()
             return True
     logger = logging.getLogger('werkzeug')
@@ -136,16 +141,19 @@ def register_payments(app):
                 code = details.get('code')
                 if not isinstance(code, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,63}', code):
                     code = None
-                app.logger.warning('Stripe rejected %s: status=%s code=%s request_id=%s',
-                                   request.endpoint, response.status_code, code, request_id)
+                param = details.get('param')
+                if not isinstance(param, str) or not re.fullmatch(r'[a-z0-9_\[\]]{1,96}', param):
+                    param = None
+                app.logger.warning('Stripe rejected %s: status=%s code=%s param=%s request_id=%s',
+                                   request.endpoint, response.status_code, code, param, request_id)
                 message = 'Stripe no pudo completar la operación. Revisa la cuenta conectada e intenta nuevamente.'
                 if path == '/v1/checkout/sessions':
                     message = 'Stripe no pudo abrir la página de pago. Intenta nuevamente.'
                     if code in ('account_invalid', 'capability_not_active') or response.status_code in (401, 403):
                         message = 'Stripe no permitió abrir el pago. Pide al negocio que revise su cuenta conectada de prueba.'
-                    elif details.get('param') == 'expires_at':
+                    elif param == 'expires_at':
                         message = 'Stripe no pudo usar el vencimiento de esta orden. Pide al negocio que genere un nuevo QR.'
-                raise PaymentError(message, 502, request_id)
+                raise PaymentError(message, 502, request_id, response.status_code)
             return response.json()
         except requests.RequestException as error:
             app.logger.warning('Stripe request failed for %s: %s', request.endpoint, type(error).__name__)
@@ -157,6 +165,28 @@ def register_payments(app):
         if not row:
             raise PaymentError('Primero conecta tu cuenta de Stripe.', 409)
         return row['account']
+
+    def payable_order(db, order_id, uid):
+        row = db.execute('SELECT * FROM orders WHERE id=?', (order_id,)).fetchone()
+        if row is None:
+            raise PaymentError('Orden no encontrada.', 404)
+        order = dict(row)
+        if uid == order['seller'] or (order['buyer'] and order['buyer'] != uid):
+            raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
+        if order['status'] not in ('open', 'checkout') or (order['status'] == 'open' and order['created'] + 1800 < time.time()):
+            raise PaymentError('La orden ya fue pagada, cancelada o expiró.', 409)
+        return order
+
+    def checkout_url(session):
+        url = session.get('url', '')
+        if not url.startswith('https://checkout.stripe.com/'):
+            raise PaymentError('Stripe no devolvió una página válida.', 502)
+        return url
+
+    def card_summary(card):
+        if card and card['method']:
+            return dict(brand=card['brand'], last4=card['last4'])
+        return None
 
     @app.errorhandler(PaymentError)
     def payment_error(error):
@@ -241,6 +271,79 @@ def register_payments(app):
                 raise PaymentError('Esta cuenta de Stripe ya está vinculada a otro tendero.', 409) from None
         return dict(connected=True)
 
+    @app.get('/api/payments/buyer/card')
+    def payment_buyer_card():
+        uid = identity()
+        with store().db() as db:
+            card = db.execute('SELECT * FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
+        return dict(card=card_summary(card))
+
+    @app.post('/api/payments/buyer/card/setup')
+    def payment_buyer_setup():
+        uid, origin = identity(), configured()
+        order_id = body().get('orderId')
+        if order_id is not None and (not isinstance(order_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{32}', order_id)):
+            raise PaymentError('Orden inválida.')
+        with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if order_id:
+                payable_order(db, order_id, uid)
+            return_url = origin + ('/pay/' + order_id if order_id else '/personal')
+            row = db.execute('SELECT customer FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
+            if row:
+                customer_id = row['customer']
+            else:
+                customer = stripe_api('POST', '/v1/customers', key='iros-buyer-' + hashlib.sha256(uid.encode()).hexdigest())
+                customer_id = customer['id']
+                db.execute('INSERT INTO buyer_cards (uid,customer) VALUES (?,?)', (uid, customer_id))
+            session = stripe_api('POST', '/v1/checkout/sessions', {
+                'mode': 'setup', 'currency': 'mxn', 'customer': customer_id, 'locale': 'es',
+                'success_url': return_url + '?stripe_setup={CHECKOUT_SESSION_ID}', 'cancel_url': return_url,
+            })
+            url = checkout_url(session)
+            db.execute('UPDATE buyer_cards SET setup_session=? WHERE uid=?', (session['id'], uid))
+        return dict(url=url)
+
+    @app.post('/api/payments/buyer/card/complete')
+    def payment_buyer_setup_complete():
+        uid = identity()
+        session_id = body().get('sessionId')
+        if not isinstance(session_id, str) or not re.fullmatch(r'cs_test_[A-Za-z0-9_]{1,200}', session_id):
+            raise PaymentError('El enlace para guardar la tarjeta no es válido.')
+        with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            card = db.execute('SELECT * FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
+            if not card or card['setup_session'] != session_id:
+                raise PaymentError('Esta sesión de Stripe no pertenece a tu configuración actual.', 403)
+            customer_id = card['customer']
+            session = stripe_api('GET', '/v1/checkout/sessions/' + session_id)
+            if (session.get('livemode') is not False or session.get('mode') != 'setup'
+                    or session.get('status') != 'complete' or session.get('customer') != customer_id
+                    or not isinstance(session.get('setup_intent'), str) or not session['setup_intent'].startswith('seti_')):
+                raise PaymentError('Stripe todavía no confirmó el registro de tu tarjeta.', 409)
+            setup = stripe_api('GET', '/v1/setup_intents/' + session['setup_intent'])
+            method_id = setup.get('payment_method')
+            if (setup.get('livemode') is not False or setup.get('status') != 'succeeded'
+                    or setup.get('customer') != customer_id or not isinstance(method_id, str) or not method_id.startswith('pm_')):
+                raise PaymentError('Stripe todavía no confirmó el registro de tu tarjeta.', 409)
+            method = stripe_api('GET', '/v1/payment_methods/' + method_id)
+            if (method.get('livemode') is not False or method.get('type') != 'card' or method.get('customer') != customer_id):
+                raise PaymentError('Elige una tarjeta de prueba para activar el pago rápido.', 409)
+            brand, last4 = method['card']['brand'], method['card']['last4']
+            db.execute('UPDATE buyer_cards SET method=?,brand=?,last4=? WHERE uid=?', (method_id, brand, last4, uid))
+        return dict(card=dict(brand=brand, last4=last4))
+
+    @app.post('/api/payments/buyer/card/remove')
+    def payment_buyer_card_remove():
+        uid = identity()
+        with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            card = db.execute('SELECT method FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
+            if card and card['method']:
+                stripe_api('POST', '/v1/payment_methods/' + card['method'] + '/detach')
+            db.execute('UPDATE buyer_cards SET method=NULL,brand=NULL,last4=NULL,setup_session=NULL WHERE uid=?', (uid,))
+        return dict(card=None)
+
     @app.post('/api/payments/orders')
     def payment_order_create():
         uid, origin = identity(), configured()
@@ -287,6 +390,10 @@ def register_payments(app):
         order = store().order(order_id)
         if order['buyer'] and uid not in (order['seller'], order['buyer']):
             raise PaymentError('Esta orden ya está siendo pagada por otro cliente.', 403)
+        if order['buyer'] == uid and order['status'] == 'checkout' and (order['session'] or '').startswith('pi_'):
+            intent = payment_intent(order)
+            if intent.get('status') == 'succeeded' and confirm_paid(order, intent, 'amount_received'):
+                order = store().order(order_id)
         return view_order(order)
 
     @app.post('/api/payments/orders/<order_id>/checkout')
@@ -295,16 +402,15 @@ def register_payments(app):
         # Serialize claims and creation; the Stripe idempotency key survives retries/timeouts.
         with store().db() as db:
             db.execute('BEGIN IMMEDIATE')
-            order = dict(db.execute('SELECT * FROM orders WHERE id=?', (order_id,)).fetchone() or {})
-            if not order:
-                raise PaymentError('Orden no encontrada.', 404)
-            if uid == order['seller'] or (order['buyer'] and order['buyer'] != uid):
-                raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
-            if order['status'] not in ('open', 'checkout') or (order['status'] == 'open' and order['created'] + 1800 < time.time()):
-                raise PaymentError('La orden ya fue pagada, cancelada o expiró.', 409)
+            order = payable_order(db, order_id, uid)
             if order['checkout_url']:
                 return dict(url=order['checkout_url'])
-            data = {'mode': 'payment', 'payment_method_types[0]': 'card', 'client_reference_id': order_id,
+            if (order['session'] or '').startswith('pi_') and payment_intent(order).get('status') != 'canceled':
+                raise PaymentError('Ya hay un pago con tarjeta guardada en curso. Vuelve a ese intento.', 409)
+            expires_at = order['created'] + 3600
+            if expires_at < time.time() + 1800:
+                raise PaymentError('La orden ya no tiene tiempo para abrir Stripe. Pide al negocio que genere un nuevo QR.', 409)
+            data = {'mode': 'payment', 'client_reference_id': order_id,
                     'expires_at': order['created'] + 3600,
                     'metadata[iros_order]': order_id, 'success_url': origin + '/pay/' + order_id + '?returned=1',
                     'cancel_url': origin + '/pay/' + order_id, 'locale': 'es'}
@@ -313,10 +419,69 @@ def register_payments(app):
                 data.update({prefix + '[price_data][currency]': 'mxn', prefix + '[price_data][unit_amount]': item['unitAmount'],
                              prefix + '[price_data][product_data][name]': item['name'], prefix + '[quantity]': item['quantity']})
             session = stripe_api('POST', '/v1/checkout/sessions', data, order['account'], 'iros-checkout-' + order_id)
-            if not session.get('url', '').startswith('https://checkout.stripe.com/'):
-                raise PaymentError('Stripe no devolvió una página de pago válida.', 502)
-            db.execute('UPDATE orders SET buyer=?,status=?,session=?,checkout_url=? WHERE id=?', (uid, 'checkout', session['id'], session['url'], order_id))
-        return dict(url=session['url'])
+            url = checkout_url(session)
+            db.execute('UPDATE orders SET buyer=?,status=?,session=?,checkout_url=? WHERE id=?', (uid, 'checkout', session['id'], url, order_id))
+        return dict(url=url)
+
+    def payment_intent(order):
+        return stripe_api('GET', '/v1/payment_intents/' + order['session'], account=order['account'])
+
+    def confirm_paid(order, stripe_object, amount_field):
+        if (stripe_object.get('id') != order['session'] or stripe_object.get(amount_field) != order['total']
+                or stripe_object.get('currency') != 'mxn' or stripe_object.get('livemode') is not False
+                or stripe_object.get('metadata', {}).get('iros_order') != order['id']):
+            return False
+        with store().db() as db:
+            db.execute("UPDATE orders SET status='paid',paid=? WHERE id=? AND session=? AND status='checkout'",
+                       (int(time.time()), order['id'], order['session']))
+        return True
+
+    @app.post('/api/payments/orders/<order_id>/saved-payment')
+    def payment_saved_card(order_id):
+        uid = identity()
+        with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            order = payable_order(db, order_id, uid)
+            if order['checkout_url']:
+                return dict(url=order['checkout_url'])
+            if not order['session']:
+                card = db.execute('SELECT * FROM buyer_cards WHERE uid=?', (uid,)).fetchone()
+                if not card or not card['method']:
+                    raise PaymentError('Guarda una tarjeta de prueba en Stripe o continúa con Stripe Checkout.', 409)
+                # Create the intent without confirming it, then persist the buyer and intent before charging.
+                cloned = stripe_api('POST', '/v1/payment_methods', {
+                    'customer': card['customer'], 'payment_method': card['method'],
+                }, order['account'], 'iros-clone-' + order_id)
+                intent = stripe_api('POST', '/v1/payment_intents', {
+                    'amount': order['total'], 'currency': 'mxn', 'payment_method': cloned['id'],
+                    'automatic_payment_methods[enabled]': 'true', 'automatic_payment_methods[allow_redirects]': 'never',
+                    'metadata[iros_order]': order_id,
+                }, order['account'], 'iros-intent-' + order_id)
+                order['session'] = intent['id']
+                db.execute("UPDATE orders SET buyer=?,status='checkout',session=? WHERE id=?", (uid, order['session'], order_id))
+            else:
+                intent = payment_intent(order)
+
+        intent_path = '/v1/payment_intents/' + order['session']
+        if intent.get('status') == 'requires_confirmation':
+            try:
+                intent = stripe_api('POST', intent_path + '/confirm', {'error_on_requires_action': 'true'},
+                                    order['account'], 'iros-confirm-' + order_id)
+            except PaymentError as error:
+                if error.stripe_status != 402:
+                    raise
+                intent = payment_intent(order)
+        if intent.get('status') == 'succeeded':
+            if not confirm_paid(order, intent, 'amount_received'):
+                raise PaymentError('Stripe no pudo verificar el importe de la orden.', 502)
+            return dict(paid=True)
+        if intent.get('status') == 'processing':
+            return dict(pending=True)
+        if intent.get('status') in ('requires_action', 'requires_payment_method'):
+            intent = stripe_api('POST', intent_path + '/cancel', account=order['account'], key='iros-cancel-intent-' + order_id)
+        if intent.get('status') == 'canceled':
+            return dict(useCheckout=True)
+        raise PaymentError('Stripe aún no confirmó el pago. Intenta nuevamente para consultar el mismo intento.', 409)
 
     @app.post('/api/payments/orders/<order_id>/cancel')
     def payment_order_cancel(order_id):
@@ -358,7 +523,8 @@ def register_payments(app):
             raise PaymentError('Firma de Stripe inválida.', 400) from None
         if event.get('livemode') is not False:
             raise PaymentError('Solo se aceptan eventos de prueba.')
-        if event.get('type') not in ('checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.expired'):
+        if event.get('type') not in ('checkout.session.completed', 'checkout.session.async_payment_succeeded',
+                                     'checkout.session.expired', 'payment_intent.succeeded'):
             return dict(received=True)
         session = event.get('data', {}).get('object', {})
         with store().db() as db:
@@ -366,16 +532,22 @@ def register_payments(app):
             if not row:
                 return dict(received=True)
             order = dict(row)
-        if event['type'] == 'checkout.session.expired':
+        if event['type'] == 'checkout.session.expired' and order['session'].startswith('cs_'):
             with store().db() as db:
-                db.execute("UPDATE orders SET status='expired' WHERE id=? AND status='checkout'", (order['id'],))
+                db.execute("UPDATE orders SET status='expired' WHERE id=? AND session=? AND status='checkout'",
+                           (order['id'], order['session']))
+            return dict(received=True)
+        if event['type'] == 'payment_intent.succeeded':
+            if order['session'].startswith('pi_') and order['status'] == 'checkout':
+                verified = payment_intent(order)
+                if verified.get('status') == 'succeeded':
+                    confirm_paid(order, verified, 'amount_received')
+            return dict(received=True)
+        if not order['session'].startswith('cs_'):
             return dict(received=True)
         verified = stripe_api('GET', '/v1/checkout/sessions/' + order['session'], account=order['account'])
-        if (verified.get('payment_status') == 'paid' and verified.get('amount_total') == order['total']
-                and verified.get('currency') == 'mxn' and verified.get('metadata', {}).get('iros_order') == order['id']
-                and verified.get('livemode') is False):
-            with store().db() as db:
-                db.execute("UPDATE orders SET status='paid',paid=? WHERE id=? AND status='checkout'", (int(time.time()), order['id']))
+        if verified.get('payment_status') == 'paid':
+            confirm_paid(order, verified, 'amount_total')
         return dict(received=True)
 
     app.extensions['payment_identity'] = identity

@@ -2,7 +2,8 @@ param(
     [ValidateRange(1, 65535)]
     [int]$Port = 8443,
     [string]$OsbiPath,
-    [switch]$TrustCertificate
+    [switch]$TrustCertificate,
+    [string]$LanAddress
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,13 +24,16 @@ if (-not (Test-Path -LiteralPath $osbiProject -PathType Leaf)) {
 $OsbiPath = (Resolve-Path -LiteralPath $OsbiPath).Path.Replace('\', '/')
 
 . (Join-Path $PSScriptRoot 'lan-address.ps1')
-$lanAddress = Get-IrosLanAddress
+$lanAddress = Get-IrosLanAddress -PreferredAddress $LanAddress
 $publicHost = 'localhost'
 $certificateNames = @('localhost', '127.0.0.1')
 if ($lanAddress) {
     $publicHost = $lanAddress
-    $certificateNames += $lanAddress
+    $certificateNames = @($lanAddress)
+} else {
+    Write-Warning 'No LAN IPv4 address was detected. This run is only available on this computer. Use -LanAddress to select an active adapter.'
 }
+$publicOrigin = "https://${publicHost}:$Port"
 
 $tlsDirectory = Join-Path $webRoot '.build\https'
 $serverDirectory = Join-Path $tlsDirectory 'server'
@@ -75,7 +79,7 @@ $certificateFingerprint = (Get-FileHash -LiteralPath $serverCertificate).Hash
 @(
     "IROS_HTTPS_PORT=$Port"
     "IROS_LAN_ADDRESS=$lanAddress"
-    "IROS_PUBLIC_ORIGIN=https://${publicHost}:$Port"
+    "IROS_PUBLIC_ORIGIN=$publicOrigin"
     "IROS_CERTIFICATE_FINGERPRINT=$certificateFingerprint"
     "IROS_OSBI_DIR='$OsbiPath'"
 ) | Set-Content -LiteralPath $composeEnvironment -Encoding utf8
@@ -85,6 +89,6 @@ $composeFile = Join-Path $webRoot 'compose.yml'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host ''
-if ($lanAddress) { Write-Host "Phone or other devices on the same network  https://${lanAddress}:$Port/" }
-Write-Host "This computer only                          https://localhost:$Port/"
+Write-Host "IROS sandbox                                $publicOrigin/"
+Write-Host "Stripe Connect redirect URI                 $publicOrigin/payments/connect/return"
 Write-Host "Public CA certificate for test devices      $publicCertificate"

@@ -7,6 +7,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 from app import create_app
 
@@ -26,6 +27,11 @@ class PaymentsTests(unittest.TestCase):
         self.catalog.start()
         self.session = {'id': 'cs_test_fixture', 'url': 'https://checkout.stripe.com/c/pay/fixture', 'livemode': False,
                         'payment_status': 'paid', 'amount_total': 9000, 'currency': 'mxn', 'metadata': {}}
+        self.setup_session = {'id': 'cs_test_setup_fixture', 'url': 'https://checkout.stripe.com/c/setup/fixture',
+                              'mode': 'setup', 'status': 'complete', 'livemode': False, 'customer': 'cus_fixture',
+                              'setup_intent': 'seti_fixture'}
+        self.intent = {'id': 'pi_fixture', 'livemode': False, 'currency': 'mxn', 'amount_received': 9000}
+        self.intent_on_confirm = 'succeeded'
         self.calls = []
         self.charges_enabled = True
         self.connect('seller')
@@ -45,6 +51,28 @@ class PaymentsTests(unittest.TestCase):
             return Result({'url': 'https://connect.stripe.com/setup/fixture'})
         if '/accounts/' in url:
             return Result({'id': 'acct_fixture', 'charges_enabled': self.charges_enabled})
+        if url.endswith('/v1/customers'):
+            return Result({'id': 'cus_fixture'})
+        if url.endswith('/v1/setup_intents/seti_fixture'):
+            return Result({'livemode': False, 'status': 'succeeded', 'customer': 'cus_fixture', 'payment_method': 'pm_buyer'})
+        if url.endswith('/v1/payment_methods/pm_buyer'):
+            return Result({'livemode': False, 'type': 'card', 'customer': 'cus_fixture',
+                           'card': {'brand': 'visa', 'last4': '4242'}})
+        if url.endswith('/v1/payment_methods/pm_buyer/detach'):
+            return Result({'id': 'pm_buyer', 'customer': None})
+        if url.endswith('/v1/payment_methods'):
+            return Result({'id': 'pm_clone'})
+        if url.endswith('/v1/payment_intents'):
+            self.intent.update(status='requires_confirmation', metadata={'iros_order': kwargs['data']['metadata[iros_order]']})
+            return Result(dict(self.intent))
+        if '/v1/payment_intents/pi_fixture' in url:
+            if url.endswith('/confirm'):
+                self.intent['status'] = self.intent_on_confirm
+            if url.endswith('/cancel'):
+                self.intent['status'] = 'canceled'
+            return Result(dict(self.intent))
+        if url.endswith('/' + self.setup_session['id']) or (kwargs['data'] or {}).get('mode') == 'setup':
+            return Result(dict(self.setup_session))
         if method == 'POST':
             self.session['metadata'] = {'iros_order': kwargs['data']['metadata[iros_order]']}
         return Result(dict(self.session))
@@ -54,7 +82,6 @@ class PaymentsTests(unittest.TestCase):
                                 headers={'Authorization': 'Bearer ' + uid, 'X-Firebase-AppCheck': 'fixture'})
 
     def connect(self, uid):
-        from urllib.parse import parse_qs, urlparse
         response = self.request('/connect', {}, uid).json
         state = parse_qs(urlparse(response['url']).query)['state'][0]
         return self.request('/connect/complete', {'state': state, 'code': 'code_fixture'}, uid)
@@ -108,7 +135,6 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/payments/account').status_code, 401)
 
     def test_connect_is_user_bound_single_use_and_test_only(self):
-        from urllib.parse import parse_qs, urlparse
         state = parse_qs(urlparse(self.request('/connect', {}).json['url']).query)['state'][0]
         payload = {'state': state, 'code': 'fixture'}
         self.assertEqual(self.request('/connect/complete', payload, 'another').status_code, 403)
@@ -116,6 +142,71 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.request('/connect/complete', payload).status_code, 403)
         self.app.config['STRIPE_SECRET_KEY'] = 'sk_live_blocked'
         self.assertEqual(self.request('/account').status_code, 503)
+
+    def test_lan_https_origin_is_used_for_qr_and_stripe_returns(self):
+        origin = 'https://192.168.1.20:8443'
+        self.app.config['PAYMENT_PUBLIC_URL'] = origin
+        order = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2}]}).json
+        order_path = '/pay/' + order['id']
+        self.assertEqual(order['url'], origin + order_path)
+        self.assertEqual(self.client.get(order_path, base_url=origin).status_code, 200)
+
+        authorization = self.request('/connect', {}).json['url']
+        self.assertEqual(parse_qs(urlparse(authorization).query)['redirect_uri'],
+                         [origin + '/payments/connect/return'])
+
+        checkout = self.request('/orders/' + order['id'] + '/checkout', {}, 'buyer')
+        self.assertEqual(checkout.status_code, 200)
+        session_data = self.calls[-1][2]['data']
+        self.assertEqual(session_data['success_url'], order['url'] + '?returned=1')
+        self.assertEqual(session_data['cancel_url'], order['url'])
+        self.assertFalse(any(name.startswith('payment_method_types') for name in session_data))
+
+    def save_buyer_card(self):
+        setup = self.request('/buyer/card/setup', {}, 'buyer')
+        self.assertEqual(setup.status_code, 200)
+        self.assertEqual(setup.json['url'], self.setup_session['url'])
+        self.assertEqual(self.calls[-1][2]['data']['currency'], 'mxn')
+        self.assertFalse(any(name.startswith('payment_method_types') for name in self.calls[-1][2]['data']))
+        payload = {'sessionId': self.setup_session['id']}
+        self.assertEqual(self.request('/buyer/card/complete', payload, 'intruder').status_code, 403)
+        saved = self.request('/buyer/card/complete', payload, 'buyer')
+        self.assertEqual(saved.status_code, 200, saved.json)
+        self.assertEqual(saved.json, {'card': {'brand': 'visa', 'last4': '4242'}})
+
+    def test_saved_card_is_owner_scoped_and_can_be_removed(self):
+        self.save_buyer_card()
+        self.assertEqual(self.request('/buyer/card', uid='intruder').json, {'card': None})
+        self.assertEqual(self.request('/buyer/card/remove', {}, 'buyer').json, {'card': None})
+        self.assertEqual(self.request('/buyer/card', uid='buyer').json, {'card': None})
+        self.assertEqual(self.request('/buyer/card/complete', {'sessionId': self.setup_session['id']}, 'buyer').status_code, 403)
+
+    def test_click_charges_saved_card_once_on_the_connected_account(self):
+        order = self.order()
+        payment_path = '/orders/' + order + '/saved-payment'
+        self.assertEqual(self.request(payment_path, {}, 'buyer').status_code, 409)
+        self.save_buyer_card()
+        result = self.request(payment_path, {}, 'buyer')
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json, {'paid': True})
+        clone = next(call for call in self.calls if call[1].endswith('/v1/payment_methods'))
+        self.assertEqual(clone[2]['data'], {'customer': 'cus_fixture', 'payment_method': 'pm_buyer'})
+        self.assertEqual(clone[2]['headers']['Stripe-Account'], 'acct_fixture')
+        self.assertEqual(self.request(payment_path, {}, 'buyer').status_code, 409)
+        self.assertEqual(self.request(payment_path, {}, 'intruder').status_code, 403)
+        self.assertEqual(sum(call[1].endswith('/confirm') for call in self.calls), 1)
+        self.assertEqual(self.request('/history/purchases', uid='buyer').json, self.request('/history/sales').json)
+
+    def test_saved_payment_can_switch_to_checkout_only_after_cancellation(self):
+        self.save_buyer_card()
+        order = self.order()
+        self.intent_on_confirm = 'processing'
+        self.assertEqual(self.request('/orders/' + order + '/saved-payment', {}, 'buyer').json, {'pending': True})
+        self.assertEqual(self.request('/orders/' + order + '/checkout', {}, 'buyer').status_code, 409)
+        self.intent['status'] = 'requires_action'
+        self.assertEqual(self.request('/orders/' + order + '/saved-payment', {}, 'buyer').json, {'useCheckout': True})
+        self.assertEqual(self.intent['status'], 'canceled')
+        self.assertEqual(self.request('/orders/' + order + '/checkout', {}, 'buyer').status_code, 200)
 
     def test_checkout_locks_buyer_and_is_idempotent_on_connected_account(self):
         order = self.order()

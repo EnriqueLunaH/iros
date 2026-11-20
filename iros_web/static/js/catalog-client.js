@@ -1,6 +1,7 @@
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '@firebase/auth';
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseContext } from './firebase-client.js';
+import { googleSignInError } from './google-sign-in-error.mjs';
 import { assertFresh, validateProduct } from './catalog-domain.mjs';
 import { storeName } from './store-profile.mjs';
 
@@ -8,12 +9,8 @@ export function catalogError(error) {
   const code = String(error?.code || '').replace(/^firestore\//, '');
   if (code === 'permission-denied') return 'Firestore rechazó la operación. Revisa las reglas del catálogo y los permisos de tu cuenta.';
   if (code === 'not-found' || code === 'failed-precondition') return 'Configura la base de datos Cloud Firestore y publica las reglas del catálogo en Firebase.';
-  if (code === 'auth/operation-not-allowed') return 'Habilita el proveedor Google en Firebase Authentication.';
-  if (code === 'auth/unauthorized-domain') return 'Añade este dominio a los dominios autorizados de Firebase Authentication.';
-  if (code === 'auth/popup-blocked') return 'Permite la ventana de inicio de sesión del navegador y vuelve a intentarlo.';
-  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Inicio de sesión cancelado.';
-  if (code === 'unavailable' || code === 'auth/network-request-failed') return 'Sin conexión con Firebase. Los cambios pendientes se enviarán cuando vuelva internet.';
-  return code ? `No se pudo completar la operación (${code}).` : error.message || 'No se pudo completar la operación.';
+  if (code === 'unavailable') return 'Sin conexión con Firebase. Los cambios pendientes se enviarán cuando vuelva internet.';
+  return googleSignInError(error) || (code ? `No se pudo completar la operación (${code}).` : error.message || 'No se pudo completar la operación.');
 }
 
 export function createCatalog({ onChange, onError }) {

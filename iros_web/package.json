@@ -7,7 +7,7 @@
     "test:nano": "node --test tests/product-proposal.test.mjs",
     "test:catalog": "node --test tests/catalog-domain.test.mjs",
     "test:catalog-ui": "node --test tests/catalog-dom.test.mjs",
-    "test:payments": "node --test tests/catalog-dom.test.mjs tests/payment-qr.test.mjs",
+    "test:payments": "node --test tests/catalog-dom.test.mjs tests/payment-qr.test.mjs tests/payments-personal.test.mjs",
     "build:dropdown": "esbuild static/vendor/osbi-components/modules/Dropdown/Dropdown.js --bundle --format=esm --minify --outfile=static/vendor/osbi-dropdown.js --legal-comments=eof",
     "test:profile": "node --test tests/store-profile.test.mjs",
     "test:hybrid": "node scripts/test-hybrid.mjs"
