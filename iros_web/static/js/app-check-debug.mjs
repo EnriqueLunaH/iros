@@ -54,7 +54,7 @@ async function copyToken(input) {
   }
 }
 
-export function openDebugRegistration({ firebase, appCheckDebugLan }) {
+export function showDebugRegistration({ firebase, appCheckDebugLan }, { expand = true } = {}) {
   const panel = document.querySelector('#app-check-debug');
   const registration = panel?.querySelector('[data-app-check-registration]');
   if (!registration?.hidden) return;
@@ -65,15 +65,16 @@ export function openDebugRegistration({ firebase, appCheckDebugLan }) {
   panel.querySelector('[data-app-check-app-id]').textContent = firebase.appId;
   registration.hidden = false;
   panel.hidden = false;
-  panel.open = true;
+  panel.open = expand;
 }
 
 export async function showLanDebugToken(appId) {
   const panel = document.querySelector('#app-check-debug');
-  const status = panel.querySelector('[role="status"]');
-  panel.hidden = false;
+  if (panel) panel.hidden = false;
   try {
     const token = await getBrowserDebugToken(appId);
+    if (!panel) return token;
+    const status = panel.querySelector('[role="status"]');
     const input = panel.querySelector('input');
     const button = panel.querySelector('button');
     input.value = token;
@@ -85,8 +86,11 @@ export async function showLanDebugToken(appId) {
     };
     return token;
   } catch {
-    status.textContent = 'No se pudo guardar el token. Permite el almacenamiento de este sitio y recarga la página.';
-    panel.open = true;
-    throw new Error(status.textContent);
+    const message = 'No se pudo guardar el token. Permite el almacenamiento de este sitio y recarga la página.';
+    if (panel) {
+      panel.querySelector('[role="status"]').textContent = message;
+      panel.open = true;
+    }
+    throw new Error(message);
   }
 }

@@ -1,7 +1,7 @@
 import { getAuth } from '@firebase/auth';
 import { getToken } from '@firebase/app-check';
 import { getFirebaseContext } from './firebase-client.js';
-import { openDebugRegistration } from './app-check-debug.mjs';
+import { showDebugRegistration } from './app-check-debug.mjs';
 import QRCode from 'qrcode';
 
 export async function paymentRequest(path, body, signal) {
@@ -11,8 +11,9 @@ export async function paymentRequest(path, body, signal) {
   const [token, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, false).catch(error => {
     if (signal?.aborted || !error?.code?.startsWith('appCheck/')) throw error;
     if (config.appCheckDebug && Number(error.customData?.httpStatus) === 403) {
-      openDebugRegistration(config);
-      throw new Error('Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» al inicio de esta página para ver los pasos.');
+      showDebugRegistration(config);
+      const registrationLocation = document.body.classList.contains('business-app') ? 'en Ajustes' : 'al inicio de esta página';
+      throw new Error(`Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» ${registrationLocation} para ver los pasos.`);
     }
     throw new Error('No se pudo verificar este navegador con Firebase App Check. Recarga la página y vuelve a intentarlo.');
   })]);

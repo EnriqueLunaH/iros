@@ -52,13 +52,19 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertFalse(config('192.168.1.10')['appCheckDebugLan'])
         self.assertFalse(config('localhost')['appCheckDebug'])
 
-    def test_business_and_personal_render_the_copy_control(self):
-        for path in ('/business', '/personal'):
+    def test_business_settings_and_personal_render_the_copy_control(self):
+        for path in ('/business/settings', '/personal'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertIn('id="app-check-debug" hidden', response.text)
             self.assertIn('id="app-check-debug-token" type="text" readonly', response.text)
             self.assertIn('Copiar token', response.text)
+
+        for path in ('/business', '/business/charge', '/business/my-store',
+                     '/business/history', '/business/privacy'):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn('id="app-check-debug"', response.text)
 
     def test_landing_renders_the_copy_control_on_the_configured_lan_address(self):
         self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'

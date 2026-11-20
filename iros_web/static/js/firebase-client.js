@@ -1,7 +1,7 @@
 import { initializeApp } from '@firebase/app';
 import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from '@firebase/app-check';
 import { getAI, GoogleAIBackend } from '@firebase/ai';
-import { showLanDebugToken } from './app-check-debug.mjs';
+import { showDebugRegistration, showLanDebugToken } from './app-check-debug.mjs';
 
 let contextPromise;
 export function getFirebaseContext() {
@@ -27,5 +27,8 @@ async function loadContext() {
     provider,
     isTokenAutoRefreshEnabled: true,
   });
+  if (config.appCheckDebug && document.body.classList.contains('business-app')) {
+    showDebugRegistration(config, { expand: false });
+  }
   return { app, config, appCheck, ai: getAI(app, { backend: new GoogleAIBackend() }) };
 }
