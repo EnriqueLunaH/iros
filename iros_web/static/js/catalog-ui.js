@@ -6,8 +6,6 @@ import { profileView } from './store-profile.mjs';
 import { initProductEditor } from './product-editor.mjs';
 
 export function initCatalog({ showFeedback }) {
-  const login = document.querySelector('#catalog-login');
-  const storeLogin = document.querySelector('#catalog-store-login');
   const logout = document.querySelector('#catalog-logout');
   const status = document.querySelector('#catalog-account-status');
   const result = document.querySelector('#nano-result');
@@ -27,9 +25,7 @@ export function initCatalog({ showFeedback }) {
   const fresh = state => state.user && state.ready && !state.error && !state.fromCache && online();
   function updateStatus(state) {
     if (!status) return;
-    if (storeLogin) storeLogin.hidden = !!state.user;
-    const message = !state.user ? t('Inicia sesión para ponerle nombre a tu tienda y ver tu catálogo.') :
-      state.error ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
+    const message = state.error ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
       state.pending ? t('Cambios pendientes de confirmar en la nube.') :
       !online() ? t('Sin conexión. Vuelve a conectarte para sincronizar el catálogo.') :
       !state.ready ? t('Cargando tu catálogo…') :
@@ -66,9 +62,6 @@ export function initCatalog({ showFeedback }) {
     },
   });
   editor = initProductEditor({ document, catalog, showFeedback, errorText: catalogError });
-  const signIn = () => { void catalog.login().catch(error => showFeedback(catalogError(error))); };
-  login.addEventListener('click', signIn);
-  storeLogin?.addEventListener('click', signIn);
   function updateLogout(state) {
     logout.disabled = signingOut || state.pending || state.profilePending || inFlight;
   }

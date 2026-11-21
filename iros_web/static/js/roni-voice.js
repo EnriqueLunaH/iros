@@ -3,7 +3,7 @@ import { getToken } from '@firebase/app-check';
 import { startVoiceAudio } from './voice-audio.mjs';
 import lottie from 'lottie-web/build/player/lottie_light';
 import { createVoiceAnimation } from './voice-animation.mjs';
-import { getAuth } from '@firebase/auth';
+import { getAuth, onIdTokenChanged, signOut } from '@firebase/auth';
 import { connectVoiceRelay } from './voice-relay.mjs';
 import { getFirebaseContext } from './firebase-client.js';
 import { initNano } from './roni-nano.js';
@@ -11,6 +11,8 @@ import { initCatalog } from './catalog-ui.js';
 import { VoiceSession } from './voice-session.mjs';
 import { createRoniToast } from './roni-toast.js';
 import { initBusinessPayments } from './payment-client.js';
+import { getFirebaseApp } from './firebase-app.js';
+import { syncBusinessSession } from './business-session.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const playbackAnimation = createVoiceAnimation({
@@ -109,7 +111,7 @@ const voice = new VoiceSession({
 });
 
 toggle.addEventListener('click', () => {
-  if (!signedIn) { document.querySelector('#catalog-login').focus(); return; }
+  if (!signedIn) return;
   if (voice.state === 'ready') void voice.start();
   else if (['active', 'connecting', 'starting'].includes(voice.state)) void voice.stop();
   else void voice.connect();
@@ -122,6 +124,25 @@ document.addEventListener('iros:auth', event => {
 });
 const catalog = initCatalog({ showFeedback });
 const nano = initNano({ showFeedback, catalog });
+const shell = document.querySelector('#business-shell');
+getFirebaseApp().then(({ app }) => {
+  const auth = getAuth(app);
+  async function updateSession(user) {
+    shell.hidden = !user;
+    try {
+      if (!await syncBusinessSession(auth, user) || user) return;
+      location.replace(shell.dataset.accessUrl + location.hash);
+    } catch (error) {
+      if (auth.currentUser !== user) return;
+      if (user && error.status === 401) await signOut(auth);
+      else throw error;
+    }
+  }
+  const sync = user => { void updateSession(user).catch(error => showFeedback(error.message)); };
+  onIdTokenChanged(auth, sync);
+  window.addEventListener('online', () => sync(auth.currentUser));
+}).catch(error => showFeedback(error.message));
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const text = command.value.trim();

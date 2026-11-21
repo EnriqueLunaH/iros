@@ -87,6 +87,11 @@ body { transition: none; }
 .business-app [hidden], .landing-app [hidden] { display: none !important; }
 .business-mono { font-family: 'Business Mono', monospace; }
 
+.signin-content {
+  inline-size: min(100% - 40px, 36rem);
+  overflow-wrap: anywhere;
+}
+
 .tone-lime { background-color: var(--iros-lime); }
 .tone-blue { background-color: var(--iros-blue); }
 .tone-pink { background-color: var(--iros-pink); }

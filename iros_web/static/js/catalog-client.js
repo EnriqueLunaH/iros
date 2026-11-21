@@ -1,5 +1,5 @@
 import { language, t } from './i18n.mjs';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '@firebase/auth';
+import { getAuth, signOut, onAuthStateChanged } from '@firebase/auth';
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseContext } from './firebase-client.js';
 import { googleSignInError } from './google-sign-in-error.mjs';
@@ -55,15 +55,10 @@ export function createCatalog({ onChange, onError }) {
         notify({ ready: false, records: [], error: true }); onError(error);
       });
     }, onError);
-    document.querySelector('#catalog-login').disabled = false;
   }).catch(onError);
 
   return {
     get state() { return state; },
-    async login() {
-      if (!auth) throw new Error(t('Espera a que termine de cargar Firebase.'));
-      await signInWithPopup(auth, new GoogleAuthProvider());
-    },
     async logout() {
       if (pending.size || state.pending || state.profilePending) throw new Error(t('Espera a que se confirmen los cambios pendientes antes de cerrar sesión.'));
       await signOut(auth);

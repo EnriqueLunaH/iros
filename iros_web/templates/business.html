@@ -26,13 +26,12 @@
 {% endblock %}
 {% block body %}
 <a href="#workspace" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
-<div class="w-p100 xl-d-flex h-100dvh overflow-hidden">
+<div id="business-shell" data-access-url="{{ url_for('business_access', next=request.full_path.removesuffix('?')) }}" class="w-p100 xl-d-flex h-100dvh overflow-hidden">
 <aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Business') }}">
  <div id="admin-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
   <header class="px-lg pt-lg pb-xl reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between fsh-0"><a href="{{ url_for('index') }}" class="d-flex ai-center gap-md text-main decoration-none {{ focus }}" aria-label="IROS Business">
   {{ mark() }}
   <span><strong class="d-block fs-3xl lh-1 fw-800 tracking-tighter">IROS</strong><span class="business-mono fs-sm">BUSINESS</span></span></a><button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="xl-d-none p-sm border-0 bg-transparent text-main {{ focus }}">{{ icon('close') }}</button></header>
-  <button id="catalog-login" type="button" disabled class="m-lg px-lg py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Iniciar sesión con Google') }}</button>
   <div data-sidebar-authenticated id="sidebar-account" hidden class="seller-identity d-flex ai-center gap-sm px-lg">
    <span aria-hidden="true" class="avatar position-relative overflow-hidden d-flex ai-center jc-center w-3 h-3 rounded-full border-2 border-solid border-subtle fsh-0 business-mono fw-600">
     <span id="sidebar-account-initials"></span>

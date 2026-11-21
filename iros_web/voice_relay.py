@@ -65,17 +65,23 @@ class TokenVerifier:
         self.keys = jwt.PyJWKClient('https://firebaseappcheck.googleapis.com/v1/jwks',
                                   lifespan=21600, timeout=10)
 
+    def verify_identity(self, auth_token):
+        # Public certificates only: no service-account key or admin privileges.
+        transport = Request()
+
+        def fetch(*args, **kwargs):
+            return transport(*args, **{**kwargs, 'timeout': 10})
+
+        identity = verify_firebase_token(auth_token, fetch, audience=self.project)
+        uid = identity.get('sub')
+        if (identity.get('iss') != f'https://securetoken.google.com/{self.project}'
+                or not isinstance(uid, str) or not 0 < len(uid) <= 128):
+            raise ValueError('Invalid identity')
+        return identity
+
     def verify(self, auth_token, app_check_token):
         try:
-            # Public certificates only: no service-account key or admin privileges.
-            transport = Request()
-            def fetch(*args, **kwargs):
-                return transport(*args, **{**kwargs, 'timeout': 10})
-            identity = verify_firebase_token(auth_token, fetch, audience=self.project)
-            uid = identity.get('sub')
-            if (identity.get('iss') != f'https://securetoken.google.com/{self.project}'
-                    or not isinstance(uid, str) or not 0 < len(uid) <= 128):
-                raise ValueError('Invalid identity')
+            identity = self.verify_identity(auth_token)
         except Exception:
             raise RelayError('auth-invalid') from None
         try:
@@ -92,7 +98,7 @@ class TokenVerifier:
                 raise ValueError('Wrong app')
         except Exception:
             raise RelayError('app-check-invalid') from None
-        return uid, min(identity['exp'], attestation['exp'])
+        return identity['sub'], min(identity['exp'], attestation['exp'])
 
 
 def parse_frame(raw):

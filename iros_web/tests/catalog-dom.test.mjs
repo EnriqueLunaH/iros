@@ -11,8 +11,16 @@ import { catalogCategory } from '../static/js/catalog-domain.mjs';
 import { locale, t } from '../static/js/i18n.mjs';
 
 function page(path, filename) {
-  const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c',
-    `from app import create_app; print(create_app({'TESTING':True}).test_client().get('${path}').text)`], { encoding: 'utf8' });
+  const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c', `
+from app import create_app
+from time import time
+from unittest.mock import patch
+client = create_app({'TESTING': True, 'FIREBASE_PROJECT_ID': 'demo-catalog'}).test_client()
+claims = {'sub': 'seller', 'exp': int(time()) + 300, 'firebase': {'sign_in_provider': 'google.com'}}
+with patch('business_auth.TokenVerifier.verify_identity', return_value=claims):
+    assert client.post('/business/session', headers={'Origin': 'http://localhost', 'Authorization': 'Bearer test-token'}).status_code == 204
+print(client.get('${path}').text)
+`], { encoding: 'utf8' });
   const { window, document } = parseHTML(html);
   const media = { matches: true, addEventListener() {} };
   window.matchMedia = () => media;
@@ -32,9 +40,8 @@ function page(path, filename) {
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
 
-test('sidebar starts with sign-in only and follows sign-in and sign-out', () => {
+test('sidebar shows the current account after Firebase restores it', () => {
   const { document } = page('/business', 'static/js/business.js');
-  const login = document.querySelector('#catalog-login');
   const logout = document.querySelector('#catalog-logout');
   const logoutItem = logout.closest('li');
   const account = document.querySelector('#sidebar-account');
@@ -43,19 +50,16 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   const initials = account.querySelector('#sidebar-account-initials');
   const photo = account.querySelector('#sidebar-account-photo');
   const protectedElements = [...document.querySelectorAll('[data-sidebar-authenticated]')];
-  assert.equal(document.querySelectorAll('#catalog-login').length, 1);
-  assert.ok(document.querySelector('#admin-panel').contains(login));
+  assert.equal(document.querySelector('#catalog-login'), null);
   assert.equal(document.querySelectorAll('#catalog-logout').length, 1);
   assert.equal(document.querySelector('#admin-panel nav ul').lastElementChild, logoutItem);
   assert.equal(logoutItem.hidden, true);
-  assert.equal(login.hidden, false);
   assert.ok(protectedElements.every(element => element.hidden));
   const google = {
     providerId: 'google.com', displayName: 'Ana García',
     email: 'ana@example.test', photoURL: 'https://lh3.googleusercontent.com/example',
   };
   updateSidebarSession(document, { uid: 'owner', displayName: 'Nombre alternativo', providerData: [google] });
-  assert.equal(login.hidden, true);
   assert.equal(logoutItem.hidden, false);
   assert.equal(document.querySelector('#roni-voice-toggle').hidden, false);
   assert.ok([...document.querySelectorAll('[data-store-name]')].every(element => element.hidden && element.textContent === ''));
@@ -80,7 +84,6 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   assert.equal(photo.hidden, true);
 
   updateSidebarSession(document, null);
-  assert.equal(login.hidden, false);
   assert.equal(logoutItem.hidden, true);
   assert.ok(protectedElements.every(element => element.hidden));
   assert.equal(name.textContent, '');

@@ -1,4 +1,6 @@
 import unittest
+from time import time
+from unittest.mock import patch
 from app import create_app
 
 
@@ -17,6 +19,14 @@ class VoiceConfigTests(unittest.TestCase):
             'SECRET_KEY': 'never-expose-this',
         })
         self.client = self.app.test_client()
+
+    def sign_in(self):
+        claims = {'sub': 'seller', 'exp': int(time()) + 300, 'firebase': {'sign_in_provider': 'google.com'}}
+        with patch('business_auth.TokenVerifier.verify_identity', return_value=claims):
+            response = self.client.post('/business/session', headers={
+                'Origin': 'http://localhost', 'Authorization': 'Bearer test-token',
+            })
+        self.assertEqual(response.status_code, 204)
 
     def test_only_public_configuration_is_exposed(self):
         response = self.client.get('/business/voice-config')
@@ -53,6 +63,7 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertFalse(config('localhost')['appCheckDebug'])
 
     def test_business_settings_and_personal_render_the_copy_control(self):
+        self.sign_in()
         for path in ('/business/settings', '/personal'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
@@ -78,6 +89,7 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertIn('FIREBASE_APP_ID', self.client.get('/business/voice-config').json['missing'])
 
     def test_business_views_render_voice_controls(self):
+        self.sign_in()
         for path in ('/business', '/business/my-store', '/business/charge',
                      '/business/history', '/business/privacy', '/business/settings'):
             response = self.client.get(path)

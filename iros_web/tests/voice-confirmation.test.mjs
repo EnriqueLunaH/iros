@@ -12,7 +12,7 @@ import { webcrypto } from 'node:crypto';
 
 const product = { name: 'Americano', sku: 'CAFE', category: 'Bebidas', priceCents: 4500, stock: 20, deleted: false, revision: 1 };
 function fixture() {
-  const ids = ['catalog-login','catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','nano-source','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
+  const ids = ['catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','nano-source','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
   const { document } = parseHTML('<html><body>' + ids.map(id => `<div id="${id}"></div>`).join('') + '</body></html>');
   let handlers, resolve, reject, writes = [];
   const client = { state: { user: { uid: 'owner' }, records: [structuredClone(product)], ready: true, pending: false },

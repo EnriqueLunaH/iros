@@ -1,8 +1,3 @@
-.personal-signin {
-  inline-size: min(100% - 40px, 36rem);
-  overflow-wrap: anywhere;
-}
-
 .personal-workspace {
   display: flex;
   flex-direction: column;

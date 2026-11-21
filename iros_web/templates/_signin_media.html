@@ -1,0 +1,13 @@
+{% from '_icons.html' import icon %}
+{% from '_ui.html' import focus %}
+
+{% macro signin_media(area, source, poster) %}
+<aside id="{{ area }}-signin-media" data-signin-media aria-label="{{ t('Video de bienvenida') }}" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
+  <video aria-hidden="true" class="d-block w-p100 h-p100 object-cover" muted loop playsinline preload="none" poster="{{ url_for('static', filename=poster) }}">
+    <source src="{{ url_for('static', filename=source) }}" type="video/mp4">
+  </video>
+  <button id="{{ area }}-video-toggle" data-signin-video-toggle type="button" hidden class="position-absolute inset-b-lg inset-e-lg d-inline-flex ai-center gap-sm px-md py-sm bg-base border-2 border-solid border-subtle rounded-lg text-main fs-sm fw-600 cursor-pointer {{ focus }}">
+    <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>{{ t('Reproducir video') }}</span>
+  </button>
+</aside>
+{% endmacro %}

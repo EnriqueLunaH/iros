@@ -1,8 +1,8 @@
 import { t } from './i18n.mjs';
-import { initializeApp } from '@firebase/app';
 import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from '@firebase/app-check';
 import { getAI, GoogleAIBackend } from '@firebase/ai';
 import { showDebugRegistration, showLanDebugToken } from './app-check-debug.mjs';
+import { getFirebaseApp } from './firebase-app.js';
 
 let contextPromise;
 export function getFirebaseContext() {
@@ -10,11 +10,8 @@ export function getFirebaseContext() {
   return contextPromise;
 }
 async function loadContext() {
-  const response = await fetch('/business/voice-config', { cache: 'no-store' });
-  if (!response.ok) throw new Error(t('No se pudo cargar la configuración de Firebase.'));
-  const config = await response.json();
+  const { app, config } = await getFirebaseApp();
   if (config.missing.length) throw new Error(t('Falta configurar {0} en el servidor.', config.missing.join(', ')));
-  const app = initializeApp(config.firebase, 'iros-business-voice');
   let provider;
   if (config.appCheckDebugLan) {
     self.FIREBASE_APPCHECK_DEBUG_TOKEN = await showLanDebugToken(config.firebase.appId);

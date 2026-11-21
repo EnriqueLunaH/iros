@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
 from werkzeug.middleware.proxy_fix import ProxyFix
+from business_auth import BUSINESS_EXTRA_PAGES, register_business_auth
 from business_demo import dashboard_data
 from i18n import LANGUAGE_COOKIE, SUPPORTED_LANGUAGES, current_language, template_locale, translate
 from voice_relay import register_voice_relay
@@ -23,6 +24,7 @@ PRIVATE_LAN_NETWORKS = tuple(IPv4Network(network) for network in (
 def create_app(test_config=None):
     app = Flask(__name__)
     load_dotenv(Path(__file__).with_name(".env"))
+    app.config['SECRET_KEY'] = os.getenv('IROS_SESSION_SECRET')
     # Only these public Firebase web settings may reach the browser.
     for key in ("FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID",
                 "FIREBASE_APP_ID", "FIREBASE_APP_CHECK_SITE_KEY",
@@ -41,6 +43,7 @@ def create_app(test_config=None):
     app.context_processor(template_locale)
     register_voice_relay(app)
     register_payments(app)
+    register_business_auth(app)
 
     @app.after_request
     def localized_page_headers(response):
@@ -116,13 +119,9 @@ def create_app(test_config=None):
 
     @app.get("/business/<page>")
     def business_extra(page):
-        if page not in {"charge", "privacy", "settings"}:
+        if page not in BUSINESS_EXTRA_PAGES:
             abort(404)
         return render_template("business.html", section=page, **dashboard_data())
-
-    @app.get("/business/access")
-    def business_access():
-        return redirect(url_for("business_overview"))
 
     @app.get("/personal/access")
     @app.get("/personal")

@@ -6,7 +6,6 @@ export function updateSidebarSession(document, user) {
   document.querySelectorAll('[data-sidebar-authenticated]').forEach(element => {
     element.hidden = !authenticated;
   });
-  document.querySelector('#catalog-login').hidden = authenticated;
 
   const account = document.querySelector('#sidebar-account');
   if (!account) return;

@@ -294,10 +294,13 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/payments/history/sales').status_code, 401)
         self.app.config['STRIPE_SECRET_KEY'] = ''
         self.assertEqual(self.request('/orders', {'items': []}).status_code, 503)
-        for path in ('/personal', '/personal/access', '/business/charge', '/business/history', '/payments/connect/return'):
+        for path in ('/personal', '/personal/access', '/payments/connect/return'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
-        self.assertNotIn(b'Simular aprobado', self.client.get('/business/charge').data)
+        for path in ('/business/charge', '/business/history'):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response.location.startswith('/business/access?'))
         self.assertNotIn(b'sk_test_fixture', self.client.get('/business/voice-config').data)
         self.assertNotIn(b'whsec_fixture', self.client.get('/personal').data)
 

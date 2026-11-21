@@ -1,4 +1,6 @@
 import unittest
+from time import time
+from unittest.mock import patch
 
 from app import create_app
 from i18n import LANGUAGE_COOKIE
@@ -7,7 +9,7 @@ from voice_relay import setup_message
 
 class LocaleTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app({'TESTING': True})
+        self.app = create_app({'TESTING': True, 'FIREBASE_PROJECT_ID': 'demo-locale'})
         self.client = self.app.test_client()
 
     def test_language_switch_persists_across_web_views(self):
@@ -31,6 +33,15 @@ class LocaleTests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 303)
         self.assertEqual(response.location, '/business/settings#language-title')
+        access = self.client.get('/business/access')
+        self.assertEqual(access.headers['Content-Language'], 'en')
+        self.assertIn('Sign in with Google', access.text)
+        claims = {'sub': 'seller', 'exp': int(time()) + 300, 'firebase': {'sign_in_provider': 'google.com'}}
+        with patch('business_auth.TokenVerifier.verify_identity', return_value=claims):
+            response = self.client.post('/business/session', headers={
+                'Origin': 'http://localhost', 'Authorization': 'Bearer test-token',
+            })
+        self.assertEqual(response.status_code, 204)
         for path, (_, english) in routes.items():
             with self.subTest(path=path):
                 page = self.client.get(path)

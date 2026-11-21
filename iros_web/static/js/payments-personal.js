@@ -1,12 +1,13 @@
 import { language, locale, t } from './i18n.mjs';
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signOut } from '@firebase/auth';
+import { getAuth, onAuthStateChanged, onIdTokenChanged, GoogleAuthProvider, signInWithPopup, signOut } from '@firebase/auth';
 import { getFirebaseContext } from './firebase-client.js';
 import { googleSignInError } from './google-sign-in-error.mjs';
+import { syncBusinessSession } from './business-session.mjs';
 import { paymentRequest, paymentMoney, renderPaymentHistory } from './payment-client.js';
 import { createRoniToast } from './roni-toast.js';
 import jsQR from 'jsqr';
 import { paymentLink } from './payment-link.mjs';
-import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
+import { initSignInVideo } from './signin-video.mjs';
 
 const $ = selector => document.querySelector(selector);
 const toast = createRoniToast($('#payment-toast'), $('#payment-toast-message'), $('#payment-toast-close'));
@@ -50,40 +51,7 @@ const signInPrompt = isConnect ? t('Inicia sesión con tu cuenta de Business par
   : t('Accede a tu perfil Personal para consultar tus compras y pagar con QR.');
 const error = exception => { status.textContent = exception.message; };
 
-const signInMedia = $('#personal-signin-media');
-let syncSignInVideo;
-if (signInMedia) {
-  const video = signInMedia.querySelector('video');
-  const toggle = $('#personal-video-toggle');
-  const desktop = matchMedia(`(min-width: ${BREAKPOINTS.lg})`);
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let playbackRequested;
-
-  function updateVideoToggle() {
-    toggle.querySelector('[data-video-play-icon]').hidden = !video.paused;
-    toggle.querySelector('[data-video-pause-icon]').hidden = video.paused;
-    toggle.querySelector('[data-video-action]').textContent = video.paused ? t('Reproducir video') : t('Pausar video');
-  }
-
-  syncSignInVideo = () => {
-    const shouldPlay = playbackRequested ?? (desktop.matches && !reducedMotion.matches);
-    if (shouldPlay && !access.hidden && !document.hidden) {
-      // The poster remains available if the browser blocks autoplay.
-      void video.play().catch(updateVideoToggle);
-    } else {
-      video.pause();
-    }
-  };
-  for (const event of ['play', 'pause']) video.addEventListener(event, updateVideoToggle);
-  toggle.addEventListener('click', () => { playbackRequested = video.paused; syncSignInVideo(); });
-  desktop.addEventListener('change', syncSignInVideo);
-  reducedMotion.addEventListener('change', () => { playbackRequested = undefined; syncSignInVideo(); });
-  document.addEventListener('visibilitychange', syncSignInVideo);
-  window.addEventListener('pagehide', () => video.pause());
-  window.addEventListener('pageshow', syncSignInVideo);
-  toggle.hidden = false;
-  syncSignInVideo();
-}
+const syncSignInVideo = initSignInVideo(access);
 
 async function readPayment(path) {
   const controller = new AbortController();
@@ -381,6 +349,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stopC
 getFirebaseContext().then(({ app }) => {
   auth = getAuth(app);
   auth.languageCode = language;
+  const syncSession = user => {
+    void syncBusinessSession(auth, user).catch(() => { /* Business can restore its session on access. */ });
+  };
+  onIdTokenChanged(auth, syncSession);
+  window.addEventListener('online', () => syncSession(auth.currentUser));
   onAuthStateChanged(auth, async user => {
     const version = ++sessionVersion;
     stopCamera();

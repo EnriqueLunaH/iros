@@ -1,5 +1,8 @@
 {
   "templates": {
+    "Ir a Personal": "Go to Personal",
+    "Accede a tu tienda con tu cuenta de Google.": "Access your store with your Google account.",
+    "Comprobando tu sesión…": "Checking your session…",
     "Acciones": "Actions",
     "Buscar por nombre, categoría o SKU": "Search by name, category, or SKU",
     "Buscar productos": "Search products",
@@ -340,6 +343,9 @@
     "Última compra": "Latest purchase"
   },
   "browser": {
+    "Comprobando tu sesión…": "Checking your session…",
+    "No se pudo iniciar sesión en Business. Vuelve a intentarlo.": "Could not sign in to Business. Try again.",
+    "No se pudo actualizar la sesión de Business. Vuelve a intentarlo.": "Could not update your Business session. Try again.",
     "1 producto": "1 product",
     "{0} productos": "{0} products",
     "Aún no hay productos.": "There are no products yet.",

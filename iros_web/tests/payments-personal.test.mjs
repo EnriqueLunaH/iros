@@ -24,7 +24,9 @@ with app.test_request_context():
     print(json.dumps({section: render_template('personal.html', section=section, order_id='${orderId}' if section == 'order' else '')
                       for section in ('overview', 'scan', 'purchases', 'payment-methods', 'order', 'connect')}))
 `], { encoding: 'utf8' }));
-const source = readFileSync('static/js/payments-personal.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
+const source = ['signin-video.mjs', 'payments-personal.js'].map(file =>
+  readFileSync(`static/js/${file}`, 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export function', 'function')
+).join('\n');
 
 async function personalPage(paymentRequest, { section = 'order', signedIn = true, signInWithPopup, search = '' } = {}) {
   const { window, document } = parseHTML(html[section]);
@@ -52,6 +54,7 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
     window, document, AbortController, URLSearchParams, language, locale, t, paymentLink, paymentRequest,
     paymentMoney: cents => `$${cents / 100}`, renderPaymentHistory() {}, createRoniToast: () => () => {},
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
+    onIdTokenChanged() {},
     GoogleAuthProvider: class {}, googleSignInError, signInWithPopup,
     location: { origin, search, pathname: '/personal/' + section, assign: path => navigations.push(path) },
     history: { replaceState: (...args) => historyChanges.push(args.at(-1)) },
