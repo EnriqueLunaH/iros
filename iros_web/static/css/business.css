@@ -10,11 +10,16 @@
 .reference-divider-end {border-inline-end-width:3px;}
 .seller-brand {padding-block-end:20px;}
 .seller-identity {padding-block:20px;}
+.seller-account-details {overflow-wrap:anywhere;}
+#sidebar-account-photo {object-fit:cover;}
 .seller-address {font-size:11px;}
 .metric-value {font-size:54px;}
 .seller-topbar {min-height:94px;}
 :where([data-color-scheme='dark']) .seller-topbar {background-color:#201e1a;}
-.seller-command {max-width:700px;box-shadow:5px 5px 0 var(--iros-shadow);}
+.roni-composer {max-width:700px;}
+.seller-command {box-shadow:5px 5px 0 var(--iros-shadow);}
+.seller-store-topbar {gap:.75rem;}
+.seller-store-topbar .seller-command {box-shadow:3px 3px 0 var(--iros-shadow);}
 .seller-content {max-width:1424px;}
 .seller-card {border-radius:28px;box-shadow:8px 8px 0 var(--iros-shadow);}
 .overview-block {min-height:480px;}
@@ -36,9 +41,21 @@
 .chart-bar:last-of-type {fill:var(--iros-lime);}
 .language-selected {box-shadow:4px 4px 0 var(--iros-shadow);}
 .store-action {box-shadow:5px 5px 0 var(--iros-shadow);}
-.store-kicker {box-shadow:2px 2px 0 var(--iros-shadow);}
+.store-name-input {flex-basis:16rem;max-width:28rem;}
+.store-name-editor {max-width:42rem;box-shadow:4px 4px 0 var(--iros-shadow);}
+.store-name-display {overflow-wrap:anywhere;max-width:100%;}
+#edit-store-name:not(:disabled):hover {background-color:rgb(var(--bg-base));text-decoration:underline;}
+#edit-store-name:disabled {opacity:.55;cursor:default;}
+.store-notice {width:fit-content;background-color:rgb(var(--bg-base));padding-inline:.25rem;}
+.catalog-search-field {width:min(100%, 24rem);border:2px solid rgb(var(--border-subtle));}
 .catalog-table {border-collapse:collapse;min-width:768px;}
+.catalog-empty-panel {border:2px solid rgb(var(--border-subtle));box-shadow:4px 4px 0 var(--iros-shadow);}
+.catalog-scroll:focus-visible {outline:2px solid rgb(var(--primary-base));outline-offset:-3px;}
+.catalog-product {min-width:14rem;overflow-wrap:anywhere;}
+.catalog-category {max-width:15rem;overflow-wrap:anywhere;}
+.catalog-row button:disabled {opacity:.45;cursor:default;}
 :where([data-color-scheme='dark']) .catalog-row {border-color:rgb(var(--border-subtle) / .15);}
+@media (max-width:39.99rem) {.seller-store-topbar {padding-inline:1rem;}}
 :where([data-color-scheme='dark']) [data-charge-step].tone-lime {background-color:var(--iros-lime);}
 :where([data-color-scheme='dark']) [data-charge-step].tone-lime > .text-inverse {
   background-color: rgb(var(--text-inverse));

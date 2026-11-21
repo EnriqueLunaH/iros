@@ -1,0 +1,15 @@
+<section id="nano-result" hidden tabindex="-1" class="mb-2xl p-lg rounded-xl border-2 border-solid border-subtle bg-white {{ focus }}" aria-labelledby="nano-proposal-title">
+ <div class="d-flex fwx-wrap ai-center jc-between gap-sm">
+  <p id="nano-proposal-label" class="business-mono m-0 fs-sm">{{ t('PROPUESTA · SIN APLICAR') }}</p>
+  <p id="nano-source" class="m-0 fs-sm text-muted"></p>
+ </div>
+ <h2 id="nano-proposal-title" class="m-0 mt-sm fs-xl fw-600"></h2>
+ <p id="nano-proposal-request" class="m-0 mt-sm fs-sm text-muted"></p>
+ <dl id="nano-proposal-fields"></dl>
+ <p id="nano-proposal-note" role="status" class="m-0 fs-sm"></p>
+ <div id="nano-changes" class="mt-md fs-sm"></div>
+ <div class="d-flex fwx-wrap gap-md mt-md">
+  <button id="nano-apply" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Confirmar cambio') }}</button>
+  <button id="nano-dismiss" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer {{ focus }}">{{ t('Descartar') }}</button>
+ </div>
+</section>

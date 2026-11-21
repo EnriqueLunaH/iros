@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
 import { initProductEditor } from '../static/js/product-editor.mjs';
 import { catalogCategory } from '../static/js/catalog-domain.mjs';
-import { t } from '../static/js/i18n.mjs';
+import { locale, t } from '../static/js/i18n.mjs';
 
 function page(path, filename) {
   const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c',
@@ -22,8 +22,8 @@ function page(path, filename) {
   const context = vm.createContext({ window, document, MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent, matchMedia: () => media, console, setTimeout, clearTimeout,
     setInterval(callback) { intervals.push(callback); return intervals.length; }, clearInterval() {},
-    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 }, updateSidebarSession,
-    catalogCategory, t });
+    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 },
+    catalogCategory, locale, t });
   let code = readFileSync(filename, 'utf8');
   code = code.replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(code, context, { filename });
@@ -37,6 +37,11 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   const login = document.querySelector('#catalog-login');
   const logout = document.querySelector('#catalog-logout');
   const logoutItem = logout.closest('li');
+  const account = document.querySelector('#sidebar-account');
+  const name = account.querySelector('#sidebar-account-name');
+  const email = account.querySelector('#sidebar-account-email');
+  const initials = account.querySelector('#sidebar-account-initials');
+  const photo = account.querySelector('#sidebar-account-photo');
   const protectedElements = [...document.querySelectorAll('[data-sidebar-authenticated]')];
   assert.equal(document.querySelectorAll('#catalog-login').length, 1);
   assert.ok(document.querySelector('#admin-panel').contains(login));
@@ -45,19 +50,41 @@ test('sidebar starts with sign-in only and follows sign-in and sign-out', () => 
   assert.equal(logoutItem.hidden, true);
   assert.equal(login.hidden, false);
   assert.ok(protectedElements.every(element => element.hidden));
-  updateSidebarSession(document, true);
+  const google = {
+    providerId: 'google.com', displayName: 'Ana García',
+    email: 'ana@example.test', photoURL: 'https://lh3.googleusercontent.com/example',
+  };
+  updateSidebarSession(document, { uid: 'owner', displayName: 'Nombre alternativo', providerData: [google] });
   assert.equal(login.hidden, true);
   assert.equal(logoutItem.hidden, false);
-  assert.equal(document.querySelector('[data-sidebar-store]').hidden, true);
   assert.equal(document.querySelector('#roni-voice-toggle').hidden, false);
   assert.ok([...document.querySelectorAll('[data-store-name]')].every(element => element.hidden && element.textContent === ''));
-  document.body.dataset.configuredStoreName = 'Mi tienda nueva';
-  updateSidebarSession(document, true);
   assert.ok(protectedElements.every(element => !element.hidden));
-  updateSidebarSession(document, false);
+  assert.equal(name.parentElement, email.parentElement);
+  assert.equal(name.textContent, google.displayName);
+  assert.equal(email.textContent, google.email);
+  assert.equal(email.hidden, false);
+  assert.equal(initials.textContent, 'AG');
+  assert.equal(photo.getAttribute('src'), google.photoURL);
+  assert.equal(photo.hidden, true);
+  Object.defineProperty(photo, 'naturalWidth', { value: 96 });
+  photo.onload();
+  assert.equal(photo.hidden, false);
+
+  updateSidebarSession(document, { uid: 'other', displayName: 'Leo Ruiz' });
+  assert.equal(name.textContent, 'Leo Ruiz');
+  assert.equal(initials.textContent, 'LR');
+  assert.equal(email.textContent, '');
+  assert.equal(email.hidden, true);
+  assert.equal(photo.hasAttribute('src'), false);
+  assert.equal(photo.hidden, true);
+
+  updateSidebarSession(document, null);
   assert.equal(login.hidden, false);
   assert.equal(logoutItem.hidden, true);
   assert.ok(protectedElements.every(element => element.hidden));
+  assert.equal(name.textContent, '');
+  assert.equal(initials.textContent, '');
 });
 
 test('Business HTML has an empty catalog and no sample store, sales or activity', () => {
@@ -86,15 +113,37 @@ test('overview replaces demo products and metrics with the authenticated snapsho
 
 test('store renders current rows, handles searches and prepares instructions for new products', () => {
   const { document, snapshot } = page('/business/my-store', 'static/js/business.js');
-  snapshot([coffee, { ...coffee, sku: 'TE', name: 'Té verde', stock: 3 }]);
-  assert.equal(document.querySelectorAll('[data-catalog-row]').length, 2);
-  assert.match(document.querySelector('#catalog-body').textContent, /SKU REAL/);
+  assert.ok(document.querySelector('#store-name-editor #store-name-form'));
+  assert.equal(document.querySelector('#store-name-editor').hidden, true);
+  assert.equal(document.querySelector('#catalog-create').hidden, true);
+  assert.equal(document.querySelector('#catalog-empty').hidden, true);
+  snapshot([]);
+  assert.match(document.querySelector('#catalog-empty').textContent, /Aún no hay productos/);
+  snapshot([coffee, { ...coffee, sku: 'TE', name: 'Té verde', stock: 3 },
+    { ...coffee, sku: 'ES', name: 'Espresso', _pending: true }]);
+  const rows = [...document.querySelectorAll('[data-catalog-row]')];
+  assert.equal(rows.length, 3);
+  assert.deepEqual([...document.querySelectorAll('.catalog-table thead th')].map(heading => heading.textContent),
+    ['PRODUCTO', 'CATEGORÍA', 'PRECIO', 'STOCK', 'ESTADO', 'ACCIONES']);
+  assert.equal(rows[0].querySelector('.product-letter').textContent, 'C');
+  assert.equal(rows[0].querySelector('[data-catalog-sku]').textContent, 'SKU REAL');
+  assert.equal(rows[0].querySelector('[data-product-status]').textContent, 'Disponible');
+  assert.ok(rows[0].querySelector('[data-product-status]').classList.contains('tone-lime'));
+  assert.equal(rows[1].querySelector('[data-product-status]').textContent, 'Reponer');
+  assert.ok(rows[1].querySelector('[data-product-status]').classList.contains('tone-coral'));
+  assert.equal(rows[2].querySelector('[data-product-status]').textContent, 'Pendiente');
+  document.querySelector('#catalog-create').click();
+  assert.equal(document.querySelector('#roni-command').value, 'Crear un producto');
   document.querySelector('[data-catalog-action="delete"][data-product="1"]').click();
   assert.match(document.querySelector('#roni-command').value, /Té verde \(SKU TE\)/);
-  const search = document.querySelector('#catalog-search'); search.value = 'inexistente';
+  const search = document.querySelector('#catalog-search'); search.value = 'REAL';
   search.dispatchEvent(new document.defaultView.Event('input'));
-  assert.equal(document.querySelector('#catalog-count').textContent, '0 PRODUCTOS');
+  assert.equal(document.querySelector('#catalog-count').textContent, '1 producto');
+  search.value = 'inexistente';
+  search.dispatchEvent(new document.defaultView.Event('input'));
+  assert.equal(document.querySelector('#catalog-list').hidden, true);
   assert.equal(document.querySelector('#catalog-empty').hidden, false);
+  assert.match(document.querySelector('#catalog-empty').textContent, /coincidan con tu búsqueda/);
 });
 
 function productEditor() {

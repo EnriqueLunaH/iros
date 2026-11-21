@@ -78,7 +78,8 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertIn('FIREBASE_APP_ID', self.client.get('/business/voice-config').json['missing'])
 
     def test_business_views_render_voice_controls(self):
-        for path in ('/business', '/business/my-store', '/business/charge', '/business/settings'):
+        for path in ('/business', '/business/my-store', '/business/charge',
+                     '/business/history', '/business/privacy', '/business/settings'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertIn('id="roni-voice-toggle"', response.text)
@@ -87,8 +88,11 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertIn('Bar Loader de Lemon Studio', response.text)
             self.assertNotIn('class="voice-bars', response.text)
             self.assertIn('vendor/roni-voice.js', response.text)
-            self.assertIn('id="nano-mode"', response.text)
-            self.assertIn('id="nano-prepare"', response.text)
+            self.assertIn('/business/settings#roni-settings', response.text)
+            self.assertIn('id="nano-result" hidden', response.text)
+            for control in ('nano-mode', 'nano-prepare'):
+                self.assertEqual(f'id="{control}"' in response.text, path == '/business/settings')
+            self.assertEqual('id="catalog-account-status"' in response.text, path == '/business/my-store')
             self.assertNotIn('id="roni-command-target"', response.text)
 
 

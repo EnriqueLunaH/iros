@@ -1,6 +1,5 @@
-import { t } from './i18n.mjs';
+import { locale, t } from './i18n.mjs';
 import { catalogCategory } from './catalog-domain.mjs';
-import { updateSidebarSession } from './sidebar-session.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 
@@ -30,19 +29,27 @@ const overviewTemplate = document.querySelector('#overview-product-template')?.c
 const catalogBody = document.querySelector('#catalog-body');
 const catalogTemplate = document.querySelector('#catalog-row-template')?.content.querySelector('[data-catalog-row]')?.cloneNode(true);
 const catalogEmpty = document.querySelector('#catalog-empty');
+const catalogList = document.querySelector('#catalog-list');
+const catalogCount = document.querySelector('#catalog-count');
+const catalogSearch = document.querySelector('#catalog-search');
+const catalogTools = document.querySelector('#catalog-tools');
+const catalogCreate = document.querySelector('#catalog-create');
+const catalogAccountStatus = document.querySelector('#catalog-account-status');
+const priceFormat = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' });
+const stockFormat = new Intl.NumberFormat(locale);
 let catalogReady = false;
 function bindProductControls(element, product, index) {
   element.querySelectorAll('[data-product]').forEach(control => { control.dataset.product = index; });
-  element.querySelectorAll('[data-stock]').forEach(label => { label.dataset.stock = index; label.textContent = product.stock; });
+  element.querySelectorAll('[data-stock]').forEach(label => { label.dataset.stock = index; label.textContent = stockFormat.format(product.stock); });
   element.querySelectorAll('[data-stock-delta]').forEach(control => {
     control.disabled = !catalogReady || product._pending || (control.dataset.stockDelta === '-1' && product.stock === 0) || (control.dataset.stockDelta === '1' && product.stock >= 1000000);
     control.setAttribute('aria-label', `${control.dataset.stockDelta === '1' ? t('Sumar') : t('Restar')} ${product.name}`);
   });
-  element.querySelectorAll('[data-product-status]').forEach(badge => {
-    badge.dataset.productStatus = index;
+  element.querySelectorAll('[data-product-status]').forEach(status => {
     const low = product.stock <= 5;
-    badge.textContent = product._pending ? t('Pendiente') : low ? t('Reponer') : t('Disponible');
-    badge.classList.toggle('tone-coral', low); badge.classList.toggle('tone-lime', !low);
+    status.textContent = product._pending ? t('Pendiente') : low ? t('Reponer') : t('Disponible');
+    status.classList.toggle('tone-coral', !product._pending && low);
+    status.classList.toggle('tone-lime', !product._pending && !low);
   });
 }
 function renderCatalog() {
@@ -63,16 +70,19 @@ function renderCatalog() {
     catalogBody.replaceChildren();
     products.forEach((product, index) => {
       const row = catalogTemplate.cloneNode(true); row.dataset.product = index;
-      row.querySelector('.product-letter').textContent = product.name[0];
-      row.querySelector('th .fw-600').textContent = product.name;
-      row.querySelector('th .business-mono').textContent = `SKU ${product.sku}`;
-      row.children[1].querySelector('span').textContent = catalogCategory(product.category);
-      row.children[2].textContent = `$${product.price.toFixed(2)}`;
+      row.querySelector('.product-letter').textContent = Array.from(product.name)[0];
+      row.querySelector('[data-catalog-name]').textContent = product.name;
+      row.querySelector('[data-catalog-sku]').textContent = `SKU ${product.sku}`;
+      row.querySelector('[data-catalog-category]').textContent = catalogCategory(product.category);
+      row.querySelector('[data-catalog-price]').textContent = priceFormat.format(product.price);
       bindProductControls(row, product, index);
+      row.querySelector('[data-stock]').classList.toggle('text-danger', product.stock <= 5);
       row.querySelectorAll('[data-catalog-action]').forEach(button => button.setAttribute('aria-label', `${button.dataset.catalogAction === 'edit' ? t('Editar') : t('Eliminar')} ${product.name}`));
       catalogBody.append(row);
     });
-    catalogBody.append(catalogEmpty);
+    catalogCreate.hidden = !catalogReady && document.body.dataset.authenticated !== 'true';
+    catalogTools.hidden = !products.length;
+    if (!products.length) catalogSearch.value = '';
     filterCatalog();
   }
   for (const [id, value] of [['metric-products', products.length], ['metric-units', products.reduce((sum,p) => sum+p.stock,0)], ['metric-low',products.filter(p=>p.stock<=5).length]]) {
@@ -80,16 +90,21 @@ function renderCatalog() {
   }
 }
 function filterCatalog() {
-  const search = document.querySelector('#catalog-search'); if (!search) return;
-  const query = normalize(search.value); let count = 0;
+  const query = normalize(catalogSearch.value); let count = 0;
   document.querySelectorAll('[data-catalog-row]').forEach(row => {
     const product = products[Number(row.dataset.product)];
     row.hidden = !normalize(`${product.name} ${product.category} ${product.sku}`).includes(query) &&
       !normalize(`${product.name} ${catalogCategory(product.category)} ${product.sku}`).includes(query);
     if (!row.hidden) count++;
   });
-  document.querySelector('#catalog-count').textContent = `${count} ${count === 1 ? t('PRODUCTO') : t('PRODUCTOS')}`;
-  catalogEmpty.hidden = count !== 0;
+  const countMessage = !count ? '' : count === 1 ? t('1 producto') : t('{0} productos', count);
+  if (catalogCount.textContent !== countMessage) catalogCount.textContent = countMessage;
+  catalogCount.hidden = !countMessage;
+  catalogList.hidden = !count;
+  const emptyMessage = count ? '' : query ? t('No hay productos que coincidan con tu búsqueda.') :
+    catalogReady && catalogAccountStatus.hidden ? t('Aún no hay productos.') : '';
+  if (catalogEmpty.textContent !== emptyMessage) catalogEmpty.textContent = emptyMessage;
+  catalogEmpty.hidden = !emptyMessage;
 }
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
 document.addEventListener('iros:catalog', event => {
@@ -108,13 +123,8 @@ const command=document.querySelector('#roni-command');
 document.addEventListener('keydown',event=>{
   if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();command.focus();}
 });
-const storeName=document.querySelector('#store-name');
-if (storeName) {
-  document.querySelector('#create-with-roni').addEventListener('click',()=>{
-    command.value=t('Crear un producto');command.focus();
-  });
-
-  // Editing opens the product form; other actions still use Nano.
+if (catalogBody) {
+  // Editing opens the product form. Creation and deletion start in the Roni composer.
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-catalog-action]'); if (!button) return;
     const action = button.dataset.catalogAction;
@@ -124,9 +134,9 @@ if (storeName) {
       return;
     }
     command.value = action === 'create' ? t('Crear un producto') :
-      t('{0} el producto {1} (SKU {2})', action === 'edit' ? t('Editar') : t('Eliminar'), product.name, product.sku);
+      t('{0} el producto {1} (SKU {2})', t('Eliminar'), product.name, product.sku);
     command.focus();
     document.querySelector('#catalog-status').textContent = t('Completa y envía la instrucción. Revisa la propuesta antes de confirmar.');
   });
-  document.querySelector('#catalog-search').addEventListener('input', filterCatalog);
+  catalogSearch.addEventListener('input', filterCatalog);
 }

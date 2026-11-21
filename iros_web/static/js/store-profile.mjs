@@ -1,5 +1,4 @@
 import { t } from './i18n.mjs';
-import { updateSidebarSession } from './sidebar-session.mjs';
 
 export function storeName(value) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 80 || /[\u0000-\u001f\u007f]/.test(value)) {
@@ -9,54 +8,112 @@ export function storeName(value) {
 }
 
 export function profileView(document, save, feedback) {
-  const input = document.querySelector('#store-name-form') ? document.querySelector('#store-name') : null;
+  const form = document.querySelector('#store-name-form');
+  const input = form?.querySelector('#store-name');
   const button = document.querySelector('#save-store-name');
   const status = document.querySelector('#store-name-status');
-  let state, owner, saved = '', dirty = false, saving = false, version = 0;
-  function controls() {
+  const summary = document.querySelector('#store-name-summary');
+  const editor = document.querySelector('#store-name-editor');
+  const editButton = document.querySelector('#edit-store-name');
+  const cancel = document.querySelector('#cancel-store-name');
+  const label = document.querySelector('#store-name-label');
+  const storeLabels = document.querySelectorAll('[data-store-name]');
+  let state, owner, saved = '', notice = '', version = 0;
+  let known = false, dirty = false, saving = false, editing = false;
+
+  function render() {
+    for (const storeLabel of storeLabels) {
+      storeLabel.textContent = saved;
+      storeLabel.hidden = !saved;
+    }
     if (!input) return;
-    input.disabled = !state?.user || !state.profileReady || saving || !!state.profilePending;
+    const enabled = !!state?.user && state.profileReady && !state.profilePending && !saving;
+    if (editor) {
+      const open = !!state?.user && (editing || saving || (known && !saved));
+      summary.hidden = !saved;
+      editor.hidden = !open;
+      editButton.disabled = !enabled;
+      editButton.setAttribute('aria-expanded', String(open));
+      cancel.hidden = !saved;
+      cancel.disabled = saving;
+      label.textContent = saved ? t('Nombre de la tienda') : t('Ponle nombre a tu tienda');
+    }
+    input.disabled = !enabled;
     button.disabled = input.disabled || !input.value.trim() || input.value.trim() === saved;
     button.classList.toggle('opacity-50', button.disabled);
     button.classList.toggle('cursor-not-allowed', button.disabled);
     button.classList.toggle('cursor-pointer', !button.disabled);
+    const message = notice || (saving || state?.profilePending ? t('Guardando el nombre…') :
+      !state?.user ? (editor ? '' : t('Inicia sesión para guardar el perfil de tu tienda.')) :
+      state.profileError ? t('No se pudo cargar el perfil de la tienda.') :
+      !state.profileReady ? t('Cargando el nombre de la tienda…') : '');
+    if (status.textContent !== message) status.textContent = message;
+    status.hidden = !message;
   }
-  input?.addEventListener('input', () => { dirty = true; input.setCustomValidity(''); controls(); });
-  document.querySelector('#store-name-form')?.addEventListener('submit', event => {
+  function changeEditing(open) {
+    editing = open;
+    dirty = false;
+    notice = '';
+    input.value = saved;
+    input.setCustomValidity('');
+    render();
+    (open ? input : editButton).focus();
+  }
+  editButton?.addEventListener('click', () => changeEditing(!editing));
+  cancel?.addEventListener('click', () => changeEditing(false));
+  input?.addEventListener('input', () => {
+    dirty = true;
+    notice = '';
+    input.setCustomValidity('');
+    render();
+  });
+  form?.addEventListener('submit', event => {
     event.preventDefault();
-    if (input.disabled || saving) return;
+    if (button.disabled) return;
     let queued;
     try { queued = save(storeName(input.value)); }
-    catch (error) { status.textContent = error.message; input.setCustomValidity(error.message); input.reportValidity?.(); return; }
+    catch (error) {
+      notice = error.message;
+      render();
+      return;
+    }
     const current = version;
-    saving = true; status.textContent = t('Guardando el nombre… Pendiente de confirmar en Firestore.'); controls();
+    const returnFocus = editor?.contains(document.activeElement);
+    saving = true;
+    notice = '';
+    render();
     queued.ack.then(() => {
       if (current !== version || !queued.isCurrent()) return;
-      dirty = false; status.textContent = t('Nombre de la tienda guardado.'); feedback(t('Nombre de la tienda guardado.'));
+      editing = dirty = false;
+      input.value = saved || input.value;
+      feedback(t('Nombre de la tienda guardado.'));
     }).catch(() => {
       if (current !== version || !queued.isCurrent()) return;
-      status.textContent = t('No se guardó el nombre. Revisa la conexión o vuelve a cargar si el perfil cambió en otra pestaña.');
-      feedback(status.textContent);
-    }).finally(() => { if (current === version) { saving = false; controls(); } });
+      notice = t('No se guardó el nombre. Revisa la conexión o vuelve a cargar si el perfil cambió en otra pestaña.');
+      if (editor) editing = true;
+    }).finally(() => {
+      if (current !== version) return;
+      saving = false;
+      render();
+      if (returnFocus && editor.hidden && (document.activeElement === document.body || editor.contains(document.activeElement))) {
+        editButton.focus();
+      }
+    });
   });
   return { update(next) {
     state = next;
     if (owner !== state.user?.uid) {
-      owner = state.user?.uid; version++; dirty = false; saving = false; saved = '';
+      owner = state.user?.uid;
+      version++;
+      known = dirty = saving = editing = false;
+      saved = notice = '';
       if (input) { input.value = ''; input.setCustomValidity(''); }
     }
-    // Never present a pending local write as an already persisted identity.
-    if (!state.profilePending) {
-      const name = state.user && state.profileReady ? state.profile?.name || '' : '';
-      if (name !== saved || !dirty) { if (input && !dirty) input.value = name; saved = name; }
-      document.body.dataset.configuredStoreName = name;
-      const avatar = document.querySelector('.avatar');
-      if (avatar) avatar.textContent = name.split(/\s+/).filter(Boolean).slice(0,2).map(word => word[0]).join('').toUpperCase();
+    if (state.user && state.profileReady && !state.profilePending) {
+      known = true;
+      saved = state.profile?.name || '';
+      if (input && !dirty) input.value = saved;
     }
-    updateSidebarSession(document, !!state.user);
-    if (status && !saving) status.textContent = !state.user ? t('Inicia sesión para guardar el perfil de tu tienda.') :
-      state.profileError ? t('No se pudo cargar el perfil de la tienda.') : !state.profileReady ? t('Cargando el perfil…') :
-      state.profilePending ? t('Nombre pendiente de confirmar en Firestore.') : saved ? t('Perfil sincronizado con Firestore.') : t('Tu tienda aún no tiene nombre. Añádelo para guardar su perfil.');
-    controls();
+    render();
   } };
 }

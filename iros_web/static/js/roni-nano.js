@@ -5,48 +5,85 @@ import { getFirebaseContext } from './firebase-client.js';
 const fields = { name: t('Nombre'), newName: t('Nuevo nombre'), sku: 'SKU', category: t('Categoría'), price: t('Precio'), stock: t('Existencias') };
 const actions = { create: t('Crear producto'), read: t('Consultar producto'), update: t('Editar producto'), delete: t('Eliminar producto'), clarify: t('Necesito más información') };
 const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
+const modeKey = 'iros.roni.text-mode';
+const modeLabels = {
+  auto: t('Automático · Puede usar la nube'),
+  local: t('Solo local · En este dispositivo'),
+  cloud: t('Solo nube · Envía texto a Google'),
+};
 
 export function initNano({ showFeedback, catalog }) {
-  const panel = document.querySelector('#roni-nano');
   const prepare = document.querySelector('#nano-prepare');
   const mode = document.querySelector('#nano-mode');
   const status = document.querySelector('#nano-status');
   const source = document.querySelector('#nano-source');
   const resultPanel = document.querySelector('#nano-result');
   const send = document.querySelector('#roni-command-send');
-  let context;
+  const form = document.querySelector('#roni-command-form');
+  const summary = document.querySelector('#roni-mode-summary');
+  let selection = 'auto';
+  let checking = true;
   let busy = false;
-  let interpreter;
+  let interpreting = false;
+  let modelTask;
   let account = null, generation = 0;
   document.addEventListener('iros:auth', event => {
-    if (account !== event.detail.uid) { account = event.detail.uid; generation++; resultPanel.hidden = true; source.textContent = t('Sin consultas'); }
+    if (account !== event.detail.uid) { account = event.detail.uid; generation++; resultPanel.hidden = true; source.textContent = ''; }
   });
-  const network = document.querySelector('#nano-network');
-  function connectionStatus() { if (network) network.textContent = navigator.onLine === false
-    ? t('Sin conexión · Nano puede preparar propuestas si ya está descargado. Conserva esta pestaña abierta.')
-    : t('Con conexión · Automático prefiere Nano y usa la nube si no está disponible.'); }
-  window.addEventListener('online', connectionStatus); window.addEventListener('offline', connectionStatus); connectionStatus();
-  function lock(value) {
-    busy = value;
-    send.disabled = value;
-    prepare.disabled = value || !context;
-    mode.disabled = value;
-    panel.setAttribute('aria-busy', String(value));
+
+  function updateControls() {
+    const offline = navigator.onLine === false;
+    summary.textContent = [modeLabels[selection], offline && t('Sin conexión'), interpreting && t('Interpretando…')].filter(Boolean).join(' · ');
+    send.disabled = busy;
+    if (!mode) return;
+    mode.value = selection;
+    mode.disabled = busy;
+    prepare.disabled = busy || checking || offline;
   }
-  async function availability() {
-    if (!window.isSecureContext || !window.LanguageModel?.availability) {
-      status.textContent = t('Nano no está disponible en este navegador. Usa Chrome de escritorio compatible; Automático puede usar la nube.');
-      return 'unavailable';
+
+  function restoreMode() {
+    try {
+      const saved = window.localStorage.getItem(modeKey);
+      selection = Object.hasOwn(modeLabels, saved) ? saved : 'auto';
+    } catch { /* Keep the current mode when browser storage is inaccessible. */ }
+    updateControls();
+  }
+  restoreMode();
+  window.addEventListener('storage', event => {
+    if (event.key === modeKey || event.key === null) restoreMode();
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) restoreMode(); });
+  window.addEventListener('online', updateControls);
+  window.addEventListener('offline', updateControls);
+  mode?.addEventListener('change', () => {
+    try {
+      window.localStorage.setItem(modeKey, mode.value);
+      selection = mode.value;
+    } catch {
+      showFeedback(t('El navegador no permitió guardar el modo de procesamiento.'));
     }
-    const state = await window.LanguageModel.availability(deviceOptions);
+    updateControls();
+  });
+
+  function getInterpreter() {
+    modelTask ||= getFirebaseContext().then(({ ai, config }) => hybridInterpreter(ai, config.textModel))
+      .catch(error => { modelTask = undefined; throw error; });
+    return modelTask;
+  }
+
+  async function refreshAvailability() {
+    const deviceState = window.isSecureContext && window.LanguageModel?.availability
+      ? await window.LanguageModel.availability(deviceOptions)
+      : 'unavailable';
     const descriptions = {
-      available: t('Nano está disponible en este dispositivo. Puedes probar Solo local.'),
+      available: t('Nano está listo en este dispositivo.'),
       downloadable: t('Nano necesita una descarga inicial. Pulsa Preparar Nano; puede tardar varios minutos.'),
-      downloading: t('Chrome está descargando Nano. Pulsa Preparar Nano para ver el progreso.'),
-      unavailable: t('Nano no está disponible para este dispositivo o idioma. Automático puede usar la nube.'),
+      downloading: t('Chrome está descargando Nano.'),
+      unavailable: t('Nano no está disponible en este navegador, dispositivo o idioma.'),
     };
-    status.textContent = descriptions[state] || t('No se pudo determinar la disponibilidad de Nano.');
-    return state;
+    status.textContent = descriptions[deviceState] || t('No se pudo determinar la disponibilidad de Nano.');
+    prepare.hidden = deviceState !== 'downloadable' && deviceState !== 'downloading';
+    prepare.textContent = deviceState === 'downloading' ? t('Ver progreso') : t('Preparar Nano');
   }
   function failure(error) {
     const code = String(error?.code || '');
@@ -57,46 +94,48 @@ export function initNano({ showFeedback, catalog }) {
     if (error?.message && !code) return error.message;
     return t('No se pudo interpretar la instrucción{0}. Revisa la consola y vuelve a intentarlo.', code ? ` (${code})` : '');
   }
-  async function load() {
-    try {
-      context = await getFirebaseContext();
-      interpreter ||= hybridInterpreter(context.ai, context.config.textModel);
-      prepare.disabled = false;
-      await availability();
-    } catch {
-      status.textContent = t('No se pudo preparar la configuración. Revisa Firebase y vuelve a enviar la instrucción para reintentar.');
-    }
+  if (prepare) {
+    void refreshAvailability().catch(() => {
+      status.textContent = t('No se pudo determinar la disponibilidad de Nano.');
+    }).finally(() => { checking = false; updateControls(); });
+    // Warm up Firebase so the download can start from the button's user gesture.
+    void getInterpreter().catch(() => {});
   }
-  void load();
-
-  prepare.addEventListener('click', async () => {
-    if (busy || !context) return;
-    lock(true);
+  prepare?.addEventListener('click', async () => {
+    if (prepare.disabled) return;
+    busy = true;
+    updateControls();
     status.textContent = t('Preparando Nano en este dispositivo…');
     try {
+      const interpreter = await getInterpreter();
       await interpreter.prepare(value => {
         status.textContent = t('Descargando Nano: {0} %. Mantén esta pestaña abierta.', Math.round(value * 100));
       });
-      await availability();
-    } catch (error) { showFeedback(failure(error)); await availability().catch(() => {}); }
-    finally { lock(false); }
+      await refreshAvailability();
+    } catch (error) {
+      showFeedback(failure(error));
+      await refreshAvailability().catch(() => {
+        status.textContent = t('No se pudo determinar la disponibilidad de Nano.');
+      });
+    } finally { busy = false; updateControls(); }
   });
 
   return {
+    get busy() { return interpreting; },
     async interpret(text) {
       if (busy) return;
       if (catalog.busy) { showFeedback(t('Hay un cambio pendiente de confirmar en Firestore. Espera antes de enviar otra instrucción.')); return; }
+      const selectedMode = selection;
+      const current = generation;
+      busy = interpreting = true;
+      updateControls();
       catalog.clear();
       document.querySelector('#nano-proposal-label').textContent = t('PROPUESTA · SIN APLICAR');
-      if (!context) { await load(); if (!context) { showFeedback(t('Revisa la configuración de Firebase antes de enviar la instrucción.')); return; } }
-      lock(true);
-      panel.open = true;
       resultPanel.hidden = true;
-      source.textContent = t('Interpretando…');
-      const selection = mode.value;
-      const current = generation;
       try {
-        const result = await interpreter.interpret(text, selection);
+        const interpreter = await getInterpreter();
+        if (current !== generation) return;
+        const result = await interpreter.interpret(text, selectedMode);
         if (current !== generation) return;
         source.textContent = result.label;
         const proposal = result.proposal;
@@ -121,11 +160,11 @@ export function initNano({ showFeedback, catalog }) {
           t('Propuesta preparada. El catálogo no se ha modificado.');
         if (proposal.action !== 'clarify' && !proposal.missing.length) catalog.review(proposal);
         resultPanel.hidden = false;
+        if (form.contains(document.activeElement) || document.activeElement === document.body) resultPanel.focus();
       } catch (error) {
         if (current !== generation) return;
-        if (source.textContent === t('Interpretando…')) source.textContent = t('Sin resultado');
         showFeedback(failure(error));
-      } finally { lock(false); }
+      } finally { busy = interpreting = false; updateControls(); }
     },
   };
 }

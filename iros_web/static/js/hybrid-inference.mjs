@@ -34,7 +34,7 @@ export function hybridInterpreter(ai, textModel, { languageModel = () => globalT
       const source = result.response.inferenceSource;
       if (effective === 'local' && source !== InferenceSource.ON_DEVICE) throw Error(t('La respuesta no confirmó procesamiento local. No se mostrará como una propuesta de Nano.'));
       return { proposal: parseProposal(result.response.text()), source,
-        label: source === InferenceSource.ON_DEVICE ? t('Respondió Nano · Local') : source === InferenceSource.IN_CLOUD ? t('Respondió Gemini · Nube') : t('Origen no reportado por el SDK') };
+        label: source === InferenceSource.ON_DEVICE ? t('En este dispositivo') : source === InferenceSource.IN_CLOUD ? t('En la nube') : t('Origen no disponible') };
     },
   };
 }

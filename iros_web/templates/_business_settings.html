@@ -1,4 +1,11 @@
 {% from '_theme_picker.html' import theme_picker %}
+<section id="store-profile" aria-labelledby="store-name-title" class="mb-3xl">
+  <h2 data-workspace-heading id="store-name-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Nombre de la tienda') }}</h2>
+  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
+    {% include '_business_store_name_form.html' %}
+    <p id="store-name-status" hidden class="m-0 mt-sm fs-sm text-muted" role="status"></p>
+  </div>
+</section>
 <section aria-labelledby="business-appearance-title" class="mb-3xl">
   <h2 data-workspace-heading id="business-appearance-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Apariencia') }}</h2>
   <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
@@ -28,3 +35,4 @@
     {% endfor %}
   </form>
 </section>
+{% include '_business_nano.html' %}

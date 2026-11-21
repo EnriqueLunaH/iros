@@ -15,7 +15,7 @@ class LocaleTests(unittest.TestCase):
             '/': ('Cómo funciona', 'How it works'),
             '/business': ('Productos activos', 'Active products'),
             '/business/settings': ('Idioma de la plataforma y Roni', 'Language for the platform and Roni'),
-            '/business/my-store': ('Nombre de la tienda', 'Store name'),
+            '/business/my-store': ('Buscar productos', 'Search products'),
             '/business/charge': ('Generar QR', 'Generate QR code'),
             '/business/history': ('Ventas confirmadas', 'Confirmed sales'),
             '/business/privacy': ('Privacidad', 'Privacy'),

@@ -7,8 +7,10 @@ import { initProductEditor } from './product-editor.mjs';
 
 export function initCatalog({ showFeedback }) {
   const login = document.querySelector('#catalog-login');
+  const storeLogin = document.querySelector('#catalog-store-login');
   const logout = document.querySelector('#catalog-logout');
   const status = document.querySelector('#catalog-account-status');
+  const result = document.querySelector('#nano-result');
   const confirm = document.querySelector('#nano-apply');
   const dismiss = document.querySelector('#nano-dismiss');
   const changes = document.querySelector('#nano-changes');
@@ -23,26 +25,31 @@ export function initCatalog({ showFeedback }) {
   let editor;
   const online = () => globalThis.navigator?.onLine !== false;
   const fresh = state => state.user && state.ready && !state.error && !state.fromCache && online();
+  function updateStatus(state) {
+    if (!status) return;
+    if (storeLogin) storeLogin.hidden = !!state.user;
+    const message = !state.user ? t('Inicia sesión para ponerle nombre a tu tienda y ver tu catálogo.') :
+      state.error ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
+      state.pending ? t('Cambios pendientes de confirmar en la nube.') :
+      !online() ? t('Sin conexión. Vuelve a conectarte para sincronizar el catálogo.') :
+      !state.ready ? t('Cargando tu catálogo…') :
+      state.fromCache ? t('Mostrando la copia en memoria. Sin confirmación reciente de la nube.') : '';
+    status.hidden = !message;
+    if (status.textContent !== message) status.textContent = message;
+  }
   const profile = profileView(document, value => catalog.saveProfile(value), showFeedback);
   const report = (callback, result) => { try { callback?.(result); } catch { /* Voice may have disconnected; catalog results still stand. */ } };
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
     onChange(state) {
       editor?.update(state);
-      if (accountId !== state.user?.uid) {
-        clear();
-        document.body.dataset.configuredStoreName = '';
-        const name = document.querySelector('#store-name'); if (name) name.value = '';
-      }
+      if (accountId !== state.user?.uid) clear();
       accountId = state.user?.uid;
       profile.update(state);
-      updateSidebarSession(document, !!state.user);
+      updateSidebarSession(document, state.user);
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
       updateLogout(state);
-      status.textContent = !state.user ? t('Inicia sesión con Google para abrir tu catálogo. Los productos pertenecen a tu cuenta.') :
-        state.error ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
-        !state.ready ? t('Cargando tu catálogo…') : state.pending ? t('Cambios pendientes de confirmar en la nube.') :
-        state.fromCache ? t('Mostrando la copia en memoria. Sin confirmación reciente de la nube.') : t('Catálogo sincronizado con Firestore.');
+      updateStatus(state);
       confirm.disabled = !fresh(state) || inFlight;
       const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
       document.querySelector('#business-products').textContent = JSON.stringify(products);
@@ -59,7 +66,9 @@ export function initCatalog({ showFeedback }) {
     },
   });
   editor = initProductEditor({ document, catalog, showFeedback, errorText: catalogError });
-  login.addEventListener('click', () => { void catalog.login().catch(error => showFeedback(catalogError(error))); });
+  const signIn = () => { void catalog.login().catch(error => showFeedback(catalogError(error))); };
+  login.addEventListener('click', signIn);
+  storeLogin?.addEventListener('click', signIn);
   function updateLogout(state) {
     logout.disabled = signingOut || state.pending || state.profilePending || inFlight;
   }
@@ -129,9 +138,11 @@ export function initCatalog({ showFeedback }) {
   const money = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN' }).format(cents / 100);
   const describe = p => t('{0} · SKU {1} · {2} · {3} · {4} unidades', p.name, p.sku, catalogCategory(p.category), money(p.priceCents), p.stock);
   globalThis.window?.addEventListener('offline', () => {
+    updateStatus(catalog.state);
     if (draft && !inFlight) { waiting = true; confirm.disabled = true; note.textContent = t('Sin conexión. Propuesta conservada en esta pestaña, sin guardar.'); }
   });
   globalThis.window?.addEventListener('online', () => {
+    updateStatus(catalog.state);
     if (draft && waiting && fresh(catalog.state)) api.review(draft.proposal, { ...draft.options, resumed: true });
   });
   const api = {
@@ -143,12 +154,13 @@ export function initCatalog({ showFeedback }) {
       clear(!resumed);
       draft = { proposal: structuredClone(proposal), options: { onResult } };
       completion = onResult || null;
-      if (onResult) {
-        document.querySelector('#roni-nano').open = true;
-        document.querySelector('#nano-result').hidden = false;
+      if (onResult && !resumed) {
         document.querySelector('#nano-proposal-title').textContent = t('Propuesta por voz');
         document.querySelector('#nano-proposal-fields').replaceChildren();
         document.querySelector('#nano-proposal-request').textContent = t('Solicitud de voz · revisa antes de confirmar');
+        document.querySelector('#nano-source').textContent = t('En la nube');
+        result.hidden = false;
+        result.scrollIntoView?.({ block: 'nearest' });
       }
       label.textContent = t('PROPUESTA · SIN APLICAR');
       if (!fresh(catalog.state)) {
@@ -179,7 +191,6 @@ export function initCatalog({ showFeedback }) {
         confirm.disabled = inFlight;
         note.textContent = t('Revisa los datos y confirma para guardar. Puedes descartar la propuesta.');
         report(completion, { status: 'awaiting_confirmation', message: line.textContent + t(' Revisa y pulsa confirmar en pantalla; todavía no se guardó.') });
-        if (onResult) confirm.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       } catch (error) {
         operation = null; note.textContent = error.message;
         report(completion, { status: 'rejected', message: error.message }); completion = null;

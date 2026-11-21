@@ -63,7 +63,7 @@ const voice = new VoiceSession({
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
       onProposal(proposal, session, id) {
         if (voice.state !== 'active' || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
-        if (document.querySelector('#roni-nano').getAttribute('aria-busy') === 'true') {
+        if (nano.busy) {
           session.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId: id, status: 'rejected', message: t('Espera a que termine la instrucción escrita pendiente; no se preparó ni guardó el cambio de voz.') }));
           return;
         }

@@ -1,38 +1,22 @@
-<details id="roni-nano" open class="p-xl mb-2xl rounded-xl border-2 border-solid border-subtle bg-base">
- <summary class="fw-600 fs-lg cursor-pointer {{ focus }}">{{ t('Roni · IA para productos') }}</summary>
- <p class="mt-md mb-lg fs-sm text-muted">{{ t('Escribe arriba o pide a Roni por voz una instrucción como «Crea un café americano a 45 pesos con 20 unidades». Revisa la propuesta y confirma para guardarla en tu catálogo.') }}</p>
- <p id="catalog-account-status" role="status" class="m-0 mb-lg fs-sm">{{ t('Preparando acceso a tu catálogo…') }}</p>
- <div class="d-flex fwx-wrap ai-center gap-md">
-  <label for="nano-mode" class="fw-600 fs-sm">{{ t('Procesamiento') }}</label>
-  <select id="nano-mode" class="p-sm rounded-lg border-2 border-solid border-subtle bg-white text-main {{ focus }}">
-   <option value="auto">{{ t('Automático · Preferir Nano') }}</option><option value="local">{{ t('Solo local · Nano') }}</option><option value="cloud">{{ t('Solo nube · Gemini') }}</option>
+<section id="roni-settings" aria-labelledby="roni-settings-title" class="mt-3xl">
+ <h2 data-workspace-heading id="roni-settings-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">Roni</h2>
+ <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
+  <label for="nano-mode" class="d-block mb-sm fs-lg fw-600">{{ t('Procesamiento de texto') }}</label>
+  <select id="nano-mode" disabled aria-describedby="nano-mode-help" class="p-sm rounded-lg border-2 border-solid border-subtle bg-white text-main {{ focus }}">
+   <option value="auto">{{ t('Automático') }}</option>
+   <option value="local">{{ t('Solo local') }}</option>
+   <option value="cloud">{{ t('Solo nube') }}</option>
   </select>
-  <button id="nano-prepare" type="button" disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Preparar Nano') }}</button>
-  <span id="nano-source" class="business-mono fs-sm">{{ t('Sin consultas') }}</span>
- </div>
- <p id="nano-status" class="mt-md mb-0 fs-sm" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
- <p id="nano-network" class="mt-sm mb-0 fs-sm" role="status"></p>
- <p class="mt-sm mb-0 fs-sm text-muted">{{ t('Automático puede enviar tu instrucción a Google si Nano no está disponible. Solo local mantiene esta interpretación en el dispositivo. La voz continúa usando la nube.') }}</p>
- <details class="mt-md fs-sm">
-  <summary class="cursor-pointer {{ focus }}">{{ t('Cómo preparar Chrome para Nano') }}</summary>
-  <ol class="ps-xl my-md">
-   <li>{{ t('Abre esta página en Chrome de escritorio actualizado (versión 139 o posterior).') }}</li>
-   <li>{{ t('En') }} <code>chrome://flags/#prompt-api-for-gemini-nano-multimodal-input</code>{{ t(', habilita la opción indicada por la guía de Firebase y reinicia Chrome.') }}</li>
-   <li>{{ t('Vuelve a Business y pulsa Preparar Nano. La descarga inicial puede tardar varios minutos y necesita internet.') }}</li>
-   <li>{{ t('Cuando esté disponible, elige Solo local y envía una instrucción. El resultado debe indicar «Respondió Nano · Local».') }}</li>
-  </ol>
-  <p class="m-0">{{ t('La disponibilidad depende de Chrome, el hardware y el idioma admitido. Una vez descargado, puedes probar sin conexión manteniendo esta página abierta. Recargar sin conexión todavía requiere una futura caché de la aplicación.') }}</p>
- </details>
- <section id="nano-result" hidden class="mt-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="nano-proposal-title">
-  <p id="nano-proposal-label" class="business-mono m-0 fs-sm">{{ t('PROPUESTA · SIN APLICAR') }}</p>
-  <h2 id="nano-proposal-title" class="m-0 mt-sm fs-xl fw-600"></h2>
-  <p id="nano-proposal-request" class="m-0 mt-sm fs-sm text-muted"></p>
-  <dl id="nano-proposal-fields" class="d-grid gap-sm my-lg"></dl>
-  <p id="nano-proposal-note" role="status" class="m-0 fs-sm"></p>
-  <div id="nano-changes" class="mt-md fs-sm"></div>
-  <div class="d-flex fwx-wrap gap-md mt-md">
-   <button id="nano-apply" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Confirmar cambio') }}</button>
-   <button id="nano-dismiss" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer {{ focus }}">{{ t('Descartar') }}</button>
+  <p id="nano-mode-help" class="mt-md mb-0 fs-sm text-muted">{{ t('Automático puede enviar tu instrucción a Google si Nano no está disponible. Solo local mantiene esta interpretación en el dispositivo. La voz continúa usando la nube.') }}</p>
+  <div class="mt-lg pt-lg border-t-1 border-t-solid border-subtle">
+   <p id="nano-status" class="m-0 fs-sm" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
+   <button id="nano-prepare" type="button" hidden disabled class="mt-md px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Preparar Nano') }}</button>
+   <details class="mt-md fs-sm">
+    <summary class="cursor-pointer {{ focus }}">{{ t('Ayuda de compatibilidad') }}</summary>
+    <p>{{ t('La disponibilidad de Nano depende de Chrome de escritorio, del dispositivo y del idioma. La descarga inicial requiere internet y puede tardar varios minutos.') }}</p>
+    <p>{{ t('Para probar sin conexión, prepara Nano, elige Solo local y mantén esta pestaña abierta.') }}</p>
+    <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noopener noreferrer" class="text-main underline-offset-4 {{ focus }}">{{ t('Guía de Firebase para configurar Chrome') }}</a>
+   </details>
   </div>
- </section>
-</details>
+ </div>
+</section>

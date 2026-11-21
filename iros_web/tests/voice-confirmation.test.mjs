@@ -12,7 +12,7 @@ import { webcrypto } from 'node:crypto';
 
 const product = { name: 'Americano', sku: 'CAFE', category: 'Bebidas', priceCents: 4500, stock: 20, deleted: false, revision: 1 };
 function fixture() {
-  const ids = ['catalog-login','catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','roni-nano','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
+  const ids = ['catalog-login','catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','nano-source','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
   const { document } = parseHTML('<html><body>' + ids.map(id => `<div id="${id}"></div>`).join('') + '</body></html>');
   let handlers, resolve, reject, writes = [];
   const client = { state: { user: { uid: 'owner' }, records: [structuredClone(product)], ready: true, pending: false },
@@ -66,6 +66,7 @@ test('voice creation previews, waits for a click and speaks success only after F
   assert.equal(f.outcomes[0].status,'awaiting_confirmation');
   assert.equal(f.writes.length,0);
   assert.equal(f.document.querySelector('#nano-result').hidden,false);
+  assert.equal(f.document.querySelector('#nano-source').textContent,'En la nube');
   f.click('#nano-apply'); f.click('#nano-apply');
   assert.equal(f.writes.length,1);
   assert.ok(!f.outcomes.some(r => r.status==='confirmed'));
