@@ -15,6 +15,7 @@ RUN pip install --no-cache-dir /tmp/osbi -r requirements.txt 'gunicorn[gthread]=
 
 COPY *.py ./
 COPY templates/ ./templates/
+COPY translations/ ./translations/
 COPY static/ ./static/
 
 USER iros

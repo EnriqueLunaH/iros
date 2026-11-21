@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 // Presentation only. Playback state comes from the output audio nodes, never the mic.
 export function createVoiceAnimation({ container, fallback, status, loadAnimation,
   motion = globalThis.matchMedia('(prefers-reduced-motion: reduce)'), document = globalThis.document }) {
@@ -39,7 +40,7 @@ export function createVoiceAnimation({ container, fallback, status, loadAnimatio
   return {
     setSpeaking(active) {
       speaking = !!active;
-      status.textContent = speaking ? 'Roni está hablando.' : 'Roni en silencio.';
+      status.textContent = speaking ? t('Roni está hablando.') : t('Roni en silencio.');
       render();
     },
     destroy() {

@@ -1,3 +1,4 @@
+import { language, t } from './i18n.mjs';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from '@firebase/auth';
 import { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from '@firebase/firestore';
 import { getFirebaseContext } from './firebase-client.js';
@@ -7,10 +8,10 @@ import { storeName } from './store-profile.mjs';
 
 export function catalogError(error) {
   const code = String(error?.code || '').replace(/^firestore\//, '');
-  if (code === 'permission-denied') return 'Firestore rechazó la operación. Revisa las reglas del catálogo y los permisos de tu cuenta.';
-  if (code === 'not-found' || code === 'failed-precondition') return 'Configura la base de datos Cloud Firestore y publica las reglas del catálogo en Firebase.';
-  if (code === 'unavailable') return 'Sin conexión con Firebase. Los cambios pendientes se enviarán cuando vuelva internet.';
-  return googleSignInError(error) || (code ? `No se pudo completar la operación (${code}).` : error.message || 'No se pudo completar la operación.');
+  if (code === 'permission-denied') return t('Firestore rechazó la operación. Revisa las reglas del catálogo y los permisos de tu cuenta.');
+  if (code === 'not-found' || code === 'failed-precondition') return t('Configura la base de datos Cloud Firestore y publica las reglas del catálogo en Firebase.');
+  if (code === 'unavailable') return t('Sin conexión con Firebase. Los cambios pendientes se enviarán cuando vuelva internet.');
+  return googleSignInError(error) || (code ? t('No se pudo completar la operación ({0}).', code) : error.message || t('No se pudo completar la operación.'));
 }
 
 export function createCatalog({ onChange, onError }) {
@@ -24,6 +25,7 @@ export function createCatalog({ onChange, onError }) {
   });
   getFirebaseContext().then(({ app }) => {
     auth = getAuth(app);
+    auth.languageCode = language;
     db = getFirestore(app); // Memory cache: cloud persists data; no disk cache on shared devices.
     onAuthStateChanged(auth, user => {
       const current = ++generation;
@@ -35,7 +37,7 @@ export function createCatalog({ onChange, onError }) {
         if (current !== generation) return;
         const profile = snapshot.exists() ? snapshot.data() : null;
         try {
-          if (profile && (storeName(profile.name) !== profile.name || !Number.isSafeInteger(profile.revision) || profile.revision < 1)) throw Error('Perfil inválido.');
+          if (profile && (storeName(profile.name) !== profile.name || !Number.isSafeInteger(profile.revision) || profile.revision < 1)) throw Error(t('Perfil inválido.'));
         } catch { notify({ profile: null, profileReady: false, profileError: true }); return; }
         notify({ profile, profileReady: !snapshot.metadata.fromCache,
           profilePending: snapshot.metadata.hasPendingWrites, profileError: false });
@@ -59,17 +61,17 @@ export function createCatalog({ onChange, onError }) {
   return {
     get state() { return state; },
     async login() {
-      if (!auth) throw new Error('Espera a que termine de cargar Firebase.');
+      if (!auth) throw new Error(t('Espera a que termine de cargar Firebase.'));
       await signInWithPopup(auth, new GoogleAuthProvider());
     },
     async logout() {
-      if (pending.size || state.pending || state.profilePending) throw new Error('Espera a que se confirmen los cambios pendientes antes de cerrar sesión.');
+      if (pending.size || state.pending || state.profilePending) throw new Error(t('Espera a que se confirmen los cambios pendientes antes de cerrar sesión.'));
       await signOut(auth);
     },
     saveProfile(value) {
       const name = storeName(value);
-      if (!state.user || !state.profileReady) throw new Error('Inicia sesión y espera a que cargue el perfil de tu tienda.');
-      if (pending.has('profile') || state.profilePending) throw new Error('El perfil ya tiene un cambio pendiente.');
+      if (!state.user || !state.profileReady) throw new Error(t('Inicia sesión y espera a que cargue el perfil de tu tienda.'));
+      if (pending.has('profile') || state.profilePending) throw new Error(t('El perfil ya tiene un cambio pendiente.'));
       const current = generation;
       const ref = doc(db, 'stores', state.user.uid);
       const data = { name, revision: (state.profile?.revision || 0) + 1, updatedAt: serverTimestamp() };
@@ -79,9 +81,9 @@ export function createCatalog({ onChange, onError }) {
       return { ack, isCurrent: () => current === generation };
     },
     enqueue(operation) {
-      if (!state.user) throw new Error('Inicia sesión para guardar productos en tu catálogo.');
-      if (!state.ready) throw new Error('Espera a que cargue el catálogo antes de confirmar.');
-      if (pending.has(operation.refId) || state.records.find(p => p.sku === operation.refId)?._pending) throw new Error('Ese producto ya tiene un cambio pendiente.');
+      if (!state.user) throw new Error(t('Inicia sesión para guardar productos en tu catálogo.'));
+      if (!state.ready) throw new Error(t('Espera a que cargue el catálogo antes de confirmar.'));
+      if (pending.has(operation.refId) || state.records.find(p => p.sku === operation.refId)?._pending) throw new Error(t('Ese producto ya tiene un cambio pendiente.'));
       assertFresh(operation, state.records);
       validateProduct(operation.after);
       const current = generation;

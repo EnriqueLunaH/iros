@@ -1,4 +1,4 @@
-{% extends 'osbi/base.html' %}
+{% extends '_base.html' %}
 {% from '_ui.html' import focus, link, eyebrow %}
 {% block title %}IROS Personal{% endblock %}
 {% block head %}
@@ -9,8 +9,8 @@
 <header class="w-p90 max-w-6xl mx-auto py-xl"><a href="{{ url_for('index') }}" class="fw-800 fs-2xl text-main decoration-none {{ focus }}">IROS</a></header>
 <main class="w-p90 max-w-6xl mx-auto py-3xl">
   {{ eyebrow('IROS Personal') }}
-  <h1 class="m-0 fs-4xl fw-600 tracking-tight">Tus compras, más cerca.</h1>
-  <p class="my-xl text-muted">La vista del cliente está en preparación. Por ahora puedes explorar una compra de ejemplo.</p>
-  <div class="d-flex fwx-wrap gap-md">{{ link(url_for('index') ~ '#demo', 'Explorar la demo', true) }}{{ link(url_for('business_overview'), 'Ir a Business') }}</div>
+  <h1 class="m-0 fs-4xl fw-600 tracking-tight">{{ t('Tus compras, más cerca.') }}</h1>
+  <p class="my-xl text-muted">{{ t('La vista del cliente está en preparación. Por ahora puedes explorar una compra de ejemplo.') }}</p>
+  <div class="d-flex fwx-wrap gap-md">{{ link(url_for('index') ~ '#demo', t('Explorar la demo'), true) }}{{ link(url_for('business_overview'), t('Ir a Business')) }}</div>
 </main>
 {% endblock %}

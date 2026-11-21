@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import { assertFresh, prepareOperation } from './catalog-domain.mjs';
 
 export function initProductEditor({ document, catalog, showFeedback, errorText = error => error.message }) {
@@ -14,7 +15,7 @@ export function initProductEditor({ document, catalog, showFeedback, errorText =
     form.setAttribute('aria-busy', String(value));
     dialog.querySelectorAll('button').forEach(button => { button.disabled = value; });
     Object.values(fields).forEach(field => { field.readOnly = value || field === fields.sku; });
-    save.textContent = value ? 'Guardando…' : 'Guardar cambios';
+    save.textContent = value ? t('Guardando…') : t('Guardar cambios');
   };
   const close = () => { if (!saving) dialog.close(); };
   dialog.querySelectorAll('[data-product-edit-close]').forEach(button => button.addEventListener('click', close));
@@ -25,7 +26,7 @@ export function initProductEditor({ document, catalog, showFeedback, errorText =
     const state = catalog.state;
     const product = state.records.find(item => item.sku === event.detail.sku && !item.deleted);
     if (!state.user || !state.ready || !product) {
-      showFeedback('Inicia sesión y espera a que cargue el producto para editarlo.');
+      showFeedback(t('Inicia sesión y espera a que cargue el producto para editarlo.'));
       return;
     }
     selected = structuredClone(product);
@@ -47,7 +48,7 @@ export function initProductEditor({ document, catalog, showFeedback, errorText =
     try {
       const state = catalog.state;
       if (state.user?.uid !== owner || !state.ready || state.error || state.fromCache || globalThis.navigator?.onLine === false) {
-        throw new Error('Espera a tener conexión y sincronizar el catálogo antes de guardar.');
+        throw new Error(t('Espera a tener conexión y sincronizar el catálogo antes de guardar.'));
       }
       assertFresh({ action: 'update', refId: edited.sku, before: edited }, state.records);
       const operation = prepareOperation({ action: 'update', message: '', product: {
@@ -56,12 +57,12 @@ export function initProductEditor({ document, catalog, showFeedback, errorText =
       } }, state.records);
       const queued = catalog.enqueue(operation);
       busy(true);
-      status.textContent = 'Guardando cambios…';
+      status.textContent = t('Guardando cambios…');
       await queued.ack;
       if (selected !== edited || !queued.isCurrent()) return;
       busy(false);
       dialog.close();
-      showFeedback('Producto actualizado en tu catálogo.');
+      showFeedback(t('Producto actualizado en tu catálogo.'));
     } catch (error) {
       if (selected !== edited) return;
       status.textContent = errorText(error);

@@ -13,6 +13,7 @@ from urllib.parse import urlencode, urlparse
 
 import requests
 from flask import abort, jsonify, redirect, render_template, request, url_for
+from i18n import current_language, payment_message
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
 
@@ -190,7 +191,7 @@ def register_payments(app):
 
     @app.errorhandler(PaymentError)
     def payment_error(error):
-        payload = {'error': error.message}
+        payload = {'error': payment_message(error.message)}
         if error.stripe_request_id:
             payload['stripeRequestId'] = error.stripe_request_id
         return jsonify(payload), error.status
@@ -298,7 +299,7 @@ def register_payments(app):
                 customer_id = customer['id']
                 db.execute('INSERT INTO buyer_cards (uid,customer) VALUES (?,?)', (uid, customer_id))
             session = stripe_api('POST', '/v1/checkout/sessions', {
-                'mode': 'setup', 'currency': 'mxn', 'customer': customer_id, 'locale': 'es',
+                'mode': 'setup', 'currency': 'mxn', 'customer': customer_id, 'locale': current_language(),
                 'success_url': return_url + '?stripe_setup={CHECKOUT_SESSION_ID}', 'cancel_url': return_url,
             })
             url = checkout_url(session)
@@ -414,7 +415,7 @@ def register_payments(app):
             data = {'mode': 'payment', 'client_reference_id': order_id,
                     'expires_at': order['created'] + 3600,
                     'metadata[iros_order]': order_id, 'success_url': origin + '/pay/' + order_id + '?returned=1',
-                    'cancel_url': origin + '/pay/' + order_id, 'locale': 'es'}
+                    'cancel_url': origin + '/pay/' + order_id, 'locale': current_language()}
             for index, item in enumerate(json.loads(order['items'])):
                 prefix = f'line_items[{index}]'
                 data.update({prefix + '[price_data][currency]': 'mxn', prefix + '[price_data][unit_amount]': item['unitAmount'],

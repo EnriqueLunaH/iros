@@ -3,12 +3,14 @@
 import os
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, url_for
 from flask_osbi import OSBI
 from werkzeug.middleware.proxy_fix import ProxyFix
 from business_demo import dashboard_data
+from i18n import LANGUAGE_COOKIE, SUPPORTED_LANGUAGES, current_language, template_locale, translate
 from voice_relay import register_voice_relay
 from payments import register_payments
 
@@ -35,8 +37,31 @@ def create_app(test_config=None):
     for key in ('STRIPE_SECRET_KEY', 'STRIPE_CONNECT_CLIENT_ID', 'STRIPE_WEBHOOK_SECRET', 'PAYMENT_PUBLIC_URL'):
         app.config.setdefault(key, os.getenv(key, ''))
     OSBI(app)
+    app.jinja_env.globals['t'] = translate
+    app.context_processor(template_locale)
     register_voice_relay(app)
     register_payments(app)
+
+    @app.after_request
+    def localized_page_headers(response):
+        if response.status_code == 200 and response.mimetype == 'text/html':
+            response.headers['Content-Language'] = current_language()
+            response.vary.add('Cookie')
+        return response
+
+    @app.post('/language')
+    def set_language():
+        language = request.form.get('language')
+        if language not in SUPPORTED_LANGUAGES:
+            abort(400)
+        target = request.form.get('next', '')
+        if (not target.startswith('/') or target.startswith('//') or '\\' in target
+                or any(ord(character) < 32 for character in target) or urlsplit(target).netloc):
+            target = url_for('index')
+        response = redirect(target, code=303)
+        response.set_cookie(LANGUAGE_COOKIE, language, max_age=365 * 24 * 60 * 60,
+                            httponly=True, samesite='Lax', secure=request.is_secure)
+        return response
 
     def app_check_debug_mode():
         if app.config["FIREBASE_APP_CHECK_DEBUG"].lower() == "false":
@@ -109,7 +134,7 @@ def create_app(test_config=None):
 
     @app.get("/personal/<section>")
     def personal_section(section):
-        if section not in {"scan", "purchases", "payment-methods"}:
+        if section not in {"scan", "purchases", "payment-methods", "settings"}:
             abort(404)
         return render_template("personal.html", section=section)
 

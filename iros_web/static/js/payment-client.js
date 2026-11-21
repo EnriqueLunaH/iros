@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.mjs';
 import { getAuth } from '@firebase/auth';
 import { getToken } from '@firebase/app-check';
 import { getFirebaseContext } from './firebase-client.js';
@@ -7,46 +8,46 @@ import QRCode from 'qrcode';
 export async function paymentRequest(path, body, signal) {
   const { app, appCheck, config } = await getFirebaseContext();
   const user = getAuth(app).currentUser;
-  if (!user) throw new Error('Inicia sesión para continuar.');
+  if (!user) throw new Error(t('Inicia sesión para continuar.'));
   const [token, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, false).catch(error => {
     if (signal?.aborted || !error?.code?.startsWith('appCheck/')) throw error;
     if (config.appCheckDebug && Number(error.customData?.httpStatus) === 403) {
       showDebugRegistration(config);
-      const registrationLocation = document.body.classList.contains('business-app') ? 'en Ajustes' : 'al inicio de esta página';
-      throw new Error(`Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» ${registrationLocation} para ver los pasos.`);
+      const registrationLocation = document.getElementById('workspace') ? t('en Ajustes') : t('al inicio de esta página');
+      throw new Error(t('Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» {0} para ver los pasos.', registrationLocation));
     }
-    throw new Error('No se pudo verificar este navegador con Firebase App Check. Recarga la página y vuelve a intentarlo.');
+    throw new Error(t('No se pudo verificar este navegador con Firebase App Check. Recarga la página y vuelve a intentarlo.'));
   })]);
-  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error('La cuenta cambió. Intenta nuevamente.');
+  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error(t('La cuenta cambió. Intenta nuevamente.'));
   const response = await fetch('/api/payments' + path, {
     method: body === undefined ? 'GET' : 'POST', cache: 'no-store', signal,
     headers: { Authorization: 'Bearer ' + token, 'X-Firebase-AppCheck': attestation.token, 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const result = await response.json();
-  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error('La cuenta cambió.');
+  if (getAuth(app).currentUser?.uid !== user.uid) throw new Error(t('La cuenta cambió.'));
   if (!response.ok) {
-    const message = result.error || 'No se pudo completar la operación.';
+    const message = result.error || t('No se pudo completar la operación.');
     const reference = result.stripeRequestId;
-    throw new Error(reference ? `${message} Referencia de Stripe: ${reference}.` : message);
+    throw new Error(reference ? t('{0} Referencia de Stripe: {1}.', message, reference) : message);
   }
   return result;
 }
 
-export const paymentMoney = cents => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(cents / 100);
+export const paymentMoney = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN' }).format(cents / 100);
 
 export function renderPaymentHistory(container, orders) {
   container.replaceChildren();
-  if (!orders.length) { container.textContent = 'Todavía no hay pagos confirmados.'; return; }
+  if (!orders.length) { container.textContent = t('Todavía no hay pagos confirmados.'); return; }
   for (const order of orders) {
     const item = document.createElement('article');
     item.className = 'p-lg mb-lg rounded-xl border-2 border-solid border-subtle bg-white';
     const title = document.createElement('h3'); title.className = 'm-0 fs-xl';
-    title.textContent = `${paymentMoney(order.total)} · Pago confirmado · Prueba`;
+    title.textContent = t('{0} · Pago confirmado · Prueba', paymentMoney(order.total));
     const detail = document.createElement('p'); detail.className = 'm-0 mt-sm';
-    detail.textContent = order.items.map(line => `${line.quantity} × ${line.name} (${paymentMoney(line.unitAmount)} c/u)`).join(' · ');
+    detail.textContent = order.items.map(line => `${line.quantity} × ${line.name} (${t('{0} c/u', paymentMoney(line.unitAmount))})`).join(' · ');
     const date = document.createElement('p'); date.className = 'm-0 mt-sm fs-sm text-muted';
-    date.textContent = new Date(order.paid * 1000).toLocaleString('es-MX');
+    date.textContent = new Date(order.paid * 1000).toLocaleString(locale);
     item.append(title, detail, date); container.append(item);
   }
 }
@@ -55,7 +56,7 @@ export function initBusinessPayments({ showFeedback }) {
   const notified = new Set();
   const confirmPayment = id => {
     if (notified.has(id)) return;
-    notified.add(id); showFeedback('¡Pago confirmado! La venta quedó registrada en tu historial.');
+    notified.add(id); showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
   };
   window.irosPayments = { request: paymentRequest, qr: url => QRCode.toDataURL(url, { width: 300, margin: 3, errorCorrectionLevel: 'M' }), showFeedback, confirmPayment };
   const connect = document.querySelector('#stripe-connect');
@@ -83,18 +84,18 @@ export function initBusinessPayments({ showFeedback }) {
         const result = await paymentRequest('/account');
         if (!account) return;
         accountVerified = true;
-        status.textContent = result.ready ? 'Pagos de prueba habilitados.' : result.connected ? 'Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.' : connect ? 'Tu tienda todavía no tiene una cuenta Stripe vinculada.' : 'Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.';
+        status.textContent = result.ready ? t('Pagos de prueba habilitados.') : result.connected ? t('Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.') : connect ? t('Tu tienda todavía no tiene una cuenta Stripe vinculada.') : t('Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.');
         if (linkedBadge) linkedBadge.hidden = !result.connected;
         if (accountIdentity) accountIdentity.hidden = !result.connected || !result.accountId;
         if (accountId) accountId.textContent = result.connected ? result.accountId || '' : '';
         if (onboarding) onboarding.hidden = !result.connected || result.ready;
         if (connect) {
           connect.hidden = result.ready;
-          connect.textContent = result.connected ? 'Volver a vincular Stripe' : 'Vincular mi cuenta Stripe';
+          connect.textContent = result.connected ? t('Volver a vincular Stripe') : t('Vincular mi cuenta Stripe');
         }
         if (settingsLink) {
           settingsLink.hidden = result.ready;
-          settingsLink.textContent = result.connected ? 'Revisar Stripe en Ajustes' : 'Vincular Stripe en Ajustes';
+          settingsLink.textContent = result.connected ? t('Revisar Stripe en Ajustes') : t('Vincular Stripe en Ajustes');
         }
       }
       const { orders } = await paymentRequest('/history/sales');
@@ -118,7 +119,7 @@ export function initBusinessPayments({ showFeedback }) {
     if (connect) { connect.disabled = !account; connect.hidden = false; }
     if (onboarding) onboarding.disabled = !account;
     if (settingsLink) settingsLink.hidden = false;
-    if (!account) { if (status) status.textContent = 'Inicia sesión para vincular tu cuenta de Stripe.'; return; }
+    if (!account) { if (status) status.textContent = t('Inicia sesión para vincular tu cuenta de Stripe.'); return; }
     void refresh(); timer = setInterval(refresh, 5000);
     if (resumeOnboarding && onboarding) {
       resumeOnboarding = false;

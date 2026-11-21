@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
-import { prepareOperation, assertFresh } from '../static/js/catalog-domain.mjs';
+import { catalogCategory, prepareOperation, assertFresh } from '../static/js/catalog-domain.mjs';
+import { locale, t } from '../static/js/i18n.mjs';
 import { profileView } from '../static/js/store-profile.mjs';
 import { initProductEditor } from '../static/js/product-editor.mjs';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
@@ -18,7 +19,7 @@ function fixture() {
     enqueue(op) { assertFresh(op, client.state.records); writes.push(op); return {
       ack: new Promise((yes, no) => { resolve = yes; reject = no; }), isCurrent: () => !!client.state.user,
     }; } };
-  const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, prepareOperation,
+  const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, catalogCategory, prepareOperation, locale, t,
     updateSidebarSession, profileView, initProductEditor, structuredClone, crypto: webcrypto, queueMicrotask,
     catalogError: error => error.message, createCatalog(options) { handlers = options; return client; } });
   const code = readFileSync('static/js/catalog-ui.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');

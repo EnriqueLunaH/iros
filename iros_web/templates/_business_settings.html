@@ -1,33 +1,30 @@
+{% from '_theme_picker.html' import theme_picker %}
+<section aria-labelledby="business-appearance-title" class="mb-3xl">
+  <h2 data-workspace-heading id="business-appearance-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Apariencia') }}</h2>
+  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
+    {{ theme_picker('business-theme') }}
+  </div>
+</section>
 {% include '_app_check_debug.html' %}
 <section id="stripe-payments" aria-labelledby="stripe-settings-title" class="mb-3xl">
-  <header class="mb-xl"><p class="business-mono m-0 fs-sm">PAGOS</p><h2 data-workspace-heading id="stripe-settings-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Cuenta de Stripe</h2></header>
+  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('PAGOS') }}</p><h2 data-workspace-heading id="stripe-settings-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Cuenta de Stripe') }}</h2></header>
   <div class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-2 gap-xl ai-center">
-    <div><h3 class="m-0 fs-2xl fw-600">Recibe los pagos de tu tienda</h3><p class="m-0 mt-md fs-lg text-muted">Vincula tu cuenta de Stripe para cobrar con QR. Los pagos se reciben directamente en tu cuenta.</p><p class="business-mono m-0 mt-md fs-xs">MODO DE PRUEBA</p></div>
+    <div><h3 class="m-0 fs-2xl fw-600">{{ t('Recibe los pagos de tu tienda') }}</h3><p class="m-0 mt-md fs-lg text-muted">{{ t('Vincula tu cuenta de Stripe para cobrar con QR. Los pagos se reciben directamente en tu cuenta.') }}</p><p class="business-mono m-0 mt-md fs-xs">{{ t('MODO DE PRUEBA') }}</p></div>
     <div class="min-w-0">
-      <span id="stripe-linked-badge" hidden class="d-inline-block mb-md px-md py-xs rounded-full border-2 border-solid border-subtle tone-lime fw-600 fs-sm">Cuenta vinculada</span>
-      <p id="stripe-account-status" role="status" aria-live="polite" class="m-0 mb-lg fs-lg">Inicia sesión para vincular tu cuenta de Stripe.</p>
-      <div id="stripe-account-identity" hidden class="p-md mb-lg rounded-xl border-2 border-solid border-subtle bg-white"><p class="m-0 mb-xs fs-sm text-muted">ID de cuenta Stripe</p><code id="stripe-account-id" class="business-mono d-block overflow-x-auto fs-sm"></code></div>
-      <button id="stripe-onboarding" type="button" hidden disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg mb-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 fs-lg cursor-pointer {{ focus }}">Completar activación en Stripe</button>
-      <button id="stripe-connect" type="button" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-blue text-main fw-600 fs-lg cursor-pointer {{ focus }}">Vincular mi cuenta Stripe</button>
+      <span id="stripe-linked-badge" hidden class="d-inline-block mb-md px-md py-xs rounded-full border-2 border-solid border-subtle tone-lime fw-600 fs-sm">{{ t('Cuenta vinculada') }}</span>
+      <p id="stripe-account-status" role="status" aria-live="polite" class="m-0 mb-lg fs-lg">{{ t('Inicia sesión para vincular tu cuenta de Stripe.') }}</p>
+      <div id="stripe-account-identity" hidden class="p-md mb-lg rounded-xl border-2 border-solid border-subtle bg-white"><p class="m-0 mb-xs fs-sm text-muted">{{ t('ID de cuenta Stripe') }}</p><code id="stripe-account-id" class="business-mono d-block overflow-x-auto fs-sm"></code></div>
+      <button id="stripe-onboarding" type="button" hidden disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg mb-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 fs-lg cursor-pointer {{ focus }}">{{ t('Completar activación en Stripe') }}</button>
+      <button id="stripe-connect" type="button" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-blue text-main fw-600 fs-lg cursor-pointer {{ focus }}">{{ t('Vincular mi cuenta Stripe') }}</button>
     </div>
   </div>
 </section>
 <section aria-labelledby="language-title">
-  <header class="mb-xl"><p class="business-mono m-0 fs-sm">IDIOMA</p><h2 data-workspace-heading id="language-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Idioma de la plataforma y Roni</h2></header>
-  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-2 gap-2xl">
-    <fieldset class="m-0 p-0 border-0 min-w-0"><legend class="sr-only">Idioma compartido para la plataforma y Roni</legend><div id="language-options" class="d-flex fd-col gap-md">
-      {% for name, code in [('Español','es-ES'),('English','en-US'),('Portugues','pt-BR')] %}
-      <label class="language-option d-block position-relative cursor-pointer outline-2 outline-solid outline-transparent outline-offset-2 focus-within-outline-primary rounded-xl">
-        <input type="radio" name="business-language" value="{{ code }}" data-name="{{ name }}" {% if loop.first %}checked{% endif %} class="sr-only">
-        <span class="language-row d-flex ai-center jc-between gap-lg px-lg py-lg rounded-xl border-2 border-solid border-subtle {{ 'tone-lime language-selected' if loop.first else 'bg-white' }}"><strong class="fs-xl fw-600">{{ name }}</strong><span class="d-inline-flex ai-center gap-lg"><span class="business-mono fs-sm">{{ code }}</span><span data-language-check {% if not loop.first %}hidden{% endif %}>{{ icon('check') }}</span></span></span>
-      </label>
-      {% endfor %}
-    </div></fieldset>
-    <form id="add-language-form" class="language-add min-w-0 pt-xl lg-pt-0 lg-ps-2xl border-t-2 border-t-dashed lg-border-t-0 lg-border-s-2 lg-border-s-dashed border-subtle">
-      <h3 class="m-0 mb-lg fs-2xl fw-600">Agregar idioma</h3>
-      <div class="d-grid grid-cols-1 sm-grid-cols-2 gap-md mb-md"><div class="min-w-0"><label for="language-name" class="sr-only">Nombre del idioma</label><input id="language-name" name="language-name" required maxlength="60" placeholder="Nombre, ej. Portugués" class="w-p100 min-w-0 p-lg rounded-xl border-2 border-solid border-subtle bg-white text-main fs-lg fw-600 {{ focus }}"></div><div class="min-w-0"><label for="language-code" class="sr-only">Código del idioma, por ejemplo pt-BR</label><input id="language-code" name="language-code" required maxlength="35" placeholder="Código, ej. pt-BR" autocomplete="off" spellcheck="false" class="w-p100 min-w-0 p-lg rounded-xl border-2 border-solid border-subtle bg-white text-main fs-lg fw-600 {{ focus }}"></div></div>
-      <button type="submit" class="language-submit d-flex ai-center jc-center gap-md w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer {{ focus }}">{{ icon('plus') }}Agregar</button>
-    </form>
-  </div>
-  <p id="language-status" role="status" aria-live="polite" class="m-0 mt-xl text-muted fs-sm"></p>
+  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('IDIOMA') }}</p><h2 data-workspace-heading id="language-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Idioma de la plataforma y Roni') }}</h2></header>
+  <form method="post" action="{{ url_for('set_language') }}" aria-labelledby="language-title" class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 sm-grid-cols-2 gap-lg">
+    <input type="hidden" name="next" value="{{ url_for('business_extra', page='settings') }}#language-title">
+    {% for code, name in languages %}
+    <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if language == code else 'false' }}" class="d-flex ai-center jc-between gap-lg px-lg py-lg rounded-xl border-2 border-solid border-subtle text-main fs-xl fw-600 cursor-pointer {{ 'tone-lime language-selected' if language == code else 'bg-white' }} {{ focus }}">{{ name }}{% if language == code %}<span aria-hidden="true">{{ icon('check') }}</span>{% endif %}</button>
+    {% endfor %}
+  </form>
 </section>

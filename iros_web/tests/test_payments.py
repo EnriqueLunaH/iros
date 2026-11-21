@@ -222,8 +222,19 @@ class PaymentsTests(unittest.TestCase):
         calls = [call for call in self.calls if call[0] == 'POST' and call[1].endswith('/v1/checkout/sessions')]
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0][2]['headers']['Stripe-Account'], 'acct_fixture')
+        self.assertEqual(calls[0][2]['data']['locale'], 'es')
         self.assertEqual(calls[0][2]['data']['line_items[0][price_data][unit_amount]'], 4500)
         self.assertEqual(self.request('/orders/' + order + '/cancel', {}).status_code, 409)
+
+    def test_selected_english_language_applies_to_stripe_and_payment_errors(self):
+        self.client.post('/language', data={'language': 'en', 'next': '/personal'})
+        order = self.order()
+        response = self.request('/orders/' + order + '/checkout', {})
+        self.assertEqual(response.json['error'], 'Only the authorized customer can pay for this order.')
+        self.assertEqual(self.request('/orders/' + order + '/checkout', {}, 'buyer').status_code, 200)
+        self.assertEqual(self.request('/buyer/card/setup', {}, 'buyer').status_code, 200)
+        calls = [call[2]['data'] for call in self.calls if call[0] == 'POST' and call[1].endswith('/v1/checkout/sessions')]
+        self.assertEqual([call['locale'] for call in calls], ['en', 'en'])
 
     def test_only_verified_payment_creates_both_histories_once(self):
         order = self.order()

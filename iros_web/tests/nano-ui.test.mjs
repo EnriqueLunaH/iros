@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { deviceOptions } from '../static/js/hybrid-inference.mjs';
+import { locale, t } from '../static/js/i18n.mjs';
 
 async function fixture(interpret) {
   const ids=['roni-nano','nano-prepare','nano-mode','nano-status','nano-source','nano-result','roni-command-send','nano-proposal-label','nano-proposal-request','nano-proposal-title','nano-proposal-fields','nano-proposal-note','nano-network'];
@@ -11,7 +12,7 @@ async function fixture(interpret) {
   document.querySelector('#nano-mode').value='local';
   window.isSecureContext=true;window.LanguageModel={availability:async()=> 'available'};
   let reviews=[], errors=[];
-  const context=vm.createContext({document,window,navigator:{onLine:false},deviceOptions,Intl,
+  const context=vm.createContext({document,window,navigator:{onLine:false},deviceOptions,Intl,locale,t,
     getFirebaseContext:async()=>({ai:{},config:{textModel:'test'}}),
     hybridInterpreter:()=>({interpret,prepare:async()=>{}}),
     catalog:{busy:false,clear(){},review:value=>reviews.push(value)},showFeedback:error=>errors.push(error)});

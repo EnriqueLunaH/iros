@@ -1,0 +1,11 @@
+{% macro theme_picker(id, compact=false) -%}
+  <div class="theme-picker{{ ' theme-picker-compact' if compact }}" hidden>
+    <label for="{{ id }}" class="fw-600">{{ t('Tema') }}</label>
+    <select id="{{ id }}" data-theme-select class="theme-select"{% if not compact %} aria-describedby="{{ id }}-hint"{% endif %}>
+      <option value="day">{{ t('Día') }}</option>
+      <option value="night">{{ t('Noche') }}</option>
+      <option value="device" selected>{{ t('Dispositivo') }}</option>
+    </select>
+    {% if not compact %}<p id="{{ id }}-hint" class="m-0 fs-sm text-muted">{{ t('Dispositivo sigue el tema de tu sistema.') }}</p>{% endif %}
+  </div>
+{%- endmacro %}

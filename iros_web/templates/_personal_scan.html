@@ -1,25 +1,25 @@
 <header class="personal-page-header">
-  <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Pagar con QR</h1>
-  <p class="mt-md mb-0 text-muted">Escanea el QR de tu tienda o abre el enlace de la orden.</p>
+  <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Pagar con QR') }}</h1>
+  <p class="mt-md mb-0 text-muted">{{ t('Escanea el QR de tu tienda o abre el enlace de la orden.') }}</p>
 </header>
 <div class="personal-scan-grid">
   <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="scan-title">
     <h2 id="scan-title" class="d-flex ai-center gap-md fs-2xl m-0 mb-md">
-      <span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>Escanear con la cámara
+      <span class="d-inline-flex p-sm tone-blue border-2 border-solid border-subtle rounded-lg">{{ icon('scan') }}</span>{{ t('Escanear con la cámara') }}
     </h2>
-    <p class="mt-0 mb-lg text-muted">Coloca el código QR dentro del encuadre.</p>
+    <p class="mt-0 mb-lg text-muted">{{ t('Coloca el código QR dentro del encuadre.') }}</p>
     <div class="d-flex fwx-wrap gap-md">
-      <button id="scan-start" type="button" class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Abrir cámara</button>
-      <button id="scan-stop" type="button" hidden class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Detener cámara</button>
+      <button id="scan-start" type="button" class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Abrir cámara') }}</button>
+      <button id="scan-stop" type="button" hidden class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">{{ t('Detener cámara') }}</button>
     </div>
-    <video id="scan-video" aria-label="Vista previa de la cámara" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
+    <video id="scan-video" aria-label="{{ t('Vista previa de la cámara') }}" playsinline muted hidden class="d-block w-p100 rounded-xl mt-lg"></video>
   </section>
   <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="scan-link-title">
-    <h2 id="scan-link-title" class="fs-2xl m-0 mb-md">Abrir con un enlace</h2>
+    <h2 id="scan-link-title" class="fs-2xl m-0 mb-md">{{ t('Abrir con un enlace') }}</h2>
     <form id="scan-form" class="d-grid gap-md">
-      <label for="scan-link" class="fw-600">Enlace de la orden</label>
+      <label for="scan-link" class="fw-600">{{ t('Enlace de la orden') }}</label>
       <input id="scan-link" type="url" required class="personal-action min-w-0 w-p100 px-md py-sm rounded-lg border-2 border-solid border-subtle {{ focus }}" placeholder="https://tu-iros.com/pay/…">
-      <div><button type="submit" class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Abrir orden</button></div>
+      <div><button type="submit" class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">{{ t('Abrir orden') }}</button></div>
     </form>
   </section>
 </div>

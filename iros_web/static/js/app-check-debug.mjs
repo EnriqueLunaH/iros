@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 function createDebugToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -81,12 +82,12 @@ export async function showLanDebugToken(appId) {
     button.disabled = false;
     button.onclick = async () => {
       status.textContent = await copyToken(input)
-        ? 'Token copiado.'
-        : 'Mantén presionado el token y elige Copiar.';
+        ? t('Token copiado.')
+        : t('Mantén presionado el token y elige Copiar.');
     };
     return token;
   } catch {
-    const message = 'No se pudo guardar el token. Permite el almacenamiento de este sitio y recarga la página.';
+    const message = t('No se pudo guardar el token. Permite el almacenamiento de este sitio y recarga la página.');
     if (panel) {
       panel.querySelector('[role="status"]').textContent = message;
       panel.open = true;

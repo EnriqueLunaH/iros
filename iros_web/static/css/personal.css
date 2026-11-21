@@ -39,11 +39,12 @@
 }
 
 .personal-nav a:hover:not([aria-current]) {
-  background-color: rgb(var(--bg-surface));
+  background-color: var(--iros-hover);
 }
 
 .personal-sidebar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: end;
   gap: 12px;
@@ -80,7 +81,7 @@
 }
 
 .personal-welcome {
-  background: linear-gradient(120deg, rgb(var(--bg-base)), rgb(var(--bg-surface)));
+  background: linear-gradient(120deg, rgb(var(--bg-base)), var(--iros-hover));
 }
 
 .personal-section-space {
@@ -99,7 +100,7 @@
 }
 
 .personal-metrics > .personal-stat:last-child {
-  background-color: #75d0f5;
+  background-color: var(--iros-blue);
 }
 
 .personal-metric-value {
@@ -114,7 +115,7 @@
   padding: 6px 12px;
   border: 2px solid rgb(var(--border-subtle));
   border-radius: 999px;
-  background: #ffdf50;
+  background: var(--iros-yellow);
 }
 
 .personal-action {
@@ -130,7 +131,7 @@
 #scan-video {
   max-block-size: 40dvh;
   object-fit: contain;
-  background: rgb(var(--text-main));
+  background: #151515;
 }
 
 .personal-feedback:not(:empty) {
@@ -163,7 +164,7 @@
 
 @media (min-width: 40rem) {
   .personal-nav ul {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .personal-metrics {

@@ -3,6 +3,8 @@
 !requirements.txt
 !templates/
 !templates/**
+!translations/
+!translations/*.json
 !static/
 !static/**
 static/.qa/

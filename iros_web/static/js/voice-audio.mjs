@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 // Explicit browser audio graph and bounded 100 ms PCM packets for the relay.
 export const captureProcessor = `
 class IrosCapture extends AudioWorkletProcessor {
@@ -48,13 +49,13 @@ export async function startVoiceAudio(session, { onPlaybackChange = () => {} } =
   };
   const fail = () => {
     session.close();
-    session.lastError = { userMessage: 'Se interrumpió el audio del navegador. Revisa el micrófono y vuelve a conectar a Roni.' };
+    session.lastError = { userMessage: t('Se interrumpió el audio del navegador. Revisa el micrófono y vuelve a conectar a Roni.') };
     void cleanup();
   };
   try {
     // Construct/resume synchronously from the start click, before permission awaits.
     await context.resume();
-    if (context.sampleRate !== 16000) throw { userMessage: 'El navegador no pudo preparar audio a 16 kHz. Prueba Chrome actualizado y revisa tu dispositivo de audio.' };
+    if (context.sampleRate !== 16000) throw { userMessage: t('El navegador no pudo preparar audio a 16 kHz. Prueba Chrome actualizado y revisa tu dispositivo de audio.') };
     context.onstatechange = () => { stats.context = context.state; updatePlayback(); };
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     if (session.isClosed) { await cleanup(); return { stop: cleanup }; }

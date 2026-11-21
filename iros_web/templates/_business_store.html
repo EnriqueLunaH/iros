@@ -1,25 +1,25 @@
 <header class="d-flex fwx-wrap ai-end jc-between gap-xl mb-2xl">
-  <div><p class="store-kicker d-inline-block business-mono tone-blue px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">TU NEGOCIO</p><h1 data-workspace-heading class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">Mi tienda</h1><p class="m-0 mt-md fs-xl fw-600">Configura tu tienda y gestiona los productos que vendes.</p></div>
-  <button id="create-with-roni" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer {{ focus }}">{{ icon('plus') }}Crear con Roni</button>
+  <div><p class="store-kicker d-inline-block business-mono tone-blue px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">{{ t('TU NEGOCIO') }}</p><h1 data-workspace-heading class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">{{ t('Mi tienda') }}</h1><p class="m-0 mt-md fs-xl fw-600">{{ t('Configura tu tienda y gestiona los productos que vendes.') }}</p></div>
+  <button id="create-with-roni" type="button" class="store-action d-inline-flex ai-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer {{ focus }}">{{ icon('plus') }}{{ t('Crear con Roni') }}</button>
 </header>
 <section aria-labelledby="store-name-title" class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-5 gap-xl ai-center mb-3xl">
-  <div class="lg-col-span-2"><p class="m-0 business-mono fs-sm">DATOS DE LA TIENDA</p><h3 id="store-name-title" class="m-0 fs-3xl fw-400 tracking-tight">Nombre de la tienda</h3><p class="m-0 mt-sm fs-xl text-muted">Se mostrará en el menú lateral y en la parte superior.</p></div>
-  <form id="store-name-form" class="lg-col-span-3 min-w-0"><label for="store-name" class="d-block mb-sm fs-base fw-600">Nombre</label><div class="d-flex fwx-wrap sm-fwx-nowrap gap-md"><input id="store-name" name="store-name" value="" placeholder="Escribe el nombre de tu tienda" required maxlength="80" class="fg-1 min-w-0 w-p100 p-lg rounded-xl reference-border border-solid border-subtle bg-white text-main fs-xl fw-600 {{ focus }}"><button id="save-store-name" type="submit" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 opacity-50 cursor-not-allowed {{ focus }}">{{ icon('check') }}Guardar</button></div></form>
+  <div class="lg-col-span-2"><p class="m-0 business-mono fs-sm">{{ t('DATOS DE LA TIENDA') }}</p><h3 id="store-name-title" class="m-0 fs-3xl fw-400 tracking-tight">{{ t('Nombre de la tienda') }}</h3><p class="m-0 mt-sm fs-xl text-muted">{{ t('Se mostrará en el menú lateral y en la parte superior.') }}</p></div>
+  <form id="store-name-form" class="lg-col-span-3 min-w-0"><label for="store-name" class="d-block mb-sm fs-base fw-600">{{ t('Nombre') }}</label><div class="d-flex fwx-wrap sm-fwx-nowrap gap-md"><input id="store-name" name="store-name" value="" placeholder="{{ t('Escribe el nombre de tu tienda') }}" required maxlength="80" class="fg-1 min-w-0 w-p100 p-lg rounded-xl reference-border border-solid border-subtle bg-white text-main fs-xl fw-600 {{ focus }}"><button id="save-store-name" type="submit" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 opacity-50 cursor-not-allowed {{ focus }}">{{ icon('check') }}{{ t('Guardar') }}</button></div></form>
 </section>
 <p id="store-name-status" class="m-0 mb-lg fs-sm text-muted" role="status" aria-live="polite"></p>
 <section aria-labelledby="catalog-title">
   <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg">
-    <div><p class="m-0 business-mono fs-sm">CATÁLOGO · <span id="catalog-count">{{ products|length }} PRODUCTOS</span></p><h3 data-workspace-heading id="catalog-title" class="m-0 fs-3xl fw-400 tracking-tight">Productos</h3></div>
+    <div><p class="m-0 business-mono fs-sm">{{ t('CATÁLOGO ·') }} <span id="catalog-count">{{ products|length }} {{ t('PRODUCTOS') }}</span></p><h3 data-workspace-heading id="catalog-title" class="m-0 fs-3xl fw-400 tracking-tight">{{ t('Productos') }}</h3></div>
     <div class="d-flex fwx-wrap sm-fwx-nowrap ai-center gap-md w-p100 lg-w-auto">
       <label class="d-flex ai-center gap-md p-lg rounded-xl reference-border border-solid border-subtle bg-white fg-1 min-w-0">
-        {{ icon('search') }}<span class="sr-only">Buscar producto o categoría</span><input id="catalog-search" type="search" size="28" placeholder="Buscar producto o categoría" aria-controls="catalog-body" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-xl fw-600 {{ focus }}">
+        {{ icon('search') }}<span class="sr-only">{{ t('Buscar producto o categoría') }}</span><input id="catalog-search" type="search" size="28" placeholder="{{ t('Buscar producto o categoría') }}" aria-controls="catalog-body" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-xl fw-600 {{ focus }}">
       </label>
-      <button type="button" data-catalog-action="create" class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer whitespace-nowrap {{ focus }}">{{ icon('plus') }}Nuevo producto</button>
+      <button type="button" data-catalog-action="create" class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fs-xl fw-600 cursor-pointer whitespace-nowrap {{ focus }}">{{ icon('plus') }}{{ t('Nuevo producto') }}</button>
     </div>
   </header>
   <div class="seller-card reference-border border-solid border-subtle bg-base overflow-hidden"><div class="overflow-x-auto"><table class="catalog-table w-p100">
-    <caption class="sr-only">Productos de tu tienda</caption>
-    <thead class="bg-black text-inverse business-mono fs-sm"><tr>{% for title in ['PRODUCTO','CATEGORÍA','PRECIO','STOCK','ESTADO','ACCIONES'] %}<th scope="col" class="px-xl py-lg text-start fw-500">{{ title }}</th>{% endfor %}</tr></thead>
+    <caption class="sr-only">{{ t('Productos de tu tienda') }}</caption>
+    <thead class="bg-black text-inverse business-mono fs-sm"><tr>{% for title in [t('PRODUCTO'),t('CATEGORÍA'),t('PRECIO'),'STOCK',t('ESTADO'),t('ACCIONES')] %}<th scope="col" class="px-xl py-lg text-start fw-500">{{ title }}</th>{% endfor %}</tr></thead>
     <tbody id="catalog-body">
     <template id="catalog-row-template">
     {% for product in [product_template] %}
@@ -31,40 +31,40 @@
       <td class="px-xl py-lg"><span class="d-inline-block rounded-full border-2 border-solid border-subtle bg-white px-sm py-xs fs-sm fw-600 whitespace-nowrap">{{ product.category }}</span></td>
       <td class="px-xl py-lg business-mono fs-xl fw-600 whitespace-nowrap">{{ money(product.price) }}</td>
       <td class="px-xl py-lg"><div class="d-flex ai-center gap-md">
-        <button type="button" data-stock-delta="-1" data-product="{{ loop.index0 }}" aria-label="Restar {{ product.name }}" class="d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('minus') }}</button>
+        <button type="button" data-stock-delta="-1" data-product="{{ loop.index0 }}" aria-label="{{ t('Restar {product}', product=product.name) }}" class="d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('minus') }}</button>
         <span data-stock="{{ loop.index0 }}" class="fw-600 fs-xl fv-tabular-nums {{ 'text-danger' if product.stock <= 5 else '' }}">{{ product.stock }}</span>
-        <button type="button" data-stock-delta="1" data-product="{{ loop.index0 }}" aria-label="Sumar {{ product.name }}" class="d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('plus') }}</button>
+        <button type="button" data-stock-delta="1" data-product="{{ loop.index0 }}" aria-label="{{ t('Sumar {product}', product=product.name) }}" class="d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('plus') }}</button>
       </div></td>
-      <td class="px-xl py-lg"><span data-product-status="{{ loop.index0 }}" class="d-inline-block border-2 border-solid border-subtle rounded-full px-sm py-xs fs-sm fw-600 whitespace-nowrap {{ 'tone-coral' if product.stock <= 5 else 'tone-lime' }}">{{ 'Reponer' if product.stock <= 5 else 'Disponible' }}</span></td>
+      <td class="px-xl py-lg"><span data-product-status="{{ loop.index0 }}" class="d-inline-block border-2 border-solid border-subtle rounded-full px-sm py-xs fs-sm fw-600 whitespace-nowrap {{ 'tone-coral' if product.stock <= 5 else 'tone-lime' }}">{{ t('Reponer') if product.stock <= 5 else t('Disponible') }}</span></td>
       <td class="px-xl py-lg"><div class="d-flex ai-center gap-sm">
-        <button type="button" data-catalog-action="edit" data-product="{{ loop.index0 }}" aria-label="Editar {{ product.name }}" title="Editar producto" aria-haspopup="dialog" aria-controls="product-edit-dialog" class="d-inline-flex ai-center jc-center w-3 h-3 rounded-xl border-2 border-solid border-subtle bg-white text-main hover-bg-surface cursor-pointer {{ focus }}">{{ icon('edit') }}</button>
-        <button type="button" data-catalog-action="delete" data-product="{{ loop.index0 }}" aria-label="Eliminar {{ product.name }}" title="Eliminar con Roni" class="d-inline-flex ai-center jc-center w-3 h-3 rounded-xl border-2 border-solid border-subtle bg-white text-main hover-bg-surface cursor-pointer {{ focus }}">{{ icon('trash') }}</button>
+        <button type="button" data-catalog-action="edit" data-product="{{ loop.index0 }}" aria-label="{{ t('Editar {product}', product=product.name) }}" title="{{ t('Editar producto') }}" aria-haspopup="dialog" aria-controls="product-edit-dialog" class="d-inline-flex ai-center jc-center w-3 h-3 rounded-xl border-2 border-solid border-subtle bg-white text-main hover-bg-surface cursor-pointer {{ focus }}">{{ icon('edit') }}</button>
+        <button type="button" data-catalog-action="delete" data-product="{{ loop.index0 }}" aria-label="{{ t('Eliminar {product}', product=product.name) }}" title="{{ t('Eliminar con Roni') }}" class="d-inline-flex ai-center jc-center w-3 h-3 rounded-xl border-2 border-solid border-subtle bg-white text-main hover-bg-surface cursor-pointer {{ focus }}">{{ icon('trash') }}</button>
       </div></td>
     </tr>
     {% endfor %}
     </template>
-    <tr id="catalog-empty" hidden><td colspan="6" class="p-xl text-center text-muted">No hay productos que coincidan con tu búsqueda.</td></tr>
+    <tr id="catalog-empty" hidden><td colspan="6" class="p-xl text-center text-muted">{{ t('No hay productos que coincidan con tu búsqueda.') }}</td></tr>
     </tbody>
   </table></div></div>
   <p id="catalog-status" role="status" aria-live="polite" class="m-0 mt-lg fs-sm text-muted"></p>
 </section>
 <dialog id="product-edit-dialog" aria-labelledby="product-edit-title" class="product-edit-dialog seller-card reference-border border-solid border-subtle bg-base text-main p-xl sm-p-2xl">
   <header class="d-flex ai-center jc-between gap-lg mb-xl">
-    <h2 id="product-edit-title" class="m-0 fs-3xl fw-600">Editar producto</h2>
-    <button type="button" data-product-edit-close aria-label="Cerrar edición" class="d-inline-flex ai-center jc-center w-3 h-3 border-2 border-solid border-subtle rounded-xl bg-white text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
+    <h2 id="product-edit-title" class="m-0 fs-3xl fw-600">{{ t('Editar producto') }}</h2>
+    <button type="button" data-product-edit-close aria-label="{{ t('Cerrar edición') }}" class="d-inline-flex ai-center jc-center w-3 h-3 border-2 border-solid border-subtle rounded-xl bg-white text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
   </header>
   <form id="product-edit-form" class="d-grid gap-lg">
     <div><label for="product-edit-sku" class="d-block mb-sm fw-600">SKU</label><input id="product-edit-sku" name="sku" readonly class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-surface text-main business-mono {{ focus }}"></div>
-    <div><label for="product-edit-name" class="d-block mb-sm fw-600">Nombre</label><input id="product-edit-name" name="name" required maxlength="120" autofocus class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
-    <div><label for="product-edit-category" class="d-block mb-sm fw-600">Categoría</label><input id="product-edit-category" name="category" required maxlength="120" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
+    <div><label for="product-edit-name" class="d-block mb-sm fw-600">{{ t('Nombre') }}</label><input id="product-edit-name" name="name" required maxlength="120" autofocus class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
+    <div><label for="product-edit-category" class="d-block mb-sm fw-600">{{ t('Categoría') }}</label><input id="product-edit-category" name="category" required maxlength="120" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
     <div class="d-grid grid-cols-1 sm-grid-cols-2 gap-lg">
-      <div><label for="product-edit-price" class="d-block mb-sm fw-600">Precio (MXN)</label><input id="product-edit-price" name="price" type="number" required min="0" max="1000000" step="0.01" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
-      <div><label for="product-edit-stock" class="d-block mb-sm fw-600">Existencias</label><input id="product-edit-stock" name="stock" type="number" required min="0" max="1000000" step="1" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
+      <div><label for="product-edit-price" class="d-block mb-sm fw-600">{{ t('Precio (MXN)') }}</label><input id="product-edit-price" name="price" type="number" required min="0" max="1000000" step="0.01" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
+      <div><label for="product-edit-stock" class="d-block mb-sm fw-600">{{ t('Existencias') }}</label><input id="product-edit-stock" name="stock" type="number" required min="0" max="1000000" step="1" class="w-p100 min-w-0 p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fs-xl {{ focus }}"></div>
     </div>
     <p id="product-edit-status" role="status" aria-live="polite" class="m-0 fs-sm text-muted"></p>
     <footer class="d-flex fwx-wrap jc-end gap-lg mt-sm">
-      <button type="button" data-product-edit-close class="px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">Cancelar</button>
-      <button id="product-edit-save" type="submit" class="store-action px-lg py-md rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Guardar cambios</button>
+      <button type="button" data-product-edit-close class="px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer {{ focus }}">{{ t('Cancelar') }}</button>
+      <button id="product-edit-save" type="submit" class="store-action px-lg py-md rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Guardar cambios') }}</button>
     </footer>
   </form>
 </dialog>

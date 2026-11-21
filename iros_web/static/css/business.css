@@ -3,8 +3,6 @@
    Exceptions: fonts absent from ff-*, exact brand colors, dotted surface,
    hard-offset shadows (OSBI only has soft shadows), and procedural orb drawing.
    See change-log.md for scope, source and verification. */
-@import url('./brand.css');
-
 /* OSBI handles the layout, type, spacing, sizing, borders and controls.
    Exact reference widths/radii, palette, dot pattern and hard shadows are the
    small set of values not represented by its utility catalog. */
@@ -15,59 +13,57 @@
 .seller-address {font-size:11px;}
 .metric-value {font-size:54px;}
 .seller-topbar {min-height:94px;}
-.seller-command {max-width:700px;box-shadow:5px 5px 0 #151515;}
+:where([data-color-scheme='dark']) .seller-topbar {background-color:#201e1a;}
+.seller-command {max-width:700px;box-shadow:5px 5px 0 var(--iros-shadow);}
 .seller-content {max-width:1424px;}
-.seller-card {border-radius:28px;box-shadow:8px 8px 0 #151515;}
+.seller-card {border-radius:28px;box-shadow:8px 8px 0 var(--iros-shadow);}
 .overview-block {min-height:480px;}
-.inventory-stat {border-radius:24px;box-shadow:6px 6px 0 #151515;}
-.inventory-stat:nth-child(1) {background-color:#b9f45d;}
-.inventory-stat:nth-child(2),.avatar {background-color:#ff9fd0;}
-.inventory-stat:nth-child(3) {background-color:#ff6544;}
-.seller-nav[aria-current='page'] {box-shadow:4px 4px 0 #151515;}
+.inventory-stat {border-radius:24px;box-shadow:6px 6px 0 var(--iros-shadow);}
+.inventory-stat:nth-child(1) {background-color:var(--iros-lime);}
+.inventory-stat:nth-child(2),.avatar {background-color:var(--iros-pink);}
+.inventory-stat:nth-child(3) {background-color:var(--iros-coral);}
+.seller-nav[aria-current='page'] {box-shadow:4px 4px 0 var(--iros-shadow);}
 .inventory-product {border-radius:20px;}
-.product-letter {width:54px;height:54px;background-color:#ffdf50;}
-.inventory-product:nth-child(2) .product-letter {width:54px;height:54px;background-color:#ff6544;}
-.inventory-product:nth-child(3) .product-letter {width:54px;height:54px;background-color:#b9f45d;}
-.inventory-product:nth-child(4) .product-letter {width:54px;height:54px;background-color:#75d0f5;}
-.inventory-product:nth-child(5) .product-letter {width:54px;height:54px;background-color:#ff9fd0;}
+.product-letter {width:54px;height:54px;background-color:var(--iros-yellow);}
+:is(.inventory-product,.charge-product,.catalog-row):nth-child(2) .product-letter {background-color:var(--iros-coral);}
+:is(.inventory-product,.charge-product,.catalog-row):nth-child(3) .product-letter {background-color:var(--iros-lime);}
+:is(.inventory-product,.charge-product,.catalog-row):nth-child(4) .product-letter {background-color:var(--iros-blue);}
+:is(.inventory-product,.charge-product,.catalog-row):nth-child(5) .product-letter {background-color:var(--iros-pink);}
 .activity-symbol {width:40px;height:40px;border-radius:12px;}
-.activity-row {padding-block:20px;border-color:#15151555;}
-.chart-bar {fill:#75d0f5;}
-.chart-bar:nth-of-type(2n) {fill:#ff9fd0;}
-.chart-bar:last-of-type {fill:#b9f45d;}
-.language-selected,.language-submit {box-shadow:4px 4px 0 #151515;}
-.language-add {border-color:#15151566;}
-.store-action {box-shadow:5px 5px 0 #151515;}
-.store-kicker {box-shadow:2px 2px 0 #151515;}
+.activity-row {padding-block:20px;border-color:rgb(var(--border-subtle) / .45);}
+.chart-bar {fill:var(--iros-blue);}
+.chart-bar:nth-of-type(2n) {fill:var(--iros-pink);}
+.chart-bar:last-of-type {fill:var(--iros-lime);}
+.language-selected {box-shadow:4px 4px 0 var(--iros-shadow);}
+.store-action {box-shadow:5px 5px 0 var(--iros-shadow);}
+.store-kicker {box-shadow:2px 2px 0 var(--iros-shadow);}
 .catalog-table {border-collapse:collapse;min-width:768px;}
+:where([data-color-scheme='dark']) .catalog-row {border-color:rgb(var(--border-subtle) / .15);}
+:where([data-color-scheme='dark']) [data-charge-step].tone-lime {background-color:var(--iros-lime);}
+:where([data-color-scheme='dark']) [data-charge-step].tone-lime > .text-inverse {
+  background-color: rgb(var(--text-inverse));
+  color: rgb(var(--iros-cream));
+}
 .charge-product {border-radius:20px;}
 [data-charge-product][hidden],.charge-product [hidden] {display:none!important;}
-.charge-product:nth-child(2) .product-letter {background:#ff6544;}
-.charge-product:nth-child(3) .product-letter {background:#b9f45d;}
-.charge-product:nth-child(4) .product-letter {background:#75d0f5;}
-.charge-product:nth-child(5) .product-letter {background:#ff9fd0;}
-.charge-product-selected {background:#f3ffd8;}
-[data-charge-badge] {background:#ffdf50;}
-.charge-method:has(input:checked) {background:#75d0f5;box-shadow:4px 4px 0 #151515;}
-.charge-method:has(input:focus-visible) {outline:2px solid #151515;outline-offset:4px;}
-.charge-qr-image {width:250px;max-width:100%;box-shadow:6px 6px 0 #75d0f5;}
+.charge-product.charge-product-selected {background:var(--iros-selection);}
+[data-charge-badge] {background:var(--iros-yellow);}
+.charge-method:has(input:checked) {background:var(--iros-blue);box-shadow:4px 4px 0 var(--iros-shadow);}
+.charge-method:has(input:focus-visible) {outline:2px solid rgb(var(--primary-base));outline-offset:4px;}
+.charge-qr-image {width:250px;max-width:100%;box-shadow:6px 6px 0 var(--iros-blue);}
 .charge-result {width:480px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);}
 .charge-result::backdrop {background:#15151599;}
 .product-edit-dialog {width:560px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;}
 .product-edit-dialog::backdrop {background:#15151599;}
 .product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
-.charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 #151515;}
-.catalog-row:nth-child(2) .product-letter {background-color:#ff6544;}
-.catalog-row:nth-child(3) .product-letter {background-color:#b9f45d;}
-.catalog-row:nth-child(4) .product-letter {background-color:#75d0f5;}
-.catalog-row:nth-child(5) .product-letter {background-color:#ff9fd0;}
+.charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 var(--iros-shadow);}
 @media(min-width:80rem) {.seller-sidebar {width:264px;}}
 
 /* Viewport toast: safe-area gap and entrance/exit motion have no OSBI component. */
 .roni-toast {
  position:fixed;z-index:60;inset-inline:24px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));
  width:calc(100% - 48px);max-width:560px;margin-inline:auto;box-sizing:border-box;
- box-shadow:5px 5px 0 #151515;visibility:hidden;
+ box-shadow:5px 5px 0 var(--iros-shadow);visibility:hidden;
  transform:translateY(calc(100% + 48px + env(safe-area-inset-bottom, 0px)));
  transition:transform .28s ease,visibility 0s .28s;
 }

@@ -1,3 +1,4 @@
+import { t, locale } from './i18n.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
@@ -39,7 +40,7 @@ navPanel.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener(
 
 // OSBI Drawer deliberately does not isolate focus. This page adapter supplies
 // inert backgrounds and a keyboard loop while its mobile navigation is open.
-const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a, #signin-dropdown')];
+const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a, #site-nav-inner > form, #signin-dropdown')];
 function syncNavigation() {
   const open = navTrigger.getAttribute('aria-expanded') === 'true';
   if (open) signinDropdown.close();
@@ -48,7 +49,7 @@ function syncNavigation() {
 new MutationObserver(syncNavigation).observe(navTrigger, { attributes: true, attributeFilter: ['aria-expanded'] });
 navPanel.addEventListener('keydown', event => {
   if (event.key !== 'Tab' || navTrigger.getAttribute('aria-expanded') !== 'true') return;
-  const items = [...navPanel.querySelectorAll('button, a[href]')].filter(item => item.getClientRects().length);
+  const items = [...navPanel.querySelectorAll('button, a[href], select')].filter(item => item.getClientRects().length);
   const first = items[0], last = items.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
@@ -87,7 +88,7 @@ const motionButton = document.querySelector('.motion-toggle');
 function setMotion(paused) {
   document.body.classList.toggle('motion-paused', paused);
   motionButton.setAttribute('aria-pressed', String(paused));
-  motionButton.setAttribute('aria-label', paused ? 'Reanudar animación' : 'Pausar animación');
+  motionButton.setAttribute('aria-label', paused ? t('Reanudar animación') : t('Pausar animación'));
   motionButton.querySelector('[data-motion-pause]').hidden = paused;
   motionButton.querySelector('[data-motion-play]').hidden = !paused;
   window.dispatchEvent(new CustomEvent('iros:motion', { detail: { paused } }));
@@ -98,7 +99,7 @@ setMotion(motionPreference.matches);
 
 // Illustrative application behavior. No account, payment SDK or network request.
 const products = { coffee: { quantity: 1, price: 65 }, pastry: { quantity: 1, price: 60 } };
-const money = value => '$' + value.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = value => '$' + value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const createQr = document.querySelector('#create-qr');
 const live = document.querySelector('.demo-live');
 function updateTotal() {
@@ -127,15 +128,15 @@ document.querySelectorAll('[data-quantity]').forEach(control => {
   control.addEventListener('click', () => {
     const product = products[control.dataset.quantity];
     product.quantity = Math.max(0, Math.min(9, product.quantity + Number(control.dataset.delta)));
-    live.textContent = `Compra de ejemplo actualizada. Total: ${updateTotal()} pesos mexicanos.`;
+    live.textContent = t('Compra de ejemplo actualizada. Total: {0} pesos mexicanos.', updateTotal());
     emphasize(document.querySelector('#view-cart [data-total]'));
   });
 });
 const announcements = {
-  cart: 'Vista del negocio. Ajusta los productos de la orden.',
-  qr: 'QR ilustrativo creado. No sirve para pagar. Revisa la orden o cambia a la vista del cliente.',
-  pay: 'Vista del cliente. Revisa el comercio, los productos y el total antes de simular la confirmación.',
-  success: 'Simulación completada. No se realizó ningún cargo.',
+  cart: t('Vista del negocio. Ajusta los productos de la orden.'),
+  qr: t('QR ilustrativo creado. No sirve para pagar. Revisa la orden o cambia a la vista del cliente.'),
+  pay: t('Vista del cliente. Revisa el comercio, los productos y el total antes de simular la confirmación.'),
+  success: t('Simulación completada. No se realizó ningún cargo.'),
 };
 const stages = [...document.querySelectorAll('[data-stage]')];
 let currentStage = stages.findIndex(step => step.hasAttribute('aria-current'));
@@ -150,7 +151,7 @@ function showView(name) {
     step.classList.toggle('tone-lime', active);
     step.classList.toggle('bg-base', !active);
   });
-  document.querySelector('#demo-perspective').textContent = name === 'pay' ? 'IROS · CLIENTE' : name === 'success' ? 'IROS · AMBOS CONECTADOS' : 'IROS BUSINESS';
+  document.querySelector('#demo-perspective').textContent = name === 'pay' ? t('IROS · CLIENTE') : name === 'success' ? t('IROS · AMBOS CONECTADOS') : 'IROS BUSINESS';
   view.querySelector('h3').focus();
   live.textContent = announcements[name];
   if (currentStage !== next) {

@@ -7,6 +7,8 @@ import { resolve } from 'node:path';
 import vm from 'node:vm';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
 import { initProductEditor } from '../static/js/product-editor.mjs';
+import { catalogCategory } from '../static/js/catalog-domain.mjs';
+import { t } from '../static/js/i18n.mjs';
 
 function page(path, filename) {
   const html = execFileSync(resolve('.venv/Scripts/python.exe'), ['-X', 'utf8', '-c',
@@ -20,7 +22,8 @@ function page(path, filename) {
   const context = vm.createContext({ window, document, MutationObserver: window.MutationObserver,
     CustomEvent: window.CustomEvent, matchMedia: () => media, console, setTimeout, clearTimeout,
     setInterval(callback) { intervals.push(callback); return intervals.length; }, clearInterval() {},
-    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 }, updateSidebarSession });
+    Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 }, updateSidebarSession,
+    catalogCategory, t });
   let code = readFileSync(filename, 'utf8');
   code = code.replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(code, context, { filename });

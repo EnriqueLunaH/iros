@@ -1,7 +1,7 @@
-{% extends 'osbi/base.html' %}
+{% extends '_base.html' %}
 {% from '_ui.html' import focus %}
 {% from '_icons.html' import icon, mark %}
-{% set titles = {'overview':'Inicio', 'store':'Mi tienda', 'history':'Ventas', 'charge':'Cobrar', 'privacy':'Privacidad', 'settings':'Ajustes'} %}
+{% set titles = {'overview':t('Inicio'), 'store':t('Mi tienda'), 'history':t('Ventas'), 'charge':t('Cobrar'), 'privacy':t('Privacidad'), 'settings':t('Ajustes')} %}
 {% macro money(value) %}${{ '{:,.2f}'.format(value) }}{% endmacro %}
 {% macro products_list() %}
 <div id="overview-products" class="d-grid grid-cols-1 md-grid-cols-2 gap-lg"></div>
@@ -10,13 +10,13 @@
 <article class="inventory-product d-flex fwx-wrap sm-fwx-nowrap ai-center gap-lg px-lg py-xl rounded-xl border-2 border-solid border-subtle bg-white min-w-0">
   <span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span>
   <div class="fg-1 min-w-0"><h3 class="m-0 fs-lg fw-600 lh-1-25 overflow-hidden whitespace-nowrap text-ellipsis" title="{{ product.name }}">{{ product.name }}</h3><p class="m-0 mt-xs fs-sm text-muted whitespace-nowrap">{{ money(product.price) }} · {{ product.category }}</p></div>
-  <div class="d-flex ai-center gap-md fsh-0"><button type="button" data-stock-delta="-1" data-product="{{ loop.index0 }}" aria-label="Restar {{ product.name }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('minus') }}</button><span data-stock="{{ loop.index0 }}" class="fw-600 fv-tabular-nums">{{ product.stock }}</span><button type="button" data-stock-delta="1" data-product="{{ loop.index0 }}" aria-label="Sumar {{ product.name }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('plus') }}</button></div>
+  <div class="d-flex ai-center gap-md fsh-0"><button type="button" data-stock-delta="-1" data-product="{{ loop.index0 }}" aria-label="{{ t('Restar {product}', product=product.name) }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('minus') }}</button><span data-stock="{{ loop.index0 }}" class="fw-600 fv-tabular-nums">{{ product.stock }}</span><button type="button" data-stock-delta="1" data-product="{{ loop.index0 }}" aria-label="{{ t('Sumar {product}', product=product.name) }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('plus') }}</button></div>
 </article>
 {% endfor %}
 </template>
 {% endmacro %}
 {% macro activity_list() %}
-<p class="mt-lg text-muted">Todavía no hay actividad registrada.</p>
+<p class="mt-lg text-muted">{{ t('Todavía no hay actividad registrada.') }}</p>
 {% endmacro %}
 {% block title %}{{ titles[section] }} · IROS Business{% endblock %}
 {% block body_class %}business-app m-0 h-100dvh overflow-hidden bg-base text-main lh-1-5{% endblock %}
@@ -25,67 +25,67 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
 {% endblock %}
 {% block body %}
-<a href="#workspace" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">Saltar al contenido</a>
+<a href="#workspace" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
 <div class="w-p100 xl-d-flex h-100dvh overflow-hidden">
-<aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="Navegación Business">
+<aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Business') }}">
  <div id="admin-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
   <header class="px-lg pt-lg pb-xl reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between fsh-0"><a href="{{ url_for('index') }}" class="d-flex ai-center gap-md text-main decoration-none {{ focus }}" aria-label="IROS Business">
   {{ mark() }}
-  <span><strong class="d-block fs-3xl lh-1 fw-800 tracking-tighter">IROS</strong><span class="business-mono fs-sm">BUSINESS</span></span></a><button type="button" data-drawer-close aria-label="Cerrar menú" class="xl-d-none p-sm border-0 bg-transparent text-main {{ focus }}">{{ icon('close') }}</button></header>
-  <button id="catalog-login" type="button" disabled class="m-lg px-lg py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Iniciar sesión con Google</button>
+  <span><strong class="d-block fs-3xl lh-1 fw-800 tracking-tighter">IROS</strong><span class="business-mono fs-sm">BUSINESS</span></span></a><button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="xl-d-none p-sm border-0 bg-transparent text-main {{ focus }}">{{ icon('close') }}</button></header>
+  <button id="catalog-login" type="button" disabled class="m-lg px-lg py-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Iniciar sesión con Google') }}</button>
   <div data-sidebar-authenticated data-sidebar-store hidden class="seller-identity d-flex ai-center gap-md px-xl"><span class="avatar d-flex ai-center jc-center w-3 h-3 rounded-full border-2 border-solid border-subtle fsh-0 business-mono fw-600">—</span><div><p data-store-name class="m-0 fw-600 fs-base" hidden></p></div></div>
-  <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="Roni: conectar" aria-pressed="false" aria-describedby="roni-mic-status roni-output-status" class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
+  <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="{{ t('Roni: conectar') }}" aria-pressed="false" aria-describedby="roni-mic-status roni-output-status" class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
    <span class="business-mono d-block fs-sm">RONI</span>
    <span id="roni-sidebar-status" hidden class="d-block fs-3xl fw-600 lh-1-25"></span>
    <span class="d-block w-4 h-4 mt-lg mb-lg" aria-hidden="true">
     <span id="roni-voice-fallback" class="d-block w-p100 h-p100"><svg class="d-block w-p100 h-p100" viewBox="0 0 64 64" fill="none" focusable="false"><path d="M14 23v18" stroke="#4c86f9" stroke-width="5" stroke-linecap="round"/><path d="M26 17v30" stroke="#49a84c" stroke-width="5" stroke-linecap="round"/><path d="M38 17v30" stroke="#f6bc00" stroke-width="5" stroke-linecap="round"/><path d="M50 23v18" stroke="#e1432e" stroke-width="5" stroke-linecap="round"/></svg></span>
     <span id="roni-voice-animation" hidden class="d-block w-p100 h-p100" data-animation="{{ url_for('static', filename='animations/bar-loader.json') }}"></span>
    </span>
-   <span id="roni-output-status" class="d-block fs-sm">Roni en silencio.</span>
-   <span id="roni-mic-status" class="d-block fs-sm">El micrófono está apagado.</span>
-   <span id="roni-voice-action" class="d-block mt-sm fs-sm fw-600">Toca para conectar</span>
+   <span id="roni-output-status" class="d-block fs-sm">{{ t('Roni en silencio.') }}</span>
+   <span id="roni-mic-status" class="d-block fs-sm">{{ t('El micrófono está apagado.') }}</span>
+   <span id="roni-voice-action" class="d-block mt-sm fs-sm fw-600">{{ t('Toca para conectar') }}</span>
   </button>
-  <p data-sidebar-authenticated hidden class="mx-lg mt-0 mb-lg fs-xs text-muted">Animación <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">Bar Loader de Lemon Studio · IconScout</a></p>
-  <nav aria-label="Secciones del negocio" class="px-lg pb-lg fg-1 d-flex fd-col"><ul class="list-none m-0 p-0 fg-1 d-flex fd-col gap-md">
-  {% for key, endpoint, label, symbol in [('overview','business_overview','Inicio','home'),('charge','business_extra','Cobrar','qr'),('store','business_store','Mi tienda','box'),('history','business_history','Ventas','receipt'),('privacy','business_extra','Privacidad','shield'),('settings','business_extra','Ajustes','sliders')] %}
+  <p data-sidebar-authenticated hidden class="mx-lg mt-0 mb-lg fs-xs text-muted">{{ t('Animación') }} <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">{{ t('Bar Loader de Lemon Studio · IconScout') }}</a></p>
+  <nav aria-label="{{ t('Secciones del negocio') }}" class="px-lg pb-lg fg-1 d-flex fd-col"><ul class="list-none m-0 p-0 fg-1 d-flex fd-col gap-md">
+  {% for key, endpoint, label, symbol in [('overview','business_overview',t('Inicio'),'home'),('charge','business_extra',t('Cobrar'),'qr'),('store','business_store',t('Mi tienda'),'box'),('history','business_history',t('Ventas'),'receipt'),('privacy','business_extra',t('Privacidad'),'shield'),('settings','business_extra',t('Ajustes'),'sliders')] %}
    <li><a href="{{ url_for(endpoint, page=key) if endpoint == 'business_extra' else url_for(endpoint) }}" {% if section == key %}aria-current="page"{% endif %} class="seller-nav d-flex ai-center gap-lg px-lg py-md rounded-xl reference-border border-solid fs-xl fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol, 'w-1-5 h-1-5') }}{{ label }}</a></li>
   {% endfor %}
-   <li data-sidebar-authenticated hidden class="mt-auto"><button id="catalog-logout" type="button" class="w-p100 px-lg py-md d-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}Cerrar sesión</button></li>
+   <li data-sidebar-authenticated hidden class="mt-auto"><button id="catalog-logout" type="button" class="w-p100 px-lg py-md d-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}{{ t('Cerrar sesión') }}</button></li>
   </ul></nav>
  </div>
 </aside>
 <main aria-label="IROS Business" id="workspace" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
  {% if section != 'store' %}<h1 class="sr-only">{{ titles[section] }}</h1>{% endif %}
  <header class="seller-topbar d-flex fwx-wrap md-fwx-nowrap ai-center gap-xl px-xl py-lg reference-divider-bottom border-b-solid border-subtle bg-base fsh-0">
-  <button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="Abrir menú" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button>
+  <button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="{{ t('Abrir menú') }}" class="xl-d-none border-0 p-sm bg-transparent text-main {{ focus }}">{{ icon('menu') }}</button>
   <div class="fsh-0 xl-d-none">
    <p data-store-name class="business-mono m-0 fs-sm text-uppercase" hidden></p>
    <p class="m-0 fs-3xl fw-800 lh-1" aria-hidden="true"><span id="business-page-title" class="motion-highlight d-inline-block px-sm py-xs tone-lime">{{ titles[section] }}</span></p>
   </div>
-  <form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">Instrucción escrita para Nano</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="¿Qué hacemos con tus productos?" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">Enviar</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form>
+  <form id="roni-command-form" class="seller-command w-p100 md-w-auto mx-auto d-flex ai-center gap-md fg-1 min-w-0 reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">{{ icon('spark', 'w-1-5 h-1-5') }}<label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Nano') }}</label><input id="roni-command" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="{{ t('¿Qué hacemos con tus productos?') }}" maxlength="500"><button id="roni-command-send" type="submit" class="px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Enviar') }}</button><kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd></form>
  </header>
  <div id="business-content" class="iros-dot-grid fg-1 min-h-0 overflow-auto px-lg sm-px-3xl py-3xl bg-surface"><div class="seller-content mx-auto pt-xl pb-lg">
  {% include '_business_nano.html' %}
  {% if section == 'overview' %}
- <section id="inventory-summary" aria-label="Resumen de inventario" class="d-grid grid-cols-1 md-grid-cols-3 gap-xl mb-2xl">
- {% for label, value, caption in [('Productos activos',products|length,'en tu catálogo'),('Unidades listas',products|sum(attribute='stock'),'para vender hoy'),('Necesitan atención',products|selectattr('stock','le',5)|list|length,'con stock bajo')] %}<article class="inventory-stat h-10 p-xl reference-border border-solid border-subtle"><h2 class="m-0 fs-xl fw-600 lh-1-25">{{ label }}</h2><p id="{{ ['metric-products','metric-units','metric-low'][loop.index0] }}" class="metric-value d-inline-block m-0 fw-600 lh-1">{{ value }}</p><p class="m-0 mt-sm fs-base fw-600 lh-1-25">{{ caption }}</p></article>{% endfor %}
+ <section id="inventory-summary" aria-label="{{ t('Resumen de inventario') }}" class="d-grid grid-cols-1 md-grid-cols-3 gap-xl mb-2xl">
+ {% for label, value, caption in [(t('Productos activos'),products|length,t('en tu catálogo')),(t('Unidades listas'),products|sum(attribute='stock'),t('para vender hoy')),(t('Necesitan atención'),products|selectattr('stock','le',5)|list|length,t('con stock bajo'))] %}<article class="inventory-stat h-10 p-xl reference-border border-solid border-subtle"><h2 class="m-0 fs-xl fw-600 lh-1-25">{{ label }}</h2><p id="{{ ['metric-products','metric-units','metric-low'][loop.index0] }}" class="metric-value d-inline-block m-0 fw-600 lh-1">{{ value }}</p><p class="m-0 mt-sm fs-base fw-600 lh-1-25">{{ caption }}</p></article>{% endfor %}
  </section>
  <div class="d-grid grid-cols-1 lg-grid-cols-5 gap-2xl">
-  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="inventory-title"><header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">INVENTARIO VIVO</p><h2 data-workspace-heading id="inventory-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Lo que hay en tienda</h2></div><a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">Ver todo {{ icon('arrow') }}</a></header>{{ products_list() }}</section>
-  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="activity-title"><header class="d-flex ai-center jc-between gap-lg"><div><p class="business-mono m-0 fs-sm">EN VIVO</p><h2 data-workspace-heading id="activity-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">Actividad</h2></div><a href="{{ url_for('business_history') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">Historial {{ icon('arrow') }}</a></header>{{ activity_list() }}</section>
+  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="inventory-title"><header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">{{ t('INVENTARIO VIVO') }}</p><h2 data-workspace-heading id="inventory-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Lo que hay en tienda') }}</h2></div><a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">{{ t('Ver todo') }} {{ icon('arrow') }}</a></header>{{ products_list() }}</section>
+  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="activity-title"><header class="d-flex ai-center jc-between gap-lg"><div><p class="business-mono m-0 fs-sm">{{ t('EN VIVO') }}</p><h2 data-workspace-heading id="activity-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Actividad') }}</h2></div><a href="{{ url_for('business_history') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">{{ t('Historial') }} {{ icon('arrow') }}</a></header>{{ activity_list() }}</section>
  </div>
- <section class="seller-card p-xl reference-border border-solid border-subtle bg-base mt-2xl" aria-labelledby="chart-title"><h2 id="chart-title" class="m-0 fs-xl fw-600">Ventas de la jornada</h2><p class="m-0 mt-lg text-muted">Todavía no hay ventas registradas.</p></section>
+ <section class="seller-card p-xl reference-border border-solid border-subtle bg-base mt-2xl" aria-labelledby="chart-title"><h2 id="chart-title" class="m-0 fs-xl fw-600">{{ t('Ventas de la jornada') }}</h2><p class="m-0 mt-lg text-muted">{{ t('Todavía no hay ventas registradas.') }}</p></section>
  {% elif section == 'store' %}{% include '_business_store.html' %}
- {% elif section == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">EN VIVO</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">Ventas confirmadas</h2></header><div id="sales-history" class="mt-xl">Inicia sesión para consultar tus ventas.</div></section>
+ {% elif section == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('EN VIVO') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
  {% elif section == 'settings' %}{% include '_business_settings.html' %}
  {% elif section == 'charge' %}{% include '_business_charge.html' %}
- {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[section] }}</h2><p class="m-0 mt-lg">Esta sección se conectará en la siguiente etapa.</p></section>{% endif %}
+ {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[section] }}</h2><p class="m-0 mt-lg">{{ t('Esta sección se conectará en la siguiente etapa.') }}</p></section>{% endif %}
  </div></div>
 </main>
 </div>
-<aside id="roni-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="Notificación de Roni" inert>
+<aside id="roni-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="{{ t('Notificación de Roni') }}" inert>
  <p id="command-feedback" class="fg-1 m-0 fs-base" role="status" aria-live="polite" aria-atomic="true"></p>
- <button id="roni-toast-close" type="button" aria-label="Cerrar notificación" class="d-inline-flex ai-center jc-center w-2 h-2 fsh-0 border-0 rounded-lg bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
+ <button id="roni-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="d-inline-flex ai-center jc-center w-2 h-2 fsh-0 border-0 rounded-lg bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
 </aside>
 <script type="application/json" id="business-products">{{ products|tojson }}</script>
 {% endblock %}
@@ -95,9 +95,7 @@
 <script type="module" src="{{ url_for('static', filename='vendor/roni-voice.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/business.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/business-motion.js') }}"></script>
-{% if section == 'settings' %}
-<script type="module" src="{{ url_for('static', filename='js/settings.js') }}"></script>
-{% elif section == 'charge' %}
+{% if section == 'charge' %}
 <script type="module" src="{{ url_for('static', filename='js/charge.js') }}"></script>
 {% endif %}
 {% endblock %}

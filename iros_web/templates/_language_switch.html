@@ -1,0 +1,5 @@
+{% set other_language = languages[0] if language == 'en' else languages[1] %}
+<form method="post" action="{{ url_for('set_language') }}" class="m-0 fsh-0">
+  <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+  <button type="submit" name="language" value="{{ other_language[0] }}" lang="{{ other_language[0] }}" class="d-inline-flex ai-center px-sm py-xs rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 fs-sm cursor-pointer {{ focus }}">{{ other_language[1] }}</button>
+</form>

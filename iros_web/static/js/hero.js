@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 import * as THREE from 'three';
 
 const container = document.querySelector('#hero-art');
@@ -9,34 +10,33 @@ const stepLabel = document.querySelector('#scene-step');
 const caption = document.querySelector('#scene-caption');
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const captions = [
-  'Entra a tu tienda de siempre.',
-  'Elige lo que necesitas.',
-  'El tendero le pide la compra a Roni.',
-  'Escanea el QR desde tu celular.',
-  'Listo. La compra los conecta a ambos.',
+  t('Entra a tu tienda de siempre.'),
+  t('Elige lo que necesitas.'),
+  t('El tendero le pide la compra a Roni.'),
+  t('Escanea el QR desde tu celular.'),
+  t('Listo. La compra los conecta a ambos.'),
 ];
 
 function showScene(ready) {
   container.dataset.renderer = ready ? 'threejs' : 'fallback';
   illustration.hidden = ready;
   canvas.hidden = motionButton.hidden = progress.hidden = stepLabel.hidden = !ready;
-  if (!ready) caption.textContent = 'Del QR a la compra confirmada.';
+  if (!ready) caption.textContent = t('Del QR a la compra confirmada.');
 }
 
 // One silent, procedural scene. No models, audio, video or remote assets.
 function buildShop() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-  renderer.setClearColor(0xeeede5);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xeeede5);
+  scene.background = new THREE.Color();
   scene.fog = new THREE.Fog(0xeeede5, 10, 24);
   const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 45);
   scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xfff8e9, 0xb6b7a0, 2.8));
+  const ambient = new THREE.HemisphereLight(0xfff8e9, 0xb6b7a0, 2.8);
+  scene.add(ambient);
   const sunlight = new THREE.DirectionalLight(0xfff3dd, 3.2);
   sunlight.position.set(-3, 7, 6); scene.add(sunlight);
   const fill = new THREE.DirectionalLight(0xffffff, 1.3);
@@ -102,7 +102,8 @@ function buildShop() {
 
   const shop = new THREE.Group(); scene.add(shop);
   // A small neighbourhood shop, kept intentionally simple.
-  box(shop, [18, .12, 24], [0, -.08, 0], material(0xdedfcf));
+  const floor = material(0xdedfcf);
+  box(shop, [18, .12, 24], [0, -.08, 0], floor);
   for (let x = -6; x <= 6; x++) {
     for (let z = -5; z <= 9; z++) {
       if ((x + z) % 2 === 0) box(shop, [.98, .008, .98], [x, -.012, z], palette.tile);
@@ -111,7 +112,7 @@ function buildShop() {
   box(shop, [14, 5, .16], [0, 2.4, -4.4], palette.wall);
   box(shop, [.16, 5, 16], [-4.8, 2.4, 2], palette.wall);
   box(shop, [.16, 5, 16], [4.8, 2.4, 2], palette.wall);
-  sign(shop, 'LA TIENDA DE SIEMPRE', [3.9, .8], [0, 3.25, -4.28]);
+  sign(shop, t('LA TIENDA DE SIEMPRE'), [3.9, .8], [0, 3.25, -4.28]);
   for (let i = 0; i < 12; i++) {
     box(shop, [.49, .14, .8], [-2.7 + i * .49, 3.85, -3.6], i % 2 ? palette.cream : palette.coral);
     sphere(shop, .245, [-2.7 + i * .49, 3.74, -3.18], i % 2 ? palette.cream : palette.coral, [1, .45, .3]);
@@ -142,7 +143,7 @@ function buildShop() {
   }
   shelving(-2.7, -3.8); shelving(2.7, -3.8);
   const aisle = shelving(-1.65, 2.4); aisle.rotation.y = .25;
-  sign(aisle, 'ELIGE ALGO RICO', [1.5, .31], [0, 2.55, .04], '#eeede5');
+  sign(aisle, t('ELIGE ALGO RICO'), [1.5, .31], [0, 2.55, .04], '#eeede5');
   // Entrance posts pass the first-person camera at the start.
   [-1.8, 1.8].forEach((x) => box(shop, [.13, 4.3, .17], [x, 2.1, 5.3], palette.green));
   box(shop, [3.7, .15, .17], [0, 4.2, 5.3], palette.green);
@@ -177,23 +178,23 @@ function buildShop() {
       context.fillStyle = mode === 'success' ? '#edf3dd' : '#faf9f3'; context.fillRect(0, 0, width, height);
       text(context, 'IROS', 192, 75, 32, '#38473d', 750);
       if (mode === 'voice') {
-        text(context, 'RONI · TU ASISTENTE', 192, 126, 16, '#697563', 600);
+        text(context, t('RONI · TU ASISTENTE'), 192, 126, 16, '#697563', 600);
         context.fillStyle = '#ed5d43'; context.beginPath(); context.arc(192, 265, 70, 0, Math.PI * 2); context.fill();
         for (let i = 0; i < 7; i++) {
           const h = [22, 44, 63, 80, 63, 44, 22][i];
           context.fillStyle = '#fff5e7'; context.fillRect(145 + i * 14, 265 - h / 2, 8, h);
         }
-        text(context, 'Te escucho', 192, 396, 29, '#38473d', 600);
-        text(context, 'Un café y una leche.', 192, 446, 22);
-        text(context, 'Preparando tu compra…', 192, 575, 17, '#697563');
+        text(context, t('Te escucho'), 192, 396, 29, '#38473d', 600);
+        text(context, t('Un café y una leche.'), 192, 446, 22);
+        text(context, t('Preparando tu compra…'), 192, 575, 17, '#697563');
       } else if (mode === 'qr') {
-        text(context, 'TU COMPRA ESTÁ LISTA', 192, 139, 18, '#697563', 600);
+        text(context, t('TU COMPRA ESTÁ LISTA'), 192, 139, 18, '#697563', 600);
         drawQr(context, 70, 188, 244);
         text(context, '$125.00', 192, 504, 42, '#38473d', 650);
-        text(context, 'Escanea desde Iros', 192, 558, 21);
-        text(context, 'QR ILUSTRATIVO', 192, 613, 14, '#697563');
+        text(context, t('Escanea desde Iros'), 192, 558, 21);
+        text(context, t('QR ILUSTRATIVO'), 192, 613, 14, '#697563');
       } else if (mode === 'scan') {
-        text(context, 'ESCANEA EL QR', 192, 141, 22, '#38473d', 600);
+        text(context, t('ESCANEA EL QR'), 192, 141, 22, '#38473d', 600);
         context.fillStyle = '#dce4d3'; context.fillRect(38, 185, 308, 300);
         drawQr(context, 97, 240, 190);
         context.strokeStyle = '#ed5d43'; context.lineWidth = 7;
@@ -201,15 +202,15 @@ function buildShop() {
           context.beginPath(); context.moveTo(x, y + dy * 35); context.lineTo(x, y); context.lineTo(x + dx * 35, y); context.stroke();
         }
         context.fillStyle = '#ed5d43'; context.fillRect(70, 330, 244, 3);
-        text(context, 'Conectando con tu tienda…', 192, 556, 19);
+        text(context, t('Conectando con tu tienda…'), 192, 556, 19);
       } else {
         context.fillStyle = '#698564'; context.beginPath(); context.arc(192, 268, 75, 0, Math.PI * 2); context.fill();
         context.strokeStyle = '#fff9e9'; context.lineWidth = 13; context.lineCap = 'round'; context.lineJoin = 'round';
         context.beginPath(); context.moveTo(155, 269); context.lineTo(181, 295); context.lineTo(232, 242); context.stroke();
-        text(context, '¡Listo!', 192, 415, 45, '#38473d', 650);
-        text(context, 'Compra confirmada', 192, 466, 24);
+        text(context, t('¡Listo!'), 192, 415, 45, '#38473d', 650);
+        text(context, t('Compra confirmada'), 192, 466, 24);
         text(context, '$125.00 MXN', 192, 535, 27, '#526c4b', 600);
-        text(context, 'Gracias por comprar cerca.', 192, 603, 17, '#697563');
+        text(context, t('Gracias por comprar cerca.'), 192, 603, 17, '#697563');
       }
     });
   }
@@ -263,8 +264,8 @@ function buildShop() {
   const speechFace = panel(1024, 240, (context) => {
     context.fillStyle = '#faf9f3'; context.beginPath(); context.roundRect(0, 0, 1024, 222, 35); context.fill();
     context.beginPath(); context.moveTo(260, 215); context.lineTo(295, 240); context.lineTo(310, 215); context.fill();
-    text(context, '«Roni, un café y una leche.»', 512, 103, 44, '#38473d', 550);
-    text(context, 'EL TENDERO HABLA CON SU IA', 512, 165, 21, '#8a6a54', 600);
+    text(context, t('«Roni, un café y una leche.»'), 512, 103, 44, '#38473d', 550);
+    text(context, t('EL TENDERO HABLA CON SU IA'), 512, 165, 21, '#8a6a54', 600);
   });
   mesh(new THREE.PlaneGeometry(2.7, .63), speechFace, speech);
   speech.position.set(.12, 2.65, -1.9);
@@ -379,23 +380,41 @@ function buildShop() {
     else if (paused) elapsed = THREE.MathUtils.clamp(elapsed, .6, 23.7);
     requestRender();
   }
+  function onTheme() {
+    const night = document.documentElement.dataset.colorScheme === 'dark';
+    scene.background.setHex(night ? 0x3a322b : 0xeeede5);
+    scene.fog.color.copy(scene.background);
+    palette.wall.color.setHex(night ? 0x5d5043 : 0xe6e7d9);
+    floor.color.setHex(night ? 0x50463c : 0xdedfcf);
+    palette.tile.color.setHex(night ? 0x716252 : 0xe9e9dd);
+    renderer.toneMappingExposure = night ? .95 : 1.25;
+    ambient.intensity = night ? 1.65 : 2.8;
+    sunlight.intensity = night ? 2.2 : 3.2;
+    fill.intensity = night ? .8 : 1.3;
+    requestRender();
+  }
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('iros:motion', onMotion);
+  window.addEventListener('iros:themechange', onTheme);
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault(); cancelAnimationFrame(frame); frame = 0;
     contextAvailable = false;
     showScene(false);
   });
   canvas.addEventListener('webglcontextrestored', () => window.location.reload());
-  resize(); update(elapsed); renderer.render(scene, camera);
+  onTheme(); resize(); update(elapsed); renderer.render(scene, camera);
   showScene(true);
   requestRender();
-  window.addEventListener('pagehide', () => {
-    cancelAnimationFrame(frame); resizeObserver.disconnect(); visibilityObserver.disconnect();
+  window.addEventListener('pageshow', (event) => { if (event.persisted) requestRender(); });
+  window.addEventListener('pagehide', (event) => {
+    cancelAnimationFrame(frame); frame = 0;
+    if (event.persisted) return;
+    resizeObserver.disconnect(); visibilityObserver.disconnect();
     document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('iros:motion', onMotion);
+    window.removeEventListener('iros:themechange', onTheme);
     geometries.forEach((geometry) => geometry.dispose()); materials.forEach((surface) => surface.dispose());
     textures.forEach((texture) => texture.dispose()); renderer.dispose();
-  }, { once: true });
+  });
 }
 
 try { buildShop(); }

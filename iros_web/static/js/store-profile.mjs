@@ -1,8 +1,9 @@
+import { t } from './i18n.mjs';
 import { updateSidebarSession } from './sidebar-session.mjs';
 
 export function storeName(value) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > 80 || /[\u0000-\u001f\u007f]/.test(value)) {
-    throw new Error('Escribe un nombre de tienda de 1 a 80 caracteres, sin saltos de línea.');
+    throw new Error(t('Escribe un nombre de tienda de 1 a 80 caracteres, sin saltos de línea.'));
   }
   return value.trim();
 }
@@ -28,13 +29,13 @@ export function profileView(document, save, feedback) {
     try { queued = save(storeName(input.value)); }
     catch (error) { status.textContent = error.message; input.setCustomValidity(error.message); input.reportValidity?.(); return; }
     const current = version;
-    saving = true; status.textContent = 'Guardando el nombre… Pendiente de confirmar en Firestore.'; controls();
+    saving = true; status.textContent = t('Guardando el nombre… Pendiente de confirmar en Firestore.'); controls();
     queued.ack.then(() => {
       if (current !== version || !queued.isCurrent()) return;
-      dirty = false; status.textContent = 'Nombre de la tienda guardado.'; feedback('Nombre de la tienda guardado.');
+      dirty = false; status.textContent = t('Nombre de la tienda guardado.'); feedback(t('Nombre de la tienda guardado.'));
     }).catch(() => {
       if (current !== version || !queued.isCurrent()) return;
-      status.textContent = 'No se guardó el nombre. Revisa la conexión o vuelve a cargar si el perfil cambió en otra pestaña.';
+      status.textContent = t('No se guardó el nombre. Revisa la conexión o vuelve a cargar si el perfil cambió en otra pestaña.');
       feedback(status.textContent);
     }).finally(() => { if (current === version) { saving = false; controls(); } });
   });
@@ -53,9 +54,9 @@ export function profileView(document, save, feedback) {
       if (avatar) avatar.textContent = name.split(/\s+/).filter(Boolean).slice(0,2).map(word => word[0]).join('').toUpperCase();
     }
     updateSidebarSession(document, !!state.user);
-    if (status && !saving) status.textContent = !state.user ? 'Inicia sesión para guardar el perfil de tu tienda.' :
-      state.profileError ? 'No se pudo cargar el perfil de la tienda.' : !state.profileReady ? 'Cargando el perfil…' :
-      state.profilePending ? 'Nombre pendiente de confirmar en Firestore.' : saved ? 'Perfil sincronizado con Firestore.' : 'Tu tienda aún no tiene nombre. Añádelo para guardar su perfil.';
+    if (status && !saving) status.textContent = !state.user ? t('Inicia sesión para guardar el perfil de tu tienda.') :
+      state.profileError ? t('No se pudo cargar el perfil de la tienda.') : !state.profileReady ? t('Cargando el perfil…') :
+      state.profilePending ? t('Nombre pendiente de confirmar en Firestore.') : saved ? t('Perfil sincronizado con Firestore.') : t('Tu tienda aún no tiene nombre. Añádelo para guardar su perfil.');
     controls();
   } };
 }

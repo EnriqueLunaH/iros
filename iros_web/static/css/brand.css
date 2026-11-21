@@ -4,45 +4,156 @@
 @font-face { font-family: 'Business Bricolage'; src: url('../vendor/fonts/bricolage-800.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Business Mono'; src: url('../vendor/fonts/plex-mono-500.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
 
-.business-app, .landing-app {
+:root {
+  color-scheme: light;
   --bg-base: 255 250 239;
   --bg-surface: 255 240 199;
   --text-main: 21 21 21;
   --text-muted: 82 80 70;
+  --text-inverse: var(--color-white);
   --border-subtle: 21 21 21;
   --primary-base: 21 21 21;
+  --primary-hover: var(--color-gray-900);
+  --danger-base: 168 43 43;
   --success-base: 49 112 0;
+  --warning-base: var(--color-amber-500);
+  --info-base: var(--color-cyan-600);
+  --iros-raised: 255 255 255;
+  --iros-lime: #b9f45d;
+  --iros-blue: #75d0f5;
+  --iros-pink: #ff9fd0;
+  --iros-coral: #ff6544;
+  --iros-yellow: #ffdf50;
+  --iros-selection: #f3ffd8;
+  --iros-dot: #15151528;
+  --iros-shadow: #151515;
+  --iros-hover: rgb(var(--bg-surface));
+  --iros-scroll-thumb: var(--iros-lime);
+  background-color: rgb(var(--bg-base));
+}
+
+:root[data-color-scheme='dark'] {
+  color-scheme: dark;
+  --bg-base: 33 31 27;
+  --bg-surface: 19 18 16;
+  --iros-cream: 246 238 220;
+  --iros-cream-muted: 179 169 148;
+  --text-main: var(--iros-cream);
+  --text-muted: var(--iros-cream-muted);
+  --text-inverse: 21 21 21;
+  --border-subtle: var(--iros-cream);
+  --primary-base: 185 244 93;
+  --primary-hover: 205 249 141;
+  --danger-base: 255 104 69;
+  --success-base: var(--primary-base);
+  --warning-base: 255 216 77;
+  --info-base: 118 211 255;
+  --iros-raised: 43 40 36;
+  --iros-blue: rgb(var(--info-base));
+  --iros-pink: #ff9fcf;
+  --iros-coral: rgb(var(--danger-base));
+  --iros-yellow: rgb(var(--warning-base));
+  --iros-selection: #353c2c;
+  --iros-dot: rgb(var(--iros-cream) / .15);
+  --iros-shadow: rgb(var(--iros-cream));
+  --iros-hover: rgb(var(--iros-raised));
+  --iros-scroll-thumb: rgb(var(--border-subtle));
+}
+
+:where(:root[data-color-scheme='dark']) .bg-white,
+:where(:root[data-color-scheme='dark']) .hover-bg-surface:hover {
+  background-color: rgb(var(--iros-raised) / var(--bg-opacity, 1));
+}
+
+:where(:root[data-color-scheme='dark']) .bg-black.text-inverse {
+  background-color: rgb(var(--iros-cream));
+  color: rgb(var(--text-inverse));
+}
+
+:root[data-color-scheme='dark'] .hover-bg-gray-900:hover {
+  background-color: rgb(var(--primary-hover));
+}
+
+:root[data-color-scheme='dark'] :is(input, textarea)::placeholder {
+  color: rgb(var(--text-muted));
+  opacity: 1;
+}
+
+body { transition: none; }
+.business-app, .landing-app {
   font-family: 'Business Bricolage', sans-serif;
 }
 .business-app button, .business-app input, .landing-app button { font-family: inherit; }
 .business-app [hidden], .landing-app [hidden] { display: none !important; }
 .business-mono { font-family: 'Business Mono', monospace; }
 
-.tone-lime { background-color: #b9f45d; }
-.tone-blue { background-color: #75d0f5; }
-.tone-pink { background-color: #ff9fd0; }
-.tone-coral { background-color: #ff6544; }
-.tone-yellow { background-color: #ffdf50; }
+.tone-lime { background-color: var(--iros-lime); }
+.tone-blue { background-color: var(--iros-blue); }
+.tone-pink { background-color: var(--iros-pink); }
+.tone-coral { background-color: var(--iros-coral); }
+.tone-yellow { background-color: var(--iros-yellow); }
+
+:root[data-color-scheme='dark'] :is(.tone-lime, .tone-blue, .tone-pink, .tone-coral, .tone-yellow, .inventory-stat, .product-letter, .avatar, [data-charge-badge], .personal-history-badge, .charge-method:has(input:checked)) {
+  --text-main: var(--text-inverse);
+  --text-muted: 57 52 43;
+  color: rgb(var(--text-main));
+}
+
+:where(:root[data-color-scheme='dark']) :where(.tone-lime, .tone-blue, .tone-pink, .tone-coral, .tone-yellow) :is(.bg-base, .bg-surface, .bg-white) {
+  --text-main: var(--iros-cream);
+  --text-muted: var(--iros-cream-muted);
+  color: rgb(var(--text-main));
+}
+
+:where(:root[data-color-scheme='dark']) .iros-mark > * {
+  stroke: rgb(var(--iros-cream));
+}
+
+.qr-surface { background-color: #fff; }
+
+.theme-picker {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+}
+.theme-picker[hidden] { display: none; }
+.theme-select {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: .375rem .65rem;
+  border: 2px solid rgb(var(--border-subtle));
+  border-radius: .75rem;
+  background: rgb(var(--iros-raised));
+  color: rgb(var(--text-main));
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.theme-select:focus-visible {
+  outline: 2px solid rgb(var(--primary-base));
+  outline-offset: 3px;
+}
 
 /* OSBI has uniform rounded corners. This accent uses an asymmetric radius. */
 .motion-highlight { border-radius: 54% 33% 44% 34% / 16% 28% 20% 22%; }
 
 /* The workspace dot grid and 3px stroke are absent from OSBI. */
-.iros-dot-grid { background-image: radial-gradient(#15151528 1.4px, transparent 1.4px); background-size: 22px 22px; }
+.iros-dot-grid { background-image: radial-gradient(var(--iros-dot) 1.4px, transparent 1.4px); background-size: 22px 22px; }
+:where(:root[data-color-scheme='dark']) .iros-dot-grid { background-size: 20px 20px; }
 .reference-border { border-width: 3px; }
 
 /* OSBI has no scrollbar utilities. Style native scrollbars wherever overflow creates them. */
 @media not (forced-colors: active) {
-  * { scrollbar-width: thin; scrollbar-color: #b9f45d #fff0c7; }
+  * { scrollbar-width: thin; scrollbar-color: var(--iros-scroll-thumb) rgb(var(--bg-surface)); }
 
   @supports selector(::-webkit-scrollbar) {
     * { scrollbar-width: auto; scrollbar-color: auto; }
     ::-webkit-scrollbar { width: 12px; height: 12px; }
-    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #fff0c7; }
-    ::-webkit-scrollbar-track:vertical { border-inline-start: 2px solid #151515; }
-    ::-webkit-scrollbar-track:horizontal { border-block-start: 2px solid #151515; }
-    ::-webkit-scrollbar-thumb { background: #b9f45d; border: 2px solid #151515; border-radius: 12px; }
-    ::-webkit-scrollbar-thumb:hover { background: #75d0f5; }
-    ::-webkit-scrollbar-thumb:active { background: #ff9fd0; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: rgb(var(--bg-surface)); }
+    ::-webkit-scrollbar-track:vertical { border-inline-start: 2px solid rgb(var(--border-subtle)); }
+    ::-webkit-scrollbar-track:horizontal { border-block-start: 2px solid rgb(var(--border-subtle)); }
+    ::-webkit-scrollbar-thumb { background: var(--iros-scroll-thumb); border: 2px solid rgb(var(--bg-surface)); border-radius: 12px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--iros-blue); }
+    ::-webkit-scrollbar-thumb:active { background: var(--iros-pink); }
   }
 }

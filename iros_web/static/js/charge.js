@@ -1,3 +1,4 @@
+import { t } from './i18n.mjs';
 // Server-priced orders and Stripe-confirmed payments use the authenticated catalog.
 let products = [];
 const cardContainer = document.querySelector('#charge-products');
@@ -27,7 +28,7 @@ reducedMotion.addEventListener('change', updatePulse);
 
 function render() {
   const amount = money(phase === 'qr' ? activeOrderTotal ?? total() : total());
-  $('#charge-count').textContent = `${count()} ${count() === 1 ? 'artículo' : 'artículos'}`;
+  $('#charge-count').textContent = `${count()} ${count() === 1 ? t('artículo') : t('artículos')}`;
   document.querySelectorAll('[data-charge-total]').forEach(el => { el.textContent = amount; });
   $('#charge-empty').hidden = count() > 0;
   $('#charge-clear').hidden = phase !== 'cart';
@@ -38,7 +39,7 @@ function render() {
   $('#charge-gateway').hidden = !['gateway', 'connecting'].includes(phase);
   $('#charge-qr').hidden = phase !== 'qr';
   $('#charge-generate').disabled = phase === 'connecting';
-  $('#charge-generate').textContent = phase === 'connecting' ? 'Conectando con la pasarela...' : 'Generar QR';
+  $('#charge-generate').textContent = phase === 'connecting' ? t('Conectando con la pasarela...') : t('Generar QR');
   document.querySelectorAll('[name="charge-method"]').forEach(el => { el.disabled = phase === 'connecting'; });
   document.querySelectorAll('[data-charge-step]').forEach(el => {
     const current = phase === 'cart' ? 0 : phase === 'qr' ? 2 : 1;
@@ -50,7 +51,7 @@ function render() {
   products.forEach((p, i) => {
     const card = document.querySelector(`[data-charge-product="${i}"]`);
     card.classList.toggle('charge-product-selected', quantities[i] > 0);
-    card.querySelector('[data-charge-available]').textContent = `${p.stock - quantities[i]} disponibles`;
+    card.querySelector('[data-charge-available]').textContent = t('{0} disponibles', p.stock - quantities[i]);
     card.querySelector('[data-charge-badge]').hidden = !quantities[i];
     card.querySelector('[data-charge-badge]').textContent = quantities[i];
     card.querySelector('[data-card-quantity]').hidden = !quantities[i];
@@ -62,14 +63,14 @@ function render() {
     if (!quantities[i]) return;
     const line = $('#charge-line-template').content.cloneNode(true);
     line.querySelector('[data-line-name]').textContent = p.name;
-    line.querySelector('[data-line-price]').textContent = `${money(Math.round(p.price * 100))} c/u`;
+    line.querySelector('[data-line-price]').textContent = t('{0} c/u', money(Math.round(p.price * 100)));
     line.querySelector('[data-line-count]').textContent = quantities[i];
     line.querySelector('[data-line-total]').textContent = money(Math.round(p.price * 100) * quantities[i]);
     ['minus', 'plus'].forEach(kind => {
       const button = line.querySelector(`[data-line-${kind}]`);
       button.dataset.chargeDelta = kind === 'minus' ? '-1' : '1';
       button.dataset.index = i;
-      button.setAttribute('aria-label', `${kind === 'minus' ? 'Restar' : 'Sumar'} ${p.name} en la orden`);
+      button.setAttribute('aria-label', t('{0} {1} en la orden', kind === 'minus' ? t('Restar') : t('Sumar'), p.name));
       button.disabled = phase !== 'cart' || (kind === 'plus' && quantities[i] >= p.stock);
     });
     $('#charge-lines').append(line);
@@ -88,7 +89,7 @@ function changeQuantity(index, delta) {
     const replacement = $('#charge-lines').querySelector(`[data-index="${index}"][data-charge-delta="${direction}"]`);
     (replacement || document.querySelector(`[data-add-product="${index}"]`)).focus({ preventScroll: true });
   }
-  $('#charge-status').textContent = `${count()} artículos. Total ${money(total())}.`;
+  $('#charge-status').textContent = t('{0} artículos. Total {1}.', count(), money(total()));
 }
 document.addEventListener('click', event => {
   const add = event.target.closest('[data-add-product]');
@@ -106,7 +107,7 @@ function filterProducts() {
   $('#charge-search-empty').hidden = visible > 0;
 }
 $('#charge-search').addEventListener('input', filterProducts);
-$('#charge-clear').addEventListener('click', () => { quantities.fill(0); render(); $('#charge-status').textContent = 'Carrito vacío.'; });
+$('#charge-clear').addEventListener('click', () => { quantities.fill(0); render(); $('#charge-status').textContent = t('Carrito vacío.'); });
 $('#charge-continue').addEventListener('click', () => {
   if (!count()) return;
   phase = 'gateway'; render(); $('#gateway-title').focus({ preventScroll: true });
@@ -114,7 +115,7 @@ $('#charge-continue').addEventListener('click', () => {
 function returnToCart() {
   clearInterval(paymentTimer); activeOrder = null;
   clearTimeout(timer); phase = 'cart'; updatePulse(); render();
-  $('#charge-status').textContent = 'Cobro cancelado. Puedes editar el carrito.';
+  $('#charge-status').textContent = t('Cobro cancelado. Puedes editar el carrito.');
   $('#charge-continue').focus({ preventScroll: true });
 }
 $('#charge-back').addEventListener('click', returnToCart);
@@ -128,20 +129,20 @@ $('#charge-cancel').addEventListener('click', async () => {
 $('#charge-generate').addEventListener('click', async () => {
   if (phase !== 'gateway' || !count()) return;
   phase = 'connecting'; render();
-  $('#charge-status').textContent = 'Creando orden de pago con precios verificados.';
+  $('#charge-status').textContent = t('Creando orden de pago con precios verificados.');
   try {
-    if (!window.irosPayments) throw new Error('Espera a que cargue la sesión de pagos.');
+    if (!window.irosPayments) throw new Error(t('Espera a que cargue la sesión de pagos.'));
     const order = await window.irosPayments.request('/orders', { items: products.flatMap((p, i) => quantities[i] ? [{ sku: p.sku, quantity: quantities[i] }] : []) });
     const qr = await window.irosPayments.qr(order.url);
     activeOrder = order.id;
     activeOrderTotal = order.total;
     phase = 'qr';
-    $('#charge-method-label').textContent = 'IROS · STRIPE CONNECT · PRUEBA';
-    $('#charge-reference').textContent = 'Orden ' + order.id;
+    $('#charge-method-label').textContent = t('IROS · STRIPE CONNECT · PRUEBA');
+    $('#charge-reference').textContent = t('Orden ') + order.id;
     $('#charge-qr-image').src = qr;
     $('#charge-payment-link').href = order.url;
     render(); updatePulse(); $('#charge-payment-link').focus({ preventScroll: true });
-    $('#charge-status').textContent = 'QR listo. El cliente puede escanearlo desde IROS Personal.';
+    $('#charge-status').textContent = t('QR listo. El cliente puede escanearlo desde IROS Personal.');
     const current = activeOrder;
     paymentTimer = setInterval(async () => {
       if (checkingPayment || activeOrder !== current) return;
@@ -151,12 +152,12 @@ $('#charge-generate').addEventListener('click', async () => {
         if (activeOrder !== current) return;
         if (result.status === 'paid') {
           clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'cart'; updatePulse(); render();
-          $('#charge-status').textContent = '¡Pago confirmado! La venta ya aparece en el historial.';
+          $('#charge-status').textContent = t('¡Pago confirmado! La venta ya aparece en el historial.');
           window.irosPayments.confirmPayment(current);
         } else if (['expired', 'cancelled'].includes(result.status)) {
-          returnToCart(); window.irosPayments.showFeedback('La orden expiró o fue cancelada. Genera un nuevo QR.');
+          returnToCart(); window.irosPayments.showFeedback(t('La orden expiró o fue cancelada. Genera un nuevo QR.'));
         }
-      } catch (error) { $('#charge-status').textContent = error.message + ' Seguiremos verificando el pago.'; }
+      } catch (error) { $('#charge-status').textContent = error.message + t(' Seguiremos verificando el pago.'); }
       finally { checkingPayment = false; }
     }, 3000);
   } catch (error) {
@@ -179,18 +180,18 @@ function refreshCatalog(next) {
   products.forEach((product, index) => {
     const card = cardTemplate.cloneNode(true); card.dataset.chargeProduct = index;
     const add = card.querySelector('[data-add-product]'); add.dataset.addProduct = index;
-    add.setAttribute('aria-label', `Agregar ${product.name}`);
+    add.setAttribute('aria-label', t('Agregar {0}', product.name));
     card.querySelector('.product-letter').textContent = product.name[0];
     add.querySelector('.fs-lg').textContent = product.name;
     card.querySelector('.mt-auto > .business-mono').textContent = money(Math.round(product.price * 100));
     card.querySelectorAll('[data-charge-delta]').forEach(button => {
       button.dataset.index = index;
-      button.setAttribute('aria-label', `${button.dataset.chargeDelta === '1' ? 'Añadir' : 'Quitar'} ${product.name}`);
+      button.setAttribute('aria-label', `${button.dataset.chargeDelta === '1' ? t('Añadir') : t('Quitar')} ${product.name}`);
     });
     cardContainer.append(card);
   });
   render(); filterProducts();
-  if (hadItems) $('#charge-status').textContent = 'El catálogo cambió. Revisa los productos y vuelve a preparar la orden.';
+  if (hadItems) $('#charge-status').textContent = t('El catálogo cambió. Revisa los productos y vuelve a preparar la orden.');
 }
 document.addEventListener('iros:catalog', event => refreshCatalog(event.detail.ready ? event.detail.products.filter(p => !p._pending) : []));
 if (document.querySelector('#business-products').dataset.ready === 'true') refreshCatalog(JSON.parse(document.querySelector('#business-products').textContent).filter(p => !p._pending));

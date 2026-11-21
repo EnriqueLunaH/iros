@@ -1,0 +1,12 @@
+{% extends 'osbi/base.html' %}
+{% block lang %}{{ language }}{% endblock %}
+{% block osbi_styles %}
+<meta name="theme-color" content="#fffaef">
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}">
+{% endblock %}
+{% block osbi_scripts %}
+{{ super() }}
+{% if browser_messages %}<script id="iros-translations" type="application/json">{{ browser_messages|tojson }}</script>{% endif %}
+{% endblock %}

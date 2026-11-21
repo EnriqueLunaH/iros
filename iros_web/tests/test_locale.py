@@ -1,0 +1,75 @@
+import unittest
+
+from app import create_app
+from i18n import LANGUAGE_COOKIE
+from voice_relay import setup_message
+
+
+class LocaleTests(unittest.TestCase):
+    def setUp(self):
+        self.app = create_app({'TESTING': True})
+        self.client = self.app.test_client()
+
+    def test_language_switch_persists_across_web_views(self):
+        routes = {
+            '/': ('Cómo funciona', 'How it works'),
+            '/business': ('Productos activos', 'Active products'),
+            '/business/settings': ('Idioma de la plataforma y Roni', 'Language for the platform and Roni'),
+            '/business/my-store': ('Nombre de la tienda', 'Store name'),
+            '/business/charge': ('Generar QR', 'Generate QR code'),
+            '/business/history': ('Ventas confirmadas', 'Confirmed sales'),
+            '/business/privacy': ('Privacidad', 'Privacy'),
+            '/personal': ('Resumen de compras', 'Purchase summary'),
+            '/personal/scan': ('Abrir cámara', 'Open camera'),
+            '/personal/purchases': ('Historial de pagos', 'Payment history'),
+            '/personal/payment-methods': ('Tarjeta de prueba', 'Test card'),
+            '/personal/settings': ('Apariencia', 'Appearance'),
+            '/payments/connect/return': ('Conectar con Stripe', 'Connect to Stripe'),
+        }
+        response = self.client.post('/language', data={
+            'language': 'en', 'next': '/business/settings#language-title',
+        })
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.location, '/business/settings#language-title')
+        for path, (_, english) in routes.items():
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 200)
+                self.assertIn('<html lang="en">', page.text)
+                self.assertEqual(page.headers['Content-Language'], 'en')
+                self.assertIn(english, page.text.split('<script id="iros-translations"')[0])
+        settings = self.client.get('/business/settings').text
+        self.assertIn('value="en" lang="en" aria-pressed="true"', settings)
+        self.assertIn('value="es" lang="es" aria-pressed="false"', settings)
+        self.assertNotIn('pt-BR', settings)
+
+        self.client.post('/language', data={'language': 'es', 'next': '/'})
+        for path, (spanish, _) in routes.items():
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertIn('<html lang="es">', page.text)
+                self.assertIn(spanish, page.text)
+
+    def test_rejects_unsupported_language_and_keeps_return_on_site(self):
+        rejected = self.client.post('/language', data={'language': 'pt-BR', 'next': '/'})
+        self.assertEqual(rejected.status_code, 400)
+        self.client.set_cookie(LANGUAGE_COOKIE, 'pt-BR')
+        self.assertEqual(self.client.get('/').headers['Content-Language'], 'es')
+        for url in ('https://outside.example', '//outside.example', '/\\outside.example'):
+            response = self.client.post('/language', data={'language': 'en', 'next': url})
+            self.assertEqual(response.location, '/')
+        valid = self.client.post('/language', data={'language': 'en', 'next': '/pay/demo?paid=1'})
+        self.assertEqual(valid.location, '/pay/demo?paid=1')
+
+    def test_voice_instruction_uses_the_request_language(self):
+        for language, instruction in (('es', 'Habla en español de México'),
+                                      ('en', 'Habla en inglés de Estados Unidos')):
+            with self.app.test_request_context(headers={'Cookie': f'{LANGUAGE_COOKIE}={language}'}):
+                setup = setup_message(self.app.config)['setup']
+                prompt = setup['systemInstruction']['parts'][0]['text']
+                self.assertIn(instruction, prompt)
+                self.assertIn('confirmación en pantalla', prompt)
+
+
+if __name__ == '__main__':
+    unittest.main()

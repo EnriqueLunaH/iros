@@ -1,18 +1,19 @@
+import { t } from './i18n.mjs';
 // Minimal LiveSession interface consumed by Firebase's audio conversation helper.
 // Credentials travel in the first same-origin frame, never in a URL or storage.
 const messages = {
-  'auth-invalid': 'Tu sesión no es válida. Vuelve a iniciar sesión y conecta a Roni.',
-  'app-check-invalid': 'Firebase rechazó App Check. Recarga Business; si ocurre en localhost, comprueba que el token de depuración esté registrado para esta aplicación.',
-  'api-disabled': 'Habilita Firebase AI Logic con Gemini Developer API en la consola de Firebase.',
-  'quota-exceeded': 'Se alcanzó la cuota de voz de Firebase. Revisa la cuota del proyecto antes de volver a conectar.',
-  'upstream-policy': 'Firebase cerró la sesión de voz por una restricción del servicio. Revisa la configuración del modelo Live; el servidor registró el código del cierre.',
-  'message-too-large': 'El servicio de voz recibió un fragmento de audio demasiado grande. Vuelve a conectar a Roni.',
-  'invalid-response': 'Roni recibió una respuesta de voz que no pudo interpretar. Recarga Business y vuelve a conectar.',
-  busy: 'Ya hay una sesión de Roni abierta o el servicio está ocupado. Cierra la otra sesión y vuelve a intentarlo.',
-  'session-expired': 'La sesión de voz terminó. Vuelve a conectar a Roni para continuar.',
+  'auth-invalid': t('Tu sesión no es válida. Vuelve a iniciar sesión y conecta a Roni.'),
+  'app-check-invalid': t('Firebase rechazó App Check. Recarga Business; si ocurre en localhost, comprueba que el token de depuración esté registrado para esta aplicación.'),
+  'api-disabled': t('Habilita Firebase AI Logic con Gemini Developer API en la consola de Firebase.'),
+  'quota-exceeded': t('Se alcanzó la cuota de voz de Firebase. Revisa la cuota del proyecto antes de volver a conectar.'),
+  'upstream-policy': t('Firebase cerró la sesión de voz por una restricción del servicio. Revisa la configuración del modelo Live; el servidor registró el código del cierre.'),
+  'message-too-large': t('El servicio de voz recibió un fragmento de audio demasiado grande. Vuelve a conectar a Roni.'),
+  'invalid-response': t('Roni recibió una respuesta de voz que no pudo interpretar. Recarga Business y vuelve a conectar.'),
+  busy: t('Ya hay una sesión de Roni abierta o el servicio está ocupado. Cierra la otra sesión y vuelve a intentarlo.'),
+  'session-expired': t('La sesión de voz terminó. Vuelve a conectar a Roni para continuar.'),
 };
 function relayError(code) {
-  return { code: `voice/${code}`, userMessage: messages[code] || 'No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.' };
+  return { code: `voice/${code}`, userMessage: messages[code] || t('No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.') };
 }
 
 export function connectVoiceRelay({ authToken, appCheckToken, onProposal, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {

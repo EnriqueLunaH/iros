@@ -1,17 +1,20 @@
-{% extends 'osbi/base.html' %}
+{% extends '_base.html' %}
 {% from '_ui.html' import focus %}
 {% from '_icons.html' import icon, mark %}
+{% from '_theme_picker.html' import theme_picker %}
 {% set sections = [
   ('overview', 'home', url_for('personal_access')),
   ('scan', 'qr', url_for('personal_section', section='scan')),
   ('purchases', 'receipt', url_for('personal_section', section='purchases')),
   ('payment-methods', 'card', url_for('personal_section', section='payment-methods')),
+  ('settings', 'sliders', url_for('personal_section', section='settings')),
 ] %}
 {% set titles = {
-  'overview': 'Inicio', 'scan': 'Pagar con QR', 'purchases': 'Mis compras',
-  'payment-methods': 'Método de pago', 'order': 'Revisa tu compra', 'connect': 'Conectar con Stripe',
+  'overview': t('Inicio'), 'scan': t('Pagar con QR'), 'purchases': t('Mis compras'),
+  'payment-methods': t('Método de pago'), 'settings': t('Ajustes'),
+  'order': t('Revisa tu compra'), 'connect': t('Conectar con Stripe'),
 } %}
-{% set show_signin_media = section not in ('order', 'connect') %}
+{% set show_signin_media = section not in ('order', 'connect', 'settings') %}
 {% macro personal_brand() %}
 <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">
   {{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span>
@@ -29,32 +32,44 @@
 <main data-personal-section="{{ section }}" data-payment-order="{{ order_id|default('') }}">
   <div id="personal-access"{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
     {% if show_signin_media %}
-    <aside id="personal-signin-media" aria-label="Video de bienvenida" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
+    <aside id="personal-signin-media" aria-label="{{ t('Video de bienvenida') }}" class="position-relative lg-position-sticky lg-inset-t-0 lg-as-start h-10 sm-h-12 lg-h-100dvh bg-black overflow-clip border-b-2 border-b-solid lg-border-b-0 lg-border-e-2 lg-border-e-solid border-subtle">
       <video aria-hidden="true" class="d-block w-p100 h-p100 object-cover" muted loop playsinline preload="none" poster="{{ url_for('static', filename='videos/hazeglow.jpg') }}">
         <source src="{{ url_for('static', filename='videos/hazeglow.mp4') }}" type="video/mp4">
       </video>
       <button id="personal-video-toggle" type="button" hidden class="position-absolute inset-b-lg inset-e-lg d-inline-flex ai-center gap-sm px-md py-sm bg-base border-2 border-solid border-subtle rounded-lg text-main fs-sm fw-600 cursor-pointer {{ focus }}">
-        <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>Reproducir video</span>
+        <span data-video-play-icon>{{ icon('play') }}</span><span data-video-pause-icon hidden>{{ icon('pause') }}</span><span data-video-action>{{ t('Reproducir video') }}</span>
       </button>
     </aside>
     {% endif %}
     <section class="personal-signin mx-auto py-2xl sm-py-3xl" aria-labelledby="personal-signin-title">
-      <header class="mb-2xl">{{ personal_brand() }}</header>
-      <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">Inicia sesión</h1>
-      <p id="payment-status" class="mt-md mb-lg text-muted" role="status">Comprobando tu sesión…</p>
-      <button id="buyer-login" type="button" disabled class="personal-action store-action d-inline-flex ai-center gap-md px-xl py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">Iniciar sesión con Google {{ icon('arrow') }}</button>
-      <noscript><p>Activa JavaScript para iniciar sesión en IROS.</p></noscript>
-      <p class="mt-xl"><a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Ir a Business {{ icon('north-east') }}</a></p>
+      <header class="mb-2xl d-flex ai-center jc-between gap-md">{{ personal_brand() }}{% include '_language_switch.html' %}</header>
+      {% if section == 'settings' %}
+      <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>
+      <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base mt-xl mb-2xl" aria-labelledby="personal-signin-appearance">
+        <h2 id="personal-signin-appearance" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
+        {{ theme_picker('personal-signin-theme') }}
+      </section>
+      <h2 class="m-0 fs-2xl fw-800">{{ t('Inicia sesión') }}</h2>
+      {% else %}
+      <h1 id="personal-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Inicia sesión') }}</h1>
+      {% endif %}
+      <p id="payment-status" class="mt-md mb-lg text-muted" role="status">{{ t('Comprobando tu sesión…') }}</p>
+      <button id="buyer-login" type="button" disabled class="personal-action store-action d-inline-flex ai-center gap-md px-xl py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
+      <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
+      <p class="mt-xl d-flex fwx-wrap gap-lg">
+        <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ir a Business') }} {{ icon('north-east') }}</a>
+        {% if section == 'overview' %}<a href="{{ url_for('personal_section', section='settings') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">{{ icon('sliders') }} {{ t('Ajustes') }}</a>{% endif %}
+      </p>
     </section>
   </div>
   {% include '_app_check_debug.html' %}
 
   <div id="personal-dashboard" hidden class="{{ 'personal-workspace' if section != 'connect' }}">
     {% if section != 'connect' %}
-    <a href="#personal-page-title" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">Saltar al contenido</a>
+    <a href="#personal-page-title" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
     <aside class="personal-sidebar bg-base border-subtle">
       <div class="personal-sidebar-brand">{{ personal_brand() }}</div>
-      <nav class="personal-nav" aria-label="Secciones de Personal">
+      <nav class="personal-nav" aria-label="{{ t('Secciones de Personal') }}">
         <ul class="list-none m-0 p-0">
           {% for key, symbol, href in sections %}
           <li><a href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} class="personal-action seller-nav d-flex ai-center gap-sm px-md py-sm rounded-lg border-2 border-solid fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol) }}{{ titles[key] }}</a></li>
@@ -62,8 +77,9 @@
         </ul>
       </nav>
       <div class="personal-sidebar-actions">
+        {% include '_language_switch.html' %}
         <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Business {{ icon('north-east') }}</a>
-        <button id="buyer-logout" type="button" aria-label="Cerrar sesión" class="personal-action d-inline-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white hover-bg-surface text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}<span class="personal-logout-label">Cerrar sesión</span></button>
+        <button id="buyer-logout" type="button" aria-label="{{ t('Cerrar sesión') }}" class="personal-action d-inline-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white hover-bg-surface text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}<span class="personal-logout-label">{{ t('Cerrar sesión') }}</span></button>
       </div>
     </aside>
     {% endif %}
@@ -74,18 +90,26 @@
         {% elif section == 'scan' %}{% include '_personal_scan.html' %}
         {% elif section == 'purchases' %}{% include '_personal_purchases.html' %}
         {% elif section == 'payment-methods' %}{% include '_personal_methods.html' %}
+        {% elif section == 'settings' %}
+        <header class="personal-page-header">
+          <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>
+        </header>
+        <section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-appearance-title">
+          <h2 id="personal-appearance-title" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
+          {{ theme_picker('personal-theme') }}
+        </section>
         {% elif section == 'order' %}{% include '_personal_order.html' %}
         {% elif section == 'connect' %}
         <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-page-title">
-          <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl fw-800 tracking-tighter lh-1">Conectar con Stripe</h1>
-          <p id="personal-connect-status" role="status" class="mt-lg mb-0 text-muted">Conectando con Stripe…</p>
-          <a href="{{ url_for('business_extra', page='settings') }}#stripe-payments" class="personal-action d-inline-flex ai-center gap-sm mt-md text-main fw-600 underline-offset-4 {{ focus }}">Volver a Ajustes de Business {{ icon('arrow') }}</a>
+          <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl fw-800 tracking-tighter lh-1">{{ t('Conectar con Stripe') }}</h1>
+          <p id="personal-connect-status" role="status" class="mt-lg mb-0 text-muted">{{ t('Conectando con Stripe…') }}</p>
+          <a href="{{ url_for('business_extra', page='settings') }}#stripe-payments" class="personal-action d-inline-flex ai-center gap-sm mt-md text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Volver a Ajustes de Business') }} {{ icon('arrow') }}</a>
         </section>
         {% endif %}
       </div>
     </div>
   </div>
 </main>
-<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="Notificación de pago" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="Cerrar notificación" class="personal-action px-sm rounded-lg border-0 bg-transparent {{ focus }}">Cerrar</button></aside>
+<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="{{ t('Notificación de pago') }}" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="personal-action px-sm rounded-lg border-0 bg-transparent {{ focus }}">{{ t('Cerrar') }}</button></aside>
 {% endblock %}
 {% block scripts %}<script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>{% endblock %}

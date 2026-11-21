@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { parseHTML } from 'linkedom';
 import { paymentLink } from '../static/js/payment-link.mjs';
 import { googleSignInError } from '../static/js/google-sign-in-error.mjs';
+import { language, locale, t } from '../static/js/i18n.mjs';
 
 const orderId = 'a'.repeat(32);
 const orderPath = '/orders/' + orderId;
@@ -48,7 +49,7 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
   };
 
   vm.runInNewContext(source, {
-    window, document, AbortController, URLSearchParams, paymentLink, paymentRequest,
+    window, document, AbortController, URLSearchParams, language, locale, t, paymentLink, paymentRequest,
     paymentMoney: cents => `$${cents / 100}`, renderPaymentHistory() {}, createRoniToast: () => () => {},
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
     GoogleAuthProvider: class {}, googleSignInError, signInWithPopup,
