@@ -7,17 +7,18 @@ export function storeName(value) {
   return value.trim();
 }
 
-export function profileView(document, save, feedback) {
-  const form = document.querySelector('#store-name-form');
-  const input = form?.querySelector('#store-name');
-  const button = document.querySelector('#save-store-name');
-  const status = document.querySelector('#store-name-status');
-  const summary = document.querySelector('#store-name-summary');
-  const editor = document.querySelector('#store-name-editor');
-  const editButton = document.querySelector('#edit-store-name');
-  const cancel = document.querySelector('#cancel-store-name');
-  const label = document.querySelector('#store-name-label');
-  const storeLabels = document.querySelectorAll('[data-store-name]');
+export function profileView(document, save, feedback, prefix = '') {
+  const control = id => document.getElementById(prefix + id);
+  const form = control('store-name-form');
+  const input = form?.querySelector('#' + prefix + 'store-name');
+  const button = control('save-store-name');
+  const status = control('store-name-status');
+  const summary = control('store-name-summary');
+  const editor = control('store-name-editor');
+  const editButton = control('edit-store-name');
+  const cancel = control('cancel-store-name');
+  const label = control('store-name-label');
+  const storeLabels = prefix ? [] : document.querySelectorAll('[data-store-name]');
   let state, owner, saved = '', notice = '', version = 0;
   let known = false, dirty = false, saving = false, editing = false;
 

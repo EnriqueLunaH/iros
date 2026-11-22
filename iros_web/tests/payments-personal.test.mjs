@@ -188,7 +188,7 @@ test('a direct purchase-history visit waits for Firebase and clears data when th
   assert.equal(buyer.get('personal-dashboard').hidden, false);
   assert.equal(buyer.get('personal-access').hidden, true);
   assert.equal(buyer.get('personal-history-badge').textContent, '1 pago');
-  assert.equal(buyer.get('personal-purchase-count'), null);
+  assert.equal(buyer.get('personal-purchase-count').closest('[data-route-path]').hidden, true);
   assert.deepEqual(requests, ['/history/purchases']);
   await buyer.signIn(null);
   assert.equal(buyer.get('personal-dashboard').hidden, true);

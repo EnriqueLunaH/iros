@@ -18,7 +18,7 @@ export function initSignInVideo(access) {
 
   function syncPlayback() {
     const shouldPlay = playbackRequested ?? (desktop.matches && !reducedMotion.matches);
-    if (shouldPlay && !access.hidden && !document.hidden) {
+    if (shouldPlay && !access.hidden && !media.hidden && !document.hidden) {
       // The poster remains available if the browser blocks autoplay.
       void video.play().catch(updateToggle);
     } else {

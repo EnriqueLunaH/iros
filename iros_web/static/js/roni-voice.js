@@ -131,7 +131,8 @@ getFirebaseApp().then(({ app }) => {
     shell.hidden = !user;
     try {
       if (!await syncBusinessSession(auth, user) || user) return;
-      location.replace(shell.dataset.accessUrl + location.hash);
+      const next = location.pathname + location.search + location.hash;
+      location.replace(shell.dataset.accessUrl + '?' + new URLSearchParams({ next }));
     } catch (error) {
       if (auth.currentUser !== user) return;
       if (user && error.status === 401) await signOut(auth);

@@ -304,14 +304,14 @@ class PaymentsTests(unittest.TestCase):
         self.assertNotIn(b'sk_test_fixture', self.client.get('/business/voice-config').data)
         self.assertNotIn(b'whsec_fixture', self.client.get('/personal').data)
 
-    def test_personal_routes_render_only_their_section_behind_the_sign_in_gate(self):
+    def test_personal_routes_select_their_panel_behind_the_sign_in_gate(self):
         sections = {
             '/personal': 'personal-purchase-count',
             '/personal/scan': 'scan-form',
             '/personal/purchases': 'purchase-history',
             '/personal/payment-methods': 'buyer-card-setup',
         }
-        for path, section_id in sections.items():
+        for path in sections:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -319,8 +319,10 @@ class PaymentsTests(unittest.TestCase):
                 html = response.get_data(as_text=True)
                 self.assertIn('id="personal-dashboard" hidden', html)
                 self.assertIn(f'href="{path}" aria-current="page"', html)
-                for candidate in sections.values():
-                    self.assertEqual(f'id="{candidate}"' in html, candidate == section_id)
+                for candidate, control in sections.items():
+                    self.assertIn(f'id="{control}"', html)
+                    attributes = html.split(f'data-route-path="{candidate}"', 1)[1].split('>', 1)[0]
+                    self.assertEqual(attributes.endswith('hidden'), candidate != path)
         self.assertEqual(self.client.get('/personal/unknown').status_code, 404)
         self.assertEqual(self.client.get('/api/payments/history/purchases').status_code, 401)
         self.assertEqual(self.client.get('/api/payments/buyer/card').status_code, 401)

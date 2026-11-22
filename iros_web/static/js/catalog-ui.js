@@ -33,7 +33,9 @@ export function initCatalog({ showFeedback }) {
     status.hidden = !message;
     if (status.textContent !== message) status.textContent = message;
   }
-  const profile = profileView(document, value => catalog.saveProfile(value), showFeedback);
+  const saveProfile = value => catalog.saveProfile(value);
+  const profile = profileView(document, saveProfile, showFeedback);
+  const settingsProfile = profileView(document, saveProfile, showFeedback, 'settings-');
   const report = (callback, result) => { try { callback?.(result); } catch { /* Voice may have disconnected; catalog results still stand. */ } };
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
@@ -42,6 +44,7 @@ export function initCatalog({ showFeedback }) {
       if (accountId !== state.user?.uid) clear();
       accountId = state.user?.uid;
       profile.update(state);
+      settingsProfile.update(state);
       updateSidebarSession(document, state.user);
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
       updateLogout(state);

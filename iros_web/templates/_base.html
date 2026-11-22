@@ -2,6 +2,8 @@
 {% block lang %}{{ language }}{% endblock %}
 {% block osbi_styles %}
 <meta name="theme-color" content="#fffaef">
+<link rel="manifest" href="{{ url_for('static', filename='app.webmanifest') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/iros-192.png') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 {{ super() }}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}">

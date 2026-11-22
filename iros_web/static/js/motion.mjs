@@ -36,7 +36,7 @@ export function revealOnScroll(groups, { scroller, layout } = {}) {
   if (!gsap || !plugin) return;
   gsap.registerPlugin(plugin);
   const revealed = new WeakSet();
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+  const media = gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
     for (const { trigger, targets, stagger } of groups) {
       if (!trigger || !targets.length || revealed.has(trigger)) continue;
       const enter = () => {
@@ -55,4 +55,5 @@ export function revealOnScroll(groups, { scroller, layout } = {}) {
     observer.observe(layout);
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   });
+  return () => media.revert();
 }

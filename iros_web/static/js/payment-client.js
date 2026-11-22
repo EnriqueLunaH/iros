@@ -63,6 +63,8 @@ export function initBusinessPayments({ showFeedback }) {
   const onboarding = document.querySelector('#stripe-onboarding');
   let resumeOnboarding = new URLSearchParams(location.search).get('stripe_onboarding') === 'refresh';
   const status = document.querySelector('#stripe-account-status');
+  const chargeStatus = document.querySelector('#charge-stripe-status');
+  const shell = document.querySelector('#business-shell');
   const linkedBadge = document.querySelector('#stripe-linked-badge');
   const accountIdentity = document.querySelector('#stripe-account-identity');
   const accountId = document.querySelector('#stripe-account-id');
@@ -74,17 +76,22 @@ export function initBusinessPayments({ showFeedback }) {
   }
   const settingsLink = document.querySelector('#stripe-settings-link');
   const history = document.querySelector('#sales-history');
-  let account = null, timer, seen = null, refreshing = false;
+  let account = null, timer, seen = null, refreshing, accountVersion = 0;
   async function refresh() {
-    if (refreshing || !account) return;
-    refreshing = true;
+    const version = accountVersion;
+    if (refreshing === version || !account) return;
+    refreshing = version;
+    const checkAccount = ['charge', 'settings'].includes(shell.dataset.activeSection);
     let accountVerified = false;
     try {
-      if (status) {
+      if (checkAccount) {
         const result = await paymentRequest('/account');
-        if (!account) return;
+        if (version !== accountVersion) return;
         accountVerified = true;
-        status.textContent = result.ready ? t('Pagos de prueba habilitados.') : result.connected ? t('Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.') : connect ? t('Tu tienda todavía no tiene una cuenta Stripe vinculada.') : t('Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.');
+        const commonStatus = result.ready ? t('Pagos de prueba habilitados.') : result.connected
+          ? t('Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.') : '';
+        status.textContent = commonStatus || t('Tu tienda todavía no tiene una cuenta Stripe vinculada.');
+        chargeStatus.textContent = commonStatus || t('Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.');
         if (linkedBadge) linkedBadge.hidden = !result.connected;
         if (accountIdentity) accountIdentity.hidden = !result.connected || !result.accountId;
         if (accountId) accountId.textContent = result.connected ? result.accountId || '' : '';
@@ -99,27 +106,33 @@ export function initBusinessPayments({ showFeedback }) {
         }
       }
       const { orders } = await paymentRequest('/history/sales');
-      if (!account) return;
+      if (version !== accountVersion) return;
       if (seen) for (const order of orders) if (!seen.has(order.id)) confirmPayment(order.id);
       seen = new Set(orders.map(order => order.id));
       if (history) renderPaymentHistory(history, orders);
     } catch (error) {
-      if (!accountVerified) clearAccountIdentity();
-      if (status) status.textContent = error.message;
+      if (version !== accountVersion) return;
+      if (checkAccount && !accountVerified) {
+        clearAccountIdentity();
+        status.textContent = chargeStatus.textContent = error.message;
+      }
       if (history) history.textContent = error.message;
     }
-    finally { refreshing = false; }
+    finally { if (refreshing === version) refreshing = undefined; }
   }
   document.addEventListener('iros:auth', event => {
     if (account === event.detail.uid) return;
     clearInterval(timer); account = event.detail.uid;
+    accountVersion++;
     clearAccountIdentity();
     seen = null; notified.clear();
     if (history) history.replaceChildren();
     if (connect) { connect.disabled = !account; connect.hidden = false; }
     if (onboarding) onboarding.disabled = !account;
     if (settingsLink) settingsLink.hidden = false;
-    if (!account) { if (status) status.textContent = t('Inicia sesión para vincular tu cuenta de Stripe.'); return; }
+    status.textContent = account ? t('Cargando…') : t('Inicia sesión para vincular tu cuenta de Stripe.');
+    chargeStatus.textContent = account ? t('Cargando…') : t('Inicia sesión para comprobar tu cuenta de Stripe.');
+    if (!account) return;
     void refresh(); timer = setInterval(refresh, 5000);
     if (resumeOnboarding && onboarding) {
       resumeOnboarding = false;
@@ -127,6 +140,7 @@ export function initBusinessPayments({ showFeedback }) {
       void startOnboarding();
     }
   });
+  document.addEventListener('iros:route', () => void refresh());
   connect?.addEventListener('click', async () => {
     connect.disabled = true;
     try { const result = await paymentRequest('/connect', {}); location.assign(result.url); }

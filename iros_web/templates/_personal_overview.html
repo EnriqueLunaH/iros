@@ -1,7 +1,7 @@
 <header class="personal-panel personal-welcome seller-card reference-border border-solid border-subtle d-flex fwx-wrap ai-center jc-between gap-xl">
   <div class="min-w-0">
     <p class="business-mono m-0 mb-sm fs-sm">{{ t('TU ESPACIO PERSONAL') }}</p>
-    <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Hola,') }} <span id="personal-user-name">bienvenido</span></h1>
+    <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Hola,') }} <span id="personal-user-name">bienvenido</span></h1>
     <p class="mt-md mb-0 text-muted">{{ t('Consulta tus compras y paga con el QR de tu tienda.') }}</p>
   </div>
   <a href="{{ url_for('personal_section', section='scan') }}" class="personal-action store-action d-inline-flex ai-center gap-sm px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 decoration-none {{ focus }}">{{ icon('qr') }}{{ t('Pagar con QR') }}</a>
@@ -12,7 +12,7 @@
     <h2 id="personal-summary-title" class="m-0 fs-2xl fw-800">{{ t('Resumen de compras') }}</h2>
     <a href="{{ url_for('personal_section', section='purchases') }}" class="personal-action d-inline-flex ai-center gap-sm px-md rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 decoration-none {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
   </header>
-  <p id="purchase-history-status" class="text-main" role="status"></p>
+  <p id="purchase-overview-status" class="text-main" role="status"></p>
   <div class="personal-metrics">
     <article class="inventory-stat personal-stat reference-border border-solid border-subtle">
       <h3 class="business-mono m-0 fs-sm fw-600">{{ t('Compras') }}</h3>

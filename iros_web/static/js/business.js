@@ -22,6 +22,31 @@ panel.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === items.at(-1)) {event.preventDefault();items[0].focus();}
 });
 
+const topbar = document.querySelector('#business-topbar');
+const mobileHeading = document.querySelector('#business-mobile-heading');
+const pageTitle = document.querySelector('#business-page-title');
+const composer = document.querySelector('.roni-composer');
+const send = document.querySelector('#roni-command-send');
+const contentLayout = content.querySelector('.seller-content');
+document.addEventListener('iros:route', event => {
+  navigation.close();
+  content.inert = false;
+  if (event.detail.previous === 'store') document.querySelector('#product-edit-dialog[open]')?.close();
+  const store = event.detail.section === 'store';
+  mobileHeading.hidden = store;
+  pageTitle.textContent = content.querySelector('[data-route-path]:not([hidden]) h1').textContent;
+  for (const [element, storeClasses, otherClasses] of [
+    [topbar, ['seller-store-topbar', 'fwx-nowrap'], ['fwx-wrap', 'md-fwx-nowrap']],
+    [composer, [], ['w-p100', 'md-w-auto']],
+    [send, ['bg-surface'], ['tone-lime']],
+    [content, ['py-xl', 'sm-py-2xl'], ['py-3xl']],
+    [contentLayout, [], ['pt-xl', 'pb-lg']],
+  ]) {
+    storeClasses.forEach(name => element.classList.toggle(name, store));
+    otherClasses.forEach(name => element.classList.toggle(name, !store));
+  }
+});
+
 // Firebase snapshots are the shared catalog source; templates provide the row design.
 let products = JSON.parse(document.querySelector('#business-products').textContent);
 const overview = document.querySelector('#overview-products');

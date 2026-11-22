@@ -2,13 +2,18 @@ import { emphasize, reveal, revealOnScroll } from './motion.mjs';
 
 const workspace = document.querySelector('#business-content');
 const routeTitle = document.querySelector('#business-page-title');
-reveal(routeTitle, { y: 7, scale: .96, duration: .3 });
-
-const inventory = workspace.querySelector('#inventory-summary');
-revealOnScroll([
-  { trigger: inventory, targets: workspace.querySelectorAll('.inventory-stat'), stagger: .055 },
-  ...Array.from(workspace.querySelectorAll('[data-workspace-heading]'), heading => ({ trigger: heading, targets: [heading] })),
-], { scroller: workspace, layout: workspace.querySelector('.seller-content') });
+let stopReveals;
+function animateSection() {
+  stopReveals?.();
+  if (!routeTitle.closest('[hidden]')) reveal(routeTitle, { y: 7, scale: .96, duration: .3 });
+  const panel = workspace.querySelector('[data-route-path]:not([hidden])');
+  stopReveals = revealOnScroll([
+    { trigger: panel.querySelector('#inventory-summary'), targets: panel.querySelectorAll('.inventory-stat'), stagger: .055 },
+    ...Array.from(panel.querySelectorAll('[data-workspace-heading]'), heading => ({ trigger: heading, targets: [heading] })),
+  ], { scroller: workspace, layout: workspace.querySelector('.seller-content') });
+}
+animateSection();
+document.addEventListener('iros:route', animateSection);
 
 // Existing controllers own visibility, focus and order state. Animate only the displayed result.
 const orderViews = Array.from(workspace.querySelectorAll('[data-order-view]'));
@@ -18,6 +23,7 @@ const orderObserver = new MutationObserver(() => {
   if (nextView < 0 || nextView === activeOrderView) return;
   const x = nextView > activeOrderView ? 12 : -12;
   activeOrderView = nextView;
+  if (orderViews[nextView].closest('[data-route-path]').hidden) return;
   reveal(orderViews[nextView], { x, y: 0 });
   emphasize(workspace.querySelector('[data-charge-step][aria-current="step"]'));
 });

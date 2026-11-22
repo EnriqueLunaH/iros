@@ -12,10 +12,8 @@ import { initSignInVideo } from './signin-video.mjs';
 const $ = selector => document.querySelector(selector);
 const toast = createRoniToast($('#payment-toast'), $('#payment-toast-message'), $('#payment-toast-close'));
 const main = document.querySelector('main');
-const section = main.dataset.personalSection;
+let section = main.dataset.personalSection;
 const orderId = main.dataset.paymentOrder;
-const isOverview = section === 'overview';
-const isMethods = section === 'payment-methods';
 const isConnect = section === 'connect';
 const access = $('#personal-access');
 const workspace = $('#personal-dashboard');
@@ -27,6 +25,7 @@ let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
 let checkoutInFlight = false, orderPayable = false;
 let savedCard = null, cardBusy = false, cardLoaded = false, useHostedCheckout = false;
+let loadingCard;
 let historySnapshot;
 const loginButton = $('#buyer-login');
 const logoutButton = $('#buyer-logout');
@@ -44,7 +43,7 @@ const scanStart = $('#scan-start');
 const scanStop = $('#scan-stop');
 const scanVideo = $('#scan-video');
 const purchaseHistory = $('#purchase-history');
-const purchaseHistoryStatus = $('#purchase-history-status');
+const historyStatuses = document.querySelectorAll('#purchase-history-status, #purchase-overview-status');
 const historyBadge = $('#personal-history-badge');
 const signInPrompt = isConnect ? t('Inicia sesión con tu cuenta de Business para continuar.')
   : orderId ? t('Accede a tu cuenta Personal para revisar y pagar la orden.')
@@ -86,7 +85,7 @@ function updatePaymentControls() {
 
 function renderBuyerCard(card) {
   savedCard = card;
-  if (isMethods) {
+  if (cardSetup) {
     $('#buyer-card-current').textContent = card ? `${card.brand.toUpperCase()} •••• ${card.last4}`
       : cardLoaded ? t('Sin tarjeta vinculada') : t('Consultando tarjeta…');
     cardSetup.textContent = card ? t('Cambiar tarjeta en Stripe') : t('Vincular tarjeta en Stripe');
@@ -98,6 +97,8 @@ function renderBuyerCard(card) {
 }
 
 async function loadBuyerCard(version) {
+  if (loadingCard === version || cardBusy) return;
+  loadingCard = version;
   try {
     const { card } = setupSessionId
       ? await paymentRequest('/buyer/card/complete', { sessionId: setupSessionId })
@@ -107,7 +108,7 @@ async function loadBuyerCard(version) {
     renderBuyerCard(card);
     if (setupSessionId) {
       setupSessionId = null;
-      history.replaceState(null, '', location.pathname);
+      if (new URLSearchParams(location.search).has('stripe_setup')) history.replaceState(null, '', location.pathname);
       (cardStatus || checkoutStatus).textContent = t('Stripe confirmó tu tarjeta de prueba.');
     }
   } catch (exception) {
@@ -115,6 +116,8 @@ async function loadBuyerCard(version) {
     if (cardStatus || setupSessionId) (cardStatus || checkoutStatus).textContent = exception.message;
     cardLoaded = true;
     renderBuyerCard(null);
+  } finally {
+    if (loadingCard === version) loadingCard = undefined;
   }
 }
 
@@ -156,14 +159,15 @@ async function refreshHistory(version) {
   try {
     const { orders } = await readPayment('/history/purchases');
     if (version !== sessionVersion) return;
-    if (purchaseHistoryStatus.textContent) purchaseHistoryStatus.textContent = '';
+    for (const status of historyStatuses) if (status.textContent) status.textContent = '';
     const snapshot = JSON.stringify(orders);
     if (snapshot === historySnapshot) return;
     if (purchaseHistory) {
       renderPaymentHistory(purchaseHistory, orders);
       historyBadge.textContent = `${orders.length.toLocaleString(locale)} ${orders.length === 1 ? t('pago') : t('pagos')}`;
       historyBadge.hidden = false;
-    } else {
+    }
+    if ($('#personal-purchase-count')) {
       $('#personal-purchase-count').textContent = orders.length.toLocaleString(locale);
       $('#personal-purchase-total').textContent = paymentMoney(orders.reduce((total, order) => total + order.total, 0));
       const latest = orders[0];
@@ -173,10 +177,10 @@ async function refreshHistory(version) {
     historySnapshot = snapshot;
   } catch (exception) {
     if (version !== sessionVersion) return;
-    if (purchaseHistoryStatus.textContent !== exception.message) purchaseHistoryStatus.textContent = exception.message;
+    for (const status of historyStatuses) if (status.textContent !== exception.message) status.textContent = exception.message;
     if (historySnapshot === undefined) {
       if (purchaseHistory) purchaseHistory.replaceChildren();
-      else $('#personal-last-purchase').textContent = t('Historial no disponible');
+      $('#personal-last-purchase').textContent = t('Historial no disponible');
     }
   }
 }
@@ -193,10 +197,27 @@ async function refresh() {
   }
 }
 
-function startRefresh() {
-  void refresh();
-  timer = setInterval(refresh, 3000);
+function syncSectionRequests() {
+  clearInterval(timer);
+  if (!account) return;
+  if (section === 'payment-methods' || orderId) void loadBuyerCard(sessionVersion);
+  if (orderId || section === 'overview' || section === 'purchases') {
+    void refresh();
+    timer = setInterval(refresh, 3000);
+  }
 }
+document.addEventListener('iros:route', event => {
+  section = event.detail.section;
+  if (event.detail.previous === 'scan') stopCamera();
+  const settings = section === 'settings';
+  $('#personal-signin-title').textContent = settings ? t('Ajustes') : t('Inicia sesión');
+  $('#personal-signin-settings').hidden = !settings;
+  $('#personal-signin-settings-link').hidden = section !== 'overview';
+  $('#personal-signin-media').hidden = settings;
+  for (const name of ['lg-d-grid', 'lg-grid-cols-2']) access.classList.toggle(name, !settings);
+  syncSignInVideo?.();
+  syncSectionRequests();
+});
 loginButton.addEventListener('click', async () => {
   if (loginButton.disabled) return;
   loginButton.disabled = true;
@@ -342,8 +363,7 @@ window.addEventListener('pageshow', event => {
   if (checkoutStatus) checkoutStatus.textContent = '';
   checkoutInFlight = cardBusy = false;
   renderBuyerCard(savedCard);
-  if (isMethods || orderId) void loadBuyerCard(sessionVersion);
-  if (orderId || purchaseHistoryStatus) startRefresh();
+  syncSectionRequests();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
 getFirebaseContext().then(({ app }) => {
@@ -376,14 +396,14 @@ getFirebaseContext().then(({ app }) => {
       historyBadge.hidden = true;
       historyBadge.textContent = '';
     }
-    if (isOverview) {
+    if ($('#personal-user-name')) {
       $('#personal-user-name').textContent = user?.displayName?.trim().split(/\s+/)[0] || t('bienvenido');
       $('#personal-purchase-count').textContent = '—';
       $('#personal-purchase-total').textContent = '—';
       $('#personal-last-purchase').textContent = t('Cargando…');
       $('#personal-last-detail').textContent = '';
     }
-    if (purchaseHistoryStatus) purchaseHistoryStatus.textContent = '';
+    for (const status of historyStatuses) status.textContent = '';
     if (scanStatus) scanStatus.textContent = '';
     access.hidden = !!user;
     workspace.hidden = !user;
@@ -396,7 +416,7 @@ getFirebaseContext().then(({ app }) => {
     }
     if (focusWorkspace) {
       focusWorkspace = false;
-      $('#personal-page-title').focus();
+      ($('#personal-page-title') || $('[data-route-path]:not([hidden]) h1')).focus();
     }
     if (isConnect) {
       try {
@@ -408,7 +428,6 @@ getFirebaseContext().then(({ app }) => {
       }
       return;
     }
-    if (isMethods || orderId) void loadBuyerCard(version);
-    if (orderId || purchaseHistoryStatus) startRefresh();
+    syncSectionRequests();
   });
 }).catch(error);

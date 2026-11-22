@@ -64,18 +64,17 @@ class VoiceConfigTests(unittest.TestCase):
 
     def test_business_settings_and_personal_render_the_copy_control(self):
         self.sign_in()
-        for path in ('/business/settings', '/personal'):
+        for path in ('/business', '/business/settings', '/personal'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
             self.assertIn('id="app-check-debug" hidden', response.text)
             self.assertIn('id="app-check-debug-token" type="text" readonly', response.text)
             self.assertIn('Copiar token', response.text)
 
-        for path in ('/business', '/business/charge', '/business/my-store',
-                     '/business/history', '/business/privacy'):
-            response = self.client.get(path)
-            self.assertEqual(response.status_code, 200)
-            self.assertNotIn('id="app-check-debug"', response.text)
+        overview = self.client.get('/business').text
+        settings = overview.split('data-route-path="/business/settings"', 1)[1]
+        self.assertTrue(settings.split('>', 1)[0].endswith('hidden'))
+        self.assertIn('id="app-check-debug" hidden', settings)
 
     def test_landing_renders_the_copy_control_on_the_configured_lan_address(self):
         self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'
@@ -94,7 +93,7 @@ class VoiceConfigTests(unittest.TestCase):
                      '/business/history', '/business/privacy', '/business/settings'):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200)
-            self.assertIn('id="roni-voice-toggle"', response.text)
+            self.assertEqual(response.text.count('id="roni-voice-toggle"'), 1)
             self.assertIn('id="roni-voice-animation"', response.text)
             self.assertIn('/static/animations/bar-loader.json', response.text)
             self.assertIn('Bar Loader de Lemon Studio', response.text)
@@ -103,8 +102,10 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertIn('/business/settings#roni-settings', response.text)
             self.assertIn('id="nano-result" hidden', response.text)
             for control in ('nano-mode', 'nano-prepare'):
-                self.assertEqual(f'id="{control}"' in response.text, path == '/business/settings')
-            self.assertEqual('id="catalog-account-status"' in response.text, path == '/business/my-store')
+                self.assertEqual(response.text.count(f'id="{control}"'), 1)
+            self.assertEqual(response.text.count('id="catalog-account-status"'), 1)
+            route = response.text.split(f'data-route-path="{path}"', 1)[1].split('>', 1)[0]
+            self.assertFalse(route.endswith('hidden'))
             self.assertNotIn('id="roni-command-target"', response.text)
 
 
