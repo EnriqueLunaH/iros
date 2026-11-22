@@ -15,7 +15,7 @@ class LocaleTests(unittest.TestCase):
     def test_language_switch_persists_across_web_views(self):
         routes = {
             '/': ('Cómo funciona', 'How it works'),
-            '/business': ('Productos activos', 'Active products'),
+            '/business': ('Resumen del negocio', 'Business overview'),
             '/business/settings': ('Idioma de la plataforma y Roni', 'Language for the platform and Roni'),
             '/business/my-store': ('Buscar productos', 'Search products'),
             '/business/charge': ('Generar QR', 'Generate QR code'),

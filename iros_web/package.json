@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build:voice": "node scripts/build-voice.mjs",
+    "build:overview": "esbuild static/js/business-overview.js --bundle --format=esm --target=es2022 --minify --outfile=static/vendor/business-overview.js --legal-comments=eof",
     "test:voice": "node --test tests/voice-session.test.mjs tests/voice-relay.test.mjs tests/voice-confirmation.test.mjs tests/voice-audio.test.mjs tests/voice-animation.test.mjs",
     "test:nano": "node --test tests/product-proposal.test.mjs",
     "test:catalog": "node --test tests/catalog-domain.test.mjs",
@@ -19,6 +20,7 @@
     "@firebase/auth": "1.13.6",
     "@firebase/firestore": "4.17.2",
     "@floating-ui/dom": "1.7.4",
+    "d3": "7.9.0",
     "jsqr": "^1.4.0",
     "lottie-web": "5.13.0",
     "qrcode": "^1.5.4"

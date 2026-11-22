@@ -8,7 +8,7 @@ function animateSection() {
   if (!routeTitle.closest('[hidden]')) reveal(routeTitle, { y: 7, scale: .96, duration: .3 });
   const panel = workspace.querySelector('[data-route-path]:not([hidden])');
   stopReveals = revealOnScroll([
-    { trigger: panel.querySelector('#inventory-summary'), targets: panel.querySelectorAll('.inventory-stat'), stagger: .055 },
+    { trigger: panel.querySelector('.overview-kpis'), targets: panel.querySelectorAll('.overview-kpi'), stagger: .055 },
     ...Array.from(panel.querySelectorAll('[data-workspace-heading]'), heading => ({ trigger: heading, targets: [heading] })),
   ], { scroller: workspace, layout: workspace.querySelector('.seller-content') });
 }

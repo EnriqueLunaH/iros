@@ -8,14 +8,19 @@ import secrets
 import sqlite3
 import time
 from contextlib import contextmanager
+from datetime import datetime, time as datetime_time, timedelta
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
+from zoneinfo import ZoneInfo
 
 import requests
 from flask import abort, jsonify, redirect, render_template, request, url_for
 from i18n import current_language, payment_message
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
+
+
+SALES_TIME_ZONE = ZoneInfo('America/Mexico_City')
 
 
 class PaymentError(Exception):
@@ -42,6 +47,7 @@ class PaymentStore:
                   created INTEGER NOT NULL, paid INTEGER, session TEXT UNIQUE, checkout_url TEXT);
                 CREATE INDEX IF NOT EXISTS sales ON orders(seller, status, created);
                 CREATE INDEX IF NOT EXISTS purchases ON orders(buyer, status, created);
+                CREATE INDEX IF NOT EXISTS seller_paid_totals ON orders(seller, paid, total) WHERE status='paid';
             ''')
 
     @contextmanager
@@ -68,6 +74,42 @@ def view_order(order):
         status = 'expired'
     return dict(id=order['id'], status=status, items=json.loads(order['items']), hostedCheckout=bool(order['checkout_url']),
                 total=order['total'], currency='mxn', created=order['created'], paid=order['paid'])
+
+
+def sales_overview(db, uid, now):
+    local_now = datetime.fromtimestamp(now, SALES_TIME_ZONE)
+    today = local_now.date()
+    dates = [(today - timedelta(days=offset)).isoformat() for offset in range(29, -1, -1)]
+    days = {date: dict(key=date, total=0, orders=0) for date in dates}
+    hours = [dict(key=hour, total=0, orders=0) for hour in range(local_now.hour + 1)]
+    start = datetime.combine(today - timedelta(days=59), datetime_time.min, SALES_TIME_ZONE)
+    previous = {
+        period: (
+            datetime.combine(today - timedelta(days=2 * size - 1), datetime_time.min, SALES_TIME_ZONE).timestamp(),
+            (local_now - timedelta(days=size)).timestamp(),
+        )
+        for period, size in [('today', 1), ('week', 7), ('month', 30)]
+    }
+    comparison = dict.fromkeys(previous, 0)
+    rows = db.execute(
+        "SELECT paid, total FROM orders WHERE seller=? AND status='paid' AND paid>=? AND paid<=?",
+        (uid, int(start.timestamp()), int(now)),
+    )
+    for sold_at, total in rows:
+        local_sale = datetime.fromtimestamp(sold_at, SALES_TIME_ZONE)
+        day = local_sale.date()
+        if bucket := days.get(day.isoformat()):
+            bucket['total'] += total
+            bucket['orders'] += 1
+        if day == today:
+            hours[local_sale.hour]['total'] += total
+            hours[local_sale.hour]['orders'] += 1
+        for period, (first, last) in previous.items():
+            if first <= sold_at <= last:
+                comparison[period] += total
+    month = list(days.values())
+    return dict(date=today.isoformat(), periods=dict(today=hours, week=month[-7:], month=month),
+                comparison=comparison)
 
 
 def register_payments(app):
@@ -507,6 +549,12 @@ def register_payments(app):
         with store().db() as db:
             rows = db.execute(f"SELECT * FROM orders WHERE {column}=? AND status='paid' ORDER BY paid DESC LIMIT 100", (uid,)).fetchall()
         return dict(orders=[view_order(dict(row)) for row in rows])
+
+    @app.get('/api/payments/sales-summary')
+    def payment_sales_summary():
+        uid = identity()
+        with store().db() as db:
+            return sales_overview(db, uid, time.time())
 
     @app.post('/api/payments/webhook')
     def payment_webhook():

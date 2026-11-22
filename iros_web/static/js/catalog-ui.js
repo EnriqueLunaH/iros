@@ -53,7 +53,7 @@ export function initCatalog({ showFeedback }) {
       const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
       document.querySelector('#business-products').textContent = JSON.stringify(products);
       document.querySelector('#business-products').dataset.ready = String(state.ready);
-      document.dispatchEvent(new CustomEvent('iros:catalog', { detail: { products, ready: state.ready, pending: state.pending } }));
+      document.dispatchEvent(new CustomEvent('iros:catalog', { detail: { products, ready: state.ready, pending: state.pending, error: state.error } }));
       if (draft && !inFlight && !fresh(state)) {
         waiting = true;
         note.textContent = t('Propuesta conservada en esta pestaña. Al volver la conexión se revisará con el catálogo actual; deberás confirmar para guardar.');

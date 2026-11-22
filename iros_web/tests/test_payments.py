@@ -5,11 +5,13 @@ import json
 import tempfile
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from app import create_app
+from payments import SALES_TIME_ZONE
 
 
 class PaymentsTests(unittest.TestCase):
@@ -104,6 +106,43 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.request('/orders/' + order, uid='buyer').json['total'], 9000)
         bad = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2, 'price': 1}]})
         self.assertEqual(bad.status_code, 400)
+
+    def test_sales_summary_uses_paid_time_and_all_confirmed_orders_for_the_seller(self):
+        now = datetime(2026, 11, 21, 10, 30, tzinfo=SALES_TIME_ZONE)
+        midnight = now.replace(hour=0, minute=0)
+        with self.app.extensions['payment_store'].db() as db:
+            def insert(seller, status, paid, total, count=1):
+                db.executemany(
+                    """INSERT INTO orders(id, seller, account, status, items, total, created, paid)
+                       VALUES (lower(hex(randomblob(16))), ?, 'acct_fixture', ?, '[]', ?, 0, ?)""",
+                    [(seller, status, total, int(paid.timestamp()))] * count,
+                )
+            insert('seller', 'paid', midnight, 150, count=105)
+            insert('seller', 'paid', now, 425)
+            insert('seller', 'paid', midnight - timedelta(seconds=1), 750)
+            insert('seller', 'paid', now - timedelta(days=1), 200)
+            insert('seller', 'paid', now - timedelta(days=7), 300)
+            insert('seller', 'paid', now - timedelta(days=30), 500)
+            insert('seller', 'paid', now + timedelta(seconds=1), 90000)
+            insert('seller', 'paid', now - timedelta(days=60), 90000)
+            insert('seller', 'cancelled', now, 90000)
+            insert('another-seller', 'paid', now, 90000)
+
+        with patch('payments.time.time', return_value=now.timestamp()):
+            response = self.request('/sales-summary')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        self.assertEqual(response.json['date'], '2026-11-21')
+        periods = response.json['periods']
+        self.assertEqual(periods['today'][0], {'key': 0, 'total': 15750, 'orders': 105})
+        self.assertEqual(periods['today'][-1], {'key': 10, 'total': 425, 'orders': 1})
+        self.assertEqual(periods['week'][-2], {'key': '2026-11-20', 'total': 950, 'orders': 2})
+        self.assertEqual(len(periods['week']), 7)
+        self.assertEqual(len(periods['month']), 30)
+        self.assertEqual(sum(day['total'] for day in periods['week']), 17125)
+        self.assertEqual(sum(day['total'] for day in periods['month']), 17425)
+        self.assertEqual(response.json['comparison'], {'today': 200, 'week': 300, 'month': 500})
+        self.assertEqual(self.client.get('/api/payments/sales-summary').status_code, 401)
         self.assertEqual(self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 21}]}).status_code, 409)
 
     def test_activation_link_uses_only_the_authenticated_owners_linked_account(self):

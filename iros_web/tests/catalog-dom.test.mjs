@@ -114,6 +114,24 @@ test('overview replaces demo products and metrics with the authenticated snapsho
   assert.equal(document.querySelector('#metric-products').textContent, '0');
 });
 
+test('stock attention lists exhausted products first and updates as inventory changes', () => {
+  const { document, snapshot } = page('/business', 'static/js/business.js');
+  const alertNames = () => [...document.querySelectorAll('#overview-stock-alerts [data-alert-name]')].map(node => node.textContent);
+  snapshot([
+    coffee,
+    { ...coffee, name: 'Té', sku: 'TE', stock: 5 },
+    { ...coffee, name: 'Pan', sku: 'PAN', stock: 0 },
+    { ...coffee, name: 'Leche', sku: 'LECHE', stock: 1 },
+  ]);
+  assert.equal(document.querySelector('#metric-low').textContent, '3');
+  assert.deepEqual(alertNames(), ['Pan', 'Leche', 'Té']);
+  assert.equal(document.querySelector('#overview-stock-alerts [data-alert-stock]').textContent, 'Agotado');
+  snapshot([coffee]);
+  assert.equal(document.querySelector('#metric-low').textContent, '0');
+  assert.equal(document.querySelector('#overview-stock-alerts').hidden, true);
+  assert.match(document.querySelector('#overview-stock-status').textContent, /Ningún producto requiere reposición/);
+});
+
 test('store renders current rows, handles searches and prepares instructions for new products', () => {
   const { document, snapshot } = page('/business/my-store', 'static/js/business.js');
   assert.ok(document.querySelector('#store-name-editor #store-name-form'));

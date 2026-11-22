@@ -23,9 +23,6 @@
 {% endfor %}
 </template>
 {% endmacro %}
-{% macro activity_list() %}
-<p class="mt-lg text-muted">{{ t('Todavía no hay actividad registrada.') }}</p>
-{% endmacro %}
 {% block title %}{{ titles[section] }} · IROS Business{% endblock %}
 {% block body_class %}business-app m-0 h-100dvh overflow-hidden bg-base text-main lh-1-5{% endblock %}
 {% block head %}
@@ -98,14 +95,7 @@
  <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Business" {% if key != section %}hidden{% endif %}>
  {% if key != 'store' %}<h1 tabindex="-1" class="sr-only">{{ titles[key] }}</h1>{% endif %}
  {% if key == 'overview' %}
- <section id="inventory-summary" aria-label="{{ t('Resumen de inventario') }}" class="d-grid grid-cols-1 md-grid-cols-3 gap-xl mb-2xl">
- {% for label, value, caption in [(t('Productos activos'),products|length,t('en tu catálogo')),(t('Unidades listas'),products|sum(attribute='stock'),t('para vender hoy')),(t('Necesitan atención'),products|selectattr('stock','le',5)|list|length,t('con stock bajo'))] %}<article class="inventory-stat h-10 p-xl reference-border border-solid border-subtle"><h2 class="m-0 fs-xl fw-600 lh-1-25">{{ label }}</h2><p id="{{ ['metric-products','metric-units','metric-low'][loop.index0] }}" class="metric-value d-inline-block m-0 fw-600 lh-1">{{ value }}</p><p class="m-0 mt-sm fs-base fw-600 lh-1-25">{{ caption }}</p></article>{% endfor %}
- </section>
- <div class="d-grid grid-cols-1 lg-grid-cols-5 gap-2xl">
-  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-3" aria-labelledby="inventory-title"><header class="d-flex ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">{{ t('INVENTARIO VIVO') }}</p><h2 data-workspace-heading id="inventory-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Lo que hay en tienda') }}</h2></div><a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">{{ t('Ver todo') }} {{ icon('arrow') }}</a></header>{{ products_list() }}</section>
-  <section class="seller-card overview-block p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="activity-title"><header class="d-flex ai-center jc-between gap-lg"><div><p class="business-mono m-0 fs-sm">{{ t('EN VIVO') }}</p><h2 data-workspace-heading id="activity-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Actividad') }}</h2></div><a href="{{ url_for('business_history') }}" class="d-inline-flex ai-center gap-sm px-md py-xs rounded-full border-2 border-solid border-subtle bg-surface text-main decoration-none fw-600 fs-base whitespace-nowrap {{ focus }}">{{ t('Historial') }} {{ icon('arrow') }}</a></header>{{ activity_list() }}</section>
- </div>
- <section class="seller-card p-xl reference-border border-solid border-subtle bg-base mt-2xl" aria-labelledby="chart-title"><h2 id="chart-title" class="m-0 fs-xl fw-600">{{ t('Ventas de la jornada') }}</h2><p class="m-0 mt-lg text-muted">{{ t('Todavía no hay ventas registradas.') }}</p></section>
+ {% include '_business_overview.html' %}
  {% elif key == 'store' %}{% include '_business_store.html' %}
  {% elif key == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('EN VIVO') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
  {% elif key == 'settings' %}{% include '_business_settings.html' %}
@@ -125,6 +115,7 @@
 {% block scripts %}
 <script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
 <script defer src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='vendor/business-overview.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/roni-voice.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/business.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/business-motion.js') }}"></script>
