@@ -1,4 +1,4 @@
-package com.example.iros_app
+package com.iros.personal
 
 import io.flutter.embedding.android.FlutterActivity
 
