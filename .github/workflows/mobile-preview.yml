@@ -2,7 +2,7 @@ name: IROS mobile preview
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, 'codex/**']
     paths:
       - 'iros_app_android/**'
       - 'iros_web/ios-preview/**'
