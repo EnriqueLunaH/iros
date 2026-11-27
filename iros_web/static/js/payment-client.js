@@ -66,11 +66,20 @@ export function initBusinessPayments({ showFeedback }) {
   const history = document.querySelector('#sales-history');
   const accountIdentity = document.querySelector('#paypal-merchant');
   const accountId = document.querySelector('#paypal-merchant-id');
-  function renderAccount(merchantId, message) {
+  const connect = document.querySelector('#paypal-seller-link');
+  const params = new URLSearchParams(location.search);
+  let sellerReturn = params.has('paypal_link') ? { state: params.get('paypal_link'), merchantId: params.get('merchantIdInPayPal') } : null;
+  let linkBusy = false, canLink = false, linkFeedback = '';
+  function renderAccount(merchantId, message, available = false) {
+    canLink = available;
     accountIdentity.hidden = !merchantId;
     accountId.textContent = merchantId || '';
     settingsLink.hidden = Boolean(merchantId);
-    status.textContent = chargeStatus.textContent = message;
+    chargeStatus.textContent = message;
+    status.textContent = linkFeedback || message;
+    connect.hidden = Boolean(merchantId);
+    connect.disabled = linkBusy || (!canLink && !sellerReturn);
+    connect.textContent = sellerReturn ? t('Verificar vínculo de PayPal') : t('Vincular PayPal Business');
     document.dispatchEvent(new CustomEvent('iros:payment-account', { detail: { ready: Boolean(merchantId) } }));
   }
   let account = null, timer, seen = null, refreshing, accountVersion = 0;
@@ -87,7 +96,8 @@ export function initBusinessPayments({ showFeedback }) {
         accountVerified = true;
         renderAccount(result.ready ? result.merchantId : null, result.ready
           ? t('Cobros de prueba de PayPal habilitados.')
-          : t('El administrador debe habilitar PayPal Sandbox para esta cuenta de Business.'));
+          : result.canLink ? t('Vincula tu cuenta PayPal Business para habilitar los cobros.')
+            : t('El administrador debe habilitar PayPal Sandbox para esta cuenta de Business.'), result.canLink);
       }
       const { orders } = await paymentRequest('/history/sales');
       if (version !== accountVersion) return;
@@ -101,14 +111,43 @@ export function initBusinessPayments({ showFeedback }) {
     }
     finally { if (refreshing === version) refreshing = undefined; }
   }
+  async function connectSeller() {
+    if (!account || linkBusy) return;
+    const version = accountVersion;
+    linkBusy = connect.disabled = true;
+    linkFeedback = status.textContent = t('Verificando vínculo de PayPal…');
+    try {
+      if (!sellerReturn) {
+        const result = await paymentRequest('/account/link', {});
+        if (version === accountVersion) { location.assign(result.url); return; }
+      } else {
+        if (sellerReturn.merchantId) await paymentRequest('/account/complete', sellerReturn);
+        if (version !== accountVersion) return;
+        linkFeedback = sellerReturn.merchantId ? '' : t('La vinculación de PayPal se canceló.');
+        sellerReturn = null;
+        history.replaceState(null, '', location.pathname + '#paypal-payments');
+        void refresh();
+      }
+    } catch (error) {
+      if (version === accountVersion) linkFeedback = status.textContent = error.message;
+    } finally {
+      if (version === accountVersion) {
+        linkBusy = false;
+        connect.disabled = !canLink && !sellerReturn;
+      }
+    }
+  }
+  connect.addEventListener('click', connectSeller);
   document.addEventListener('iros:auth', event => {
     if (account === event.detail.uid) return;
     clearInterval(timer); account = event.detail.uid;
     accountVersion++;
+    linkBusy = false; linkFeedback = '';
     seen = null; notified.clear();
     if (history) history.replaceChildren();
     renderAccount(null, account ? t('Cargando…') : t('Inicia sesión para verificar la configuración de PayPal.'));
     if (!account) return;
+    if (sellerReturn) void connectSeller();
     void refresh(); timer = setInterval(refresh, 5000);
   });
   document.addEventListener('iros:route', () => void refresh());

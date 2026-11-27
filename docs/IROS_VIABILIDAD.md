@@ -113,7 +113,7 @@ En Android, la documentación verificada admite salida JSON local, pero no ofrec
 
 ## Sandbox de pagos
 
-La versión web implementa cobros por QR con PayPal Sandbox. Firebase valida la identidad y aporta los datos del catálogo. Flask crea y captura la orden con PayPal Orders v2 y guarda el resultado después de verificarlo. La configuración asigna un comercio Sandbox a un UID vendedor de Firebase. Una integración con varios comercios requiere PayPal Multiparty y el alta de cada vendedor. [PayPal Orders v2](https://developer.paypal.com/api/orders/v2) · [Alta de vendedores](https://developer.paypal.com/platforms/seller-onboarding)
+La versión web implementa cobros por QR con PayPal Sandbox. Firebase valida la identidad y aporta los datos del catálogo. Flask crea y captura la orden con PayPal Orders v2 y guarda el resultado después de verificarlo. Cada vendedor vincula su cuenta de PayPal Sandbox y cada comprador puede vincular su Wallet a IROS. PayPal Multiparty dirige cada pago al comercio asociado al QR. [PayPal Orders v2](https://developer.paypal.com/api/orders/v2) · [Alta de vendedores](https://developer.paypal.com/platforms/seller-onboarding)
 
 Pruebas de aceptación propuestas: pago exitoso, rechazo, cancelación, QR vencido, orden modificada, doble escaneo, webhook duplicado y pérdida de conexión antes/después de la confirmación. Probar además que un cliente o vendedor de otra tienda no acceda a datos ajenos.
 

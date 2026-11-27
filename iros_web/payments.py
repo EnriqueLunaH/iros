@@ -14,8 +14,9 @@ from zoneinfo import ZoneInfo
 
 import requests
 from flask import abort, jsonify, render_template, request
-from i18n import current_language, payment_message
-from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, approval_link, request_id
+from i18n import payment_message
+from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, request_id
+from paypal_links import LINK_STATE, PayPalLinks
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
 
@@ -33,10 +34,18 @@ class PaymentStore:
                   id TEXT PRIMARY KEY, seller TEXT NOT NULL, merchant TEXT NOT NULL,
                   buyer TEXT, status TEXT NOT NULL, items TEXT NOT NULL, total INTEGER NOT NULL,
                   created INTEGER NOT NULL, paid INTEGER, paypal_order TEXT UNIQUE,
-                  checkout_url TEXT, capture_id TEXT UNIQUE);
+                  checkout_wallet TEXT, checkout_cmid TEXT, capture_id TEXT UNIQUE);
                 CREATE INDEX IF NOT EXISTS sales ON orders(seller, status, created);
                 CREATE INDEX IF NOT EXISTS purchases ON orders(buyer, status, created);
                 CREATE INDEX IF NOT EXISTS seller_paid_totals ON orders(seller, paid, total) WHERE status='paid';
+                CREATE TABLE IF NOT EXISTS paypal_sellers (
+                  uid TEXT PRIMARY KEY, merchant TEXT UNIQUE NOT NULL, client_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS paypal_wallets (
+                  uid TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, client_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS paypal_link_attempts (
+                  kind TEXT NOT NULL, uid TEXT NOT NULL, state TEXT UNIQUE NOT NULL,
+                  provider_id TEXT NOT NULL, client_id TEXT NOT NULL, expires INTEGER NOT NULL,
+                  PRIMARY KEY(kind, uid));
             ''')
 
     @contextmanager
@@ -118,8 +127,8 @@ def matches_amount(money, cents):
 class RedactPaymentReturn(logging.Filter):
     def filter(self, record):
         message = record.getMessage()
-        if '/pay/' in message:
-            record.msg = re.sub(r'(/pay/[\w-]+)\?[^ ]+', r'\1?[redacted]', message)
+        if any(path in message for path in ('/pay/', '/business/settings?', '/personal/payment-methods?')):
+            record.msg = re.sub(r'(/pay/[\w-]+|/business/settings|/personal/payment-methods)\?[^ ]+', r'\1?[redacted]', message)
             record.args = ()
         return True
 
@@ -133,9 +142,11 @@ def register_payments(app):
 
     def store():
         if 'payment_store' not in app.extensions:
-            path = app.config.get('PAYMENT_DB') or Path(app.instance_path) / 'paypal-payments.sqlite3'
+            path = app.config.get('PAYMENT_DB') or Path(app.instance_path) / 'paypal-platform.sqlite3'
             app.extensions['payment_store'] = PaymentStore(path)
         return app.extensions['payment_store']
+
+    links = PayPalLinks(app.config, paypal, store)
 
     def identity():
         try:
@@ -154,13 +165,8 @@ def register_payments(app):
         return payload
 
     def configured():
-        if not all(app.config.get(key) for key in (
-            'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MERCHANT_ID', 'PAYPAL_SELLER_UID', 'PAYMENT_PUBLIC_URL',
-        )):
+        if not all(app.config.get(key) for key in ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYMENT_PUBLIC_URL')):
             raise PaymentError('Falta configurar PayPal Sandbox en el servidor.', 503)
-        merchant = app.config['PAYPAL_MERCHANT_ID']
-        if not PAYPAL_ID.fullmatch(merchant):
-            raise PaymentError('El identificador del comercio PayPal no es válido.', 503)
         origin = app.config['PAYMENT_PUBLIC_URL'].rstrip('/')
         try:
             parsed = urlsplit(origin)
@@ -171,13 +177,13 @@ def register_payments(app):
                 or not (parsed.scheme == 'https' or
                         (parsed.scheme == 'http' and parsed.hostname in ('localhost', '127.0.0.1')))):
             raise PaymentError('Configura PAYMENT_PUBLIC_URL con un origen HTTPS válido.', 503)
-        return origin, merchant
+        return origin
 
     def require_current_merchant(order):
-        origin, merchant = configured()
-        if order['merchant'] != merchant or order['seller'] != app.config['PAYPAL_SELLER_UID']:
+        configured()
+        links.require_platform()
+        if order['merchant'] != links.seller(order['seller']):
             raise PaymentError('La configuración de PayPal cambió. Pide al negocio un nuevo QR.', 409)
-        return origin
 
     def verify_paypal_order(order, remote):
         units = remote.get('purchase_units')
@@ -225,27 +231,68 @@ def register_payments(app):
 
     @app.after_request
     def payment_headers(response):
-        if request.path.startswith(('/api/payments', '/pay/', '/personal')):
+        if request.path.startswith(('/api/payments', '/pay/', '/personal', '/business/settings')):
             response.headers['Cache-Control'] = 'no-store'
             response.headers['Referrer-Policy'] = 'no-referrer'
         return response
 
     @app.get('/api/payments/account')
     def payment_account():
-        if identity() != app.config['PAYPAL_SELLER_UID']:
-            return dict(ready=False, merchantId=None)
+        uid = identity()
         try:
-            _, merchant = configured()
+            configured()
         except PaymentError:
-            return dict(ready=False, merchantId=None)
-        return dict(ready=True, merchantId=merchant)
+            return dict(ready=False, merchantId=None, canLink=False)
+        merchant = links.seller(uid)
+        return dict(ready=bool(merchant), merchantId=merchant, canLink=bool(links.platform and not merchant))
+
+    @app.post('/api/payments/account/link')
+    def payment_seller_link():
+        return dict(url=links.start_seller(identity(), configured()))
+
+    @app.post('/api/payments/account/complete')
+    def payment_seller_complete():
+        uid, payload = identity(), body()
+        configured()
+        merchant = links.finish_seller(uid, payload.get('state'), payload.get('merchantId'))
+        return dict(ready=True, merchantId=merchant, canLink=False)
+
+    @app.get('/api/payments/wallet')
+    def payment_wallet():
+        uid = identity()
+        return dict(linked=bool(links.wallet(uid)), canLink=bool(PAYPAL_ID.fullmatch(links.platform)))
+
+    @app.post('/api/payments/wallet/link')
+    def payment_wallet_link():
+        uid, payload = identity(), body()
+        path = '/personal/payment-methods'
+        order_id = payload.get('orderId')
+        if order_id is not None:
+            if not isinstance(order_id, str) or not LINK_STATE.fullmatch(order_id):
+                raise PaymentError('Orden inválida.')
+            order = store().order(order_id)
+            if order['seller'] == uid or order['buyer'] not in (None, uid):
+                raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
+            path = f'/pay/{order_id}'
+        return dict(url=links.start_buyer(uid, configured(), path))
+
+    @app.post('/api/payments/wallet/complete')
+    def payment_wallet_complete():
+        uid, payload = identity(), body()
+        configured()
+        links.finish_buyer(uid, payload.get('state'))
+        return dict(linked=True)
 
     @app.post('/api/payments/orders')
     def payment_order_create():
         uid = identity()
-        origin, merchant = configured()
-        if uid != app.config['PAYPAL_SELLER_UID']:
+        origin = configured()
+        links.require_platform()
+        merchant = links.seller(uid)
+        if not merchant:
             raise PaymentError('Esta cuenta de Business no está habilitada para cobrar con PayPal.', 403)
+        if not links.seller_ready(merchant, links.seller_status(merchant)):
+            raise PaymentError('PayPal todavía no habilitó al comercio para recibir pagos.', 409)
         payload = body()
         lines = payload.get('items')
         if not isinstance(lines, list) or not 1 <= len(lines) <= 20:
@@ -286,11 +333,12 @@ def register_payments(app):
         order = store().order(order_id)
         if order['buyer'] and uid not in (order['seller'], order['buyer']):
             raise PaymentError('Esta orden ya está siendo pagada por otro cliente.', 403)
-        return view_order(order)
+        return dict(view_order(order), walletLinked=bool(uid != order['seller'] and links.wallet(uid)))
 
     @app.post('/api/payments/orders/<order_id>/checkout')
     def payment_checkout(order_id):
         uid = identity()
+        payload = body()
         with store().db() as db:
             db.execute('BEGIN IMMEDIATE')
             order = db.execute('SELECT * FROM orders WHERE id=?', (order_id,)).fetchone()
@@ -298,14 +346,27 @@ def register_payments(app):
                 raise PaymentError('No encontramos esta orden.', 404)
             if uid == order['seller'] or (order['buyer'] and order['buyer'] != uid):
                 raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
+            if order['status'] in ('paid', 'failed', 'verification_required', 'processing'):
+                return view_order(order)
             if view_order(order)['status'] not in ('open', 'checkout'):
                 raise PaymentError('La orden ya no está disponible para iniciar el pago.', 409)
-            origin = require_current_merchant(order)
-            if order['checkout_url']:
-                return dict(url=order['checkout_url'])
-            db.execute("UPDATE orders SET buyer=?, status='checkout' WHERE id=?", (uid, order_id))
+            require_current_merchant(order)
+            wallet = None
+            cmid = order['checkout_cmid']
+            if not order['paypal_order']:
+                wallet = order['checkout_wallet'] or links.wallet(uid)
+                if not wallet:
+                    raise PaymentError('Vincula tu cuenta de PayPal antes de pagar.', 409)
+                cmid = cmid or payload.get('clientMetadataId')
+                if not isinstance(cmid, str) or not re.fullmatch(r'[0-9a-f]{32}', cmid):
+                    raise PaymentError('No se pudo preparar la verificación del pago con PayPal.', 409)
+            db.execute("UPDATE orders SET buyer=?, status='checkout',checkout_wallet=?,checkout_cmid=? WHERE id=?",
+                       (uid, wallet, cmid, order_id))
 
-        return_url = f'{origin}/pay/{order_id}'
+        if order['paypal_order']:
+            capture_approved_order(order)
+            return view_order(store().order(order_id))
+
         total = amount(order['total'])
         items = [
             dict(name=line['name'][:127], quantity=str(line['quantity']), unit_amount=amount(line['unitAmount']))
@@ -319,37 +380,41 @@ def register_payments(app):
                 'amount': {**total, 'breakdown': {'item_total': total}},
                 'items': items,
             }],
-            'payment_source': {'paypal': {'experience_context': {
-                'shipping_preference': 'NO_SHIPPING', 'user_action': 'PAY_NOW',
-                'return_url': return_url + '?checkout=approved', 'cancel_url': return_url + '?checkout=cancelled',
-                'locale': 'en-US' if current_language() == 'en' else 'es-MX',
-            }}},
+            'payment_source': {'paypal': {'vault_id': wallet}},
         }
-        remote = paypal.request('POST', ORDER_API, payload, key=request_id(order_id, 'create'))
+        remote = paypal.request('POST', ORDER_API, payload, key=request_id(order_id, 'create'),
+                               merchant=order['merchant'], metadata=cmid)
         paypal_id = remote.get('id', '')
         if not isinstance(paypal_id, str) or not PAYPAL_ID.fullmatch(paypal_id):
             raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 502)
-        url = approval_link(remote)
         with store().db() as db:
-            db.execute("UPDATE orders SET paypal_order=?, checkout_url=? WHERE id=? AND paypal_order IS NULL",
-                       (paypal_id, url, order_id))
-            return dict(url=db.execute('SELECT checkout_url FROM orders WHERE id=?', (order_id,)).fetchone()[0])
+            db.execute("UPDATE orders SET paypal_order=?, checkout_wallet=NULL WHERE id=? AND paypal_order IS NULL",
+                       (paypal_id, order_id))
+        stored = store().order(order_id)
+        if stored['status'] == 'checkout':
+            capture_approved_order(stored)
+        return view_order(store().order(order_id))
 
     def capture_approved_order(order):
         require_current_merchant(order)
         order_id = order['id']
         path = f"{ORDER_API}/{order['paypal_order']}"
-        remote = paypal.request('GET', path)
+        auth = {'merchant': order['merchant']}
+        remote = paypal.request('GET', path, **auth)
         captures = verify_paypal_order(order, remote)
         if not captures and remote.get('status') == 'APPROVED':
-            paypal.request('POST', path + '/capture', {}, key=request_id(order_id, 'capture'))
-            remote = paypal.request('GET', path)
+            paypal.request('POST', path + '/capture', {}, key=request_id(order_id, 'capture'),
+                           metadata=order['checkout_cmid'], **auth)
+            remote = paypal.request('GET', path, **auth)
             captures = verify_paypal_order(order, remote)
         if captures:
             sync_capture(order, captures)
         elif remote.get('status') == 'VOIDED':
             with store().db() as db:
                 db.execute("UPDATE orders SET status='expired' WHERE id=? AND status='checkout'", (order_id,))
+        elif remote.get('status') == 'PAYER_ACTION_REQUIRED':
+            with store().db() as db:
+                db.execute("UPDATE orders SET status='verification_required' WHERE id=? AND status='checkout'", (order_id,))
         else:
             raise PaymentError('PayPal todavía no confirmó la captura.', 409)
 
@@ -359,7 +424,7 @@ def register_payments(app):
         order = store().order(order_id)
         if order['buyer'] != uid:
             raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
-        if order['status'] in ('paid', 'failed', 'expired'):
+        if order['status'] in ('paid', 'failed', 'expired', 'verification_required'):
             return view_order(order)
         if not order['paypal_order']:
             raise PaymentError('Primero inicia el pago en PayPal.', 409)
@@ -410,13 +475,25 @@ def register_payments(app):
         capture_statuses = {
             'PAYMENT.CAPTURE.COMPLETED': ('COMPLETED',), 'PAYMENT.CAPTURE.DENIED': ('DECLINED', 'FAILED'),
         }
-        approved = event_type == 'CHECKOUT.ORDER.APPROVED'
-        if not approved and event_type not in capture_statuses:
-            return dict(received=True)
         resource = event.get('resource', {})
         if not isinstance(resource, dict):
             raise PaymentError('Solicitud inválida.')
         resource_id = resource.get('id')
+        revocations = {
+            'MERCHANT.PARTNER-CONSENT.REVOKED': ('paypal_sellers', 'merchant', resource.get('merchant_id')),
+            'VAULT.PAYMENT-TOKEN.DELETED': ('paypal_wallets', 'token', resource_id),
+        }
+        if event_type in revocations:
+            if not paypal.verify_webhook(request.headers, raw, webhook_id):
+                raise PaymentError('PayPal no pudo verificar la firma del evento.')
+            table, key, value = revocations[event_type]
+            if isinstance(value, str):
+                with store().db() as db:
+                    db.execute(f'DELETE FROM {table} WHERE {key}=? AND client_id=?', (value, links.client_id))
+            return dict(received=True)
+        approved = event_type == 'CHECKOUT.ORDER.APPROVED'
+        if not approved and event_type not in capture_statuses:
+            return dict(received=True)
         paypal_id = resource_id
         if not approved:
             supplementary = resource.get('supplementary_data')
@@ -435,7 +512,7 @@ def register_payments(app):
                 capture_approved_order(order)
                 return dict(received=True)
             require_current_merchant(order)
-            remote = paypal.request('GET', f'{ORDER_API}/{paypal_id}')
+            remote = paypal.request('GET', f'{ORDER_API}/{paypal_id}', merchant=order['merchant'])
             captures = verify_paypal_order(order, remote)
             if not captures or captures[0].get('status') not in capture_statuses[event_type]:
                 raise PaymentError('PayPal todavía no confirmó la captura.', 502)

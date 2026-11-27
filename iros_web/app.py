@@ -36,8 +36,8 @@ def create_app(test_config=None):
     if os.getenv("IROS_TRUST_PROXY") == "1":
         # The container's Flask port is private. NGINX supplies this header.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
-    for key in ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MERCHANT_ID', 'PAYPAL_SELLER_UID',
-                'PAYPAL_WEBHOOK_ID', 'PAYMENT_PUBLIC_URL'):
+    for key in ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET',
+                'PAYPAL_PARTNER_MERCHANT_ID', 'PAYPAL_PARTNER_BN_CODE', 'PAYPAL_WEBHOOK_ID', 'PAYMENT_PUBLIC_URL'):
         app.config.setdefault(key, os.getenv(key, ''))
     OSBI(app)
     app.jinja_env.globals['t'] = translate

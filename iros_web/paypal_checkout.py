@@ -3,6 +3,7 @@
 import json
 import re
 import time
+from base64 import urlsafe_b64encode
 from threading import Lock
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid5
@@ -25,16 +26,18 @@ def request_id(order_id, operation):
     return str(uuid5(NAMESPACE_URL, f'iros-payments:{order_id}:{operation}'))
 
 
-def approval_link(order):
+def approval_link(order, relations=('payer-action', 'approve')):
     for link in order.get('links', []):
-        if link.get('rel') not in ('payer-action', 'approve') or link.get('method') != 'GET':
+        if link.get('rel') not in relations or link.get('method') != 'GET':
             continue
         url = link.get('href', '')
         try:
             parsed = urlsplit(url)
         except (TypeError, ValueError, AttributeError):
             continue
-        if parsed.scheme == 'https' and parsed.netloc in ('www.sandbox.paypal.com', 'sandbox.paypal.com'):
+        hosts = ('www.sandbox.paypal.com', 'sandbox.paypal.com')
+        referral = link.get('rel') == 'action_url' and parsed.netloc == 'api-m.sandbox.paypal.com' and parsed.path.startswith('/bizsignup/')
+        if parsed.scheme == 'https' and (parsed.netloc in hosts or referral):
             return url
     raise PaymentError('PayPal no devolvió un enlace de aprobación válido.', 502)
 
@@ -61,6 +64,11 @@ class PayPalCheckout:
             reference = response.headers.get('PayPal-Debug-Id', '')
             reference = reference if re.fullmatch(r'[A-Za-z0-9_-]{1,64}', reference) else None
             self.app.logger.warning('PayPal request failed: status=%s reference=%s', response.status_code, reference)
+            if response.status_code == 403 and path == '/v3/vault/setup-tokens' and isinstance(result, dict):
+                details = result.get('details')
+                if isinstance(details, list) and any(isinstance(detail, dict)
+                        and detail.get('issue') == 'NOT_ENABLED_TO_VAULT_PAYMENT_SOURCE' for detail in details):
+                    raise PaymentError('PayPal Sandbox aún no habilitó Wallet Vault para IROS.', 503, reference)
             raise PaymentError('PayPal no pudo completar la operación. Intenta nuevamente.', 502, reference)
         return result
 
@@ -77,8 +85,17 @@ class PayPalCheckout:
             self.token, self.expires = token, time.monotonic() + max(0, duration - 30)
             return self.token
 
-    def request(self, method, path, payload=None, *, key=None, raw=None):
+    def request(self, method, path, payload=None, *, key=None, raw=None, merchant=None, metadata=None):
         headers = {'Authorization': 'Bearer ' + self._access_token(), 'Accept': 'application/json'}
+        if self.app.config.get('PAYPAL_PARTNER_BN_CODE'):
+            headers['PayPal-Partner-Attribution-Id'] = self.app.config['PAYPAL_PARTNER_BN_CODE']
+        if merchant:
+            def encode(value):
+                return urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).decode().rstrip('=')
+            claims = {'iss': self.app.config['PAYPAL_CLIENT_ID'], 'payer_id': merchant}
+            headers['PayPal-Auth-Assertion'] = f"{encode({'alg': 'none'})}.{encode(claims)}."
+        if metadata:
+            headers['PayPal-Client-Metadata-Id'] = metadata
         if key:
             headers.update({'PayPal-Request-Id': key, 'Prefer': 'return=representation'})
         if raw is not None:

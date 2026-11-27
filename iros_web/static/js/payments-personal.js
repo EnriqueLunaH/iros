@@ -8,6 +8,7 @@ import { createRoniToast } from './roni-toast.js';
 import jsQR from 'jsqr';
 import { paymentLink } from './payment-link.mjs';
 import { initSignInVideo } from './signin-video.mjs';
+import { collectCheckoutMetadata } from './paypal-risk.mjs';
 
 const $ = selector => document.querySelector(selector);
 const toast = createRoniToast($('#payment-toast'), $('#payment-toast-message'), $('#payment-toast-close'));
@@ -16,20 +17,26 @@ let section = main.dataset.personalSection;
 const orderId = main.dataset.paymentOrder;
 const access = $('#personal-access');
 const workspace = $('#personal-dashboard');
-let returningFromPayPal = orderId && new URLSearchParams(location.search).get('checkout') === 'approved';
-let checkedReturn = false;
-if (orderId && new URLSearchParams(location.search).get('checkout') === 'cancelled') {
-  history.replaceState(null, '', location.pathname);
+const params = new URLSearchParams(location.search);
+let walletReturn = params.get('wallet_link');
+if (walletReturn) {
+  if (params.get('cancelled') === '1') walletReturn = null;
+  const query = walletReturn ? '?wallet_link=' + encodeURIComponent(walletReturn) : '';
+  history.replaceState(null, '', location.pathname + query);
 }
 let auth, account = null, timer, stream, frame, lastPaid = false, refreshing = false, cameraGeneration = 0;
 let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
-let checkoutInFlight = false, orderAction;
+let checkoutInFlight = false, orderAction, orderNeedsWallet = false;
+let walletBusy = false, walletCanLink = false, walletLinked = false;
 let historySnapshot;
 const loginButton = $('#buyer-login');
 const logoutButton = $('#buyer-logout');
 const payButton = $('#payment-pay');
 const checkoutStatus = $('#payment-checkout-status');
+const orderWalletLink = $('#order-wallet-link');
+const walletLink = $('#paypal-wallet-link');
+const walletStatus = $('#paypal-wallet-status');
 const status = $('#payment-status');
 const orderStatus = $('#payment-order-status');
 const scanStatus = $('#scan-status');
@@ -65,7 +72,68 @@ async function readPayment(path) {
 
 function updatePaymentControls() {
   if (payButton) payButton.disabled = checkoutInFlight || !orderAction;
+  if (orderWalletLink) {
+    orderWalletLink.hidden = !orderNeedsWallet;
+    orderWalletLink.disabled = walletBusy;
+  }
+  for (const button of [walletLink, orderWalletLink]) {
+    if (button) button.textContent = walletReturn ? t('Verificar vínculo de PayPal') : t('Vincular PayPal Personal');
+  }
+  if (walletLink) {
+    walletLink.hidden = walletLinked;
+    walletLink.disabled = walletBusy || (!walletCanLink && !walletReturn);
+  }
 }
+
+async function loadWallet(version) {
+  if (!walletStatus || section !== 'payment-methods') return;
+  try {
+    const result = await readPayment('/wallet');
+    if (version !== sessionVersion) return;
+    walletCanLink = result.canLink;
+    walletLinked = result.linked;
+    if (!walletBusy && !walletReturn) walletStatus.textContent = walletLinked
+      ? t('Tu Wallet de PayPal está vinculada.')
+      : walletCanLink ? t('Tu Wallet de PayPal aún no está vinculada.') : t('PayPal Sandbox aún no está disponible.');
+  } catch (exception) {
+    if (version === sessionVersion) walletStatus.textContent = exception.message;
+  } finally {
+    if (version === sessionVersion) updatePaymentControls();
+  }
+}
+
+async function linkWallet() {
+  if (!account || walletBusy) return;
+  const version = sessionVersion;
+  const feedback = checkoutStatus || walletStatus;
+  walletBusy = true;
+  updatePaymentControls();
+  feedback.textContent = t('Verificando vínculo de PayPal…');
+  try {
+    if (!walletReturn) {
+      const result = await paymentRequest('/wallet/link', { orderId: orderId || null });
+      if (version === sessionVersion) location.assign(result.url);
+      return;
+    }
+    await paymentRequest('/wallet/complete', { state: walletReturn });
+    if (version !== sessionVersion) return;
+    walletReturn = null;
+    walletLinked = true;
+    history.replaceState(null, '', location.pathname);
+    feedback.textContent = t('Tu Wallet de PayPal está vinculada.');
+    if (orderId) await refreshOrder(version);
+  } catch (exception) {
+    if (version === sessionVersion) feedback.textContent = exception.message;
+  } finally {
+    if (version === sessionVersion) {
+      walletBusy = false;
+      updatePaymentControls();
+    }
+  }
+}
+
+walletLink?.addEventListener('click', linkWallet);
+orderWalletLink?.addEventListener('click', linkWallet);
 
 async function refreshOrder(version) {
   try {
@@ -80,29 +148,33 @@ async function refreshOrder(version) {
       $('#payment-items').append(item);
     }
     $('#payment-total').textContent = paymentMoney(order.total);
-    const pending = order.status === 'processing' || (order.status === 'checkout' && returningFromPayPal);
-    orderAction = pending ? 'capture' : ['open', 'checkout'].includes(order.status) ? 'checkout' : undefined;
+    const mayPay = ['open', 'checkout'].includes(order.status);
+    const pending = order.status === 'processing';
+    orderNeedsWallet = mayPay && !order.walletLinked;
+    orderAction = pending ? 'capture' : mayPay && order.walletLinked ? 'checkout' : undefined;
+    // Start device data collection while the buyer reviews the order.
+    if (orderAction === 'checkout') void collectCheckoutMetadata().catch(() => {});
     updatePaymentControls();
     payButton.textContent = order.status === 'paid' ? t('Pago confirmado') :
-      pending ? t('Verificar pago en PayPal') : t('Continuar con PayPal');
-    if (!orderAction) checkoutStatus.textContent = '';
+      pending ? t('Verificar pago en PayPal') : t('Pagar con PayPal');
+    if (!mayPay && !orderAction) checkoutStatus.textContent = '';
     const messages = {
       paid: t('PayPal confirmó el pago.'),
       processing: t('PayPal está procesando tu pago de prueba.'),
       failed: t('PayPal no completó el pago. Pide un nuevo QR al tendero.'),
+      verification_required: t('PayPal pidió una verificación adicional. El pago sigue sin completarse.'),
       expired: t('La orden expiró. Pide un nuevo QR al tendero.'),
       cancelled: t('La orden fue cancelada. Pide un nuevo QR al tendero.'),
     };
-    const message = messages[order.status] || t('Revisa los productos antes de continuar con PayPal.');
+    const message = messages[order.status] || (orderNeedsWallet
+      ? t('Vincula tu cuenta de PayPal antes de pagar.')
+      : t('Revisa los productos y confirma el pago en IROS.'));
     if (orderStatus.textContent !== message) orderStatus.textContent = message;
     if (order.status === 'paid' && !lastPaid) { lastPaid = true; toast(t('¡Pago confirmado! Tu compra quedó registrada.')); }
-    if (returningFromPayPal && !checkedReturn && pending) {
-      checkedReturn = true;
-      void submitOrder('capture');
-    }
   } catch (exception) {
     if (version !== sessionVersion) return;
     orderAction = undefined;
+    orderNeedsWallet = false;
     updatePaymentControls();
     if (orderStatus.textContent !== exception.message) orderStatus.textContent = exception.message;
   }
@@ -153,6 +225,7 @@ async function refresh() {
 function syncSectionRequests() {
   clearInterval(timer);
   if (!account) return;
+  if (section === 'payment-methods' && !walletReturn) void loadWallet(sessionVersion);
   if (orderId || section === 'overview' || section === 'purchases') {
     void refresh();
     timer = setInterval(refresh, 3000);
@@ -197,26 +270,22 @@ async function submitOrder(action) {
   checkoutInFlight = true;
   updatePaymentControls();
   checkoutStatus.textContent = action === 'capture'
-    ? t('Verificando el pago con PayPal…') : t('Abriendo PayPal Sandbox…');
-  let redirecting = false;
+    ? t('Verificando el pago con PayPal…') : t('Procesando tu pago con PayPal…');
   try {
-    const result = await paymentRequest('/orders/' + encodeURIComponent(orderId) + '/' + action, {});
-    if (version !== sessionVersion) return;
+    let body = {};
     if (action === 'checkout') {
-      location.assign(result.url);
-      redirecting = true;
-      return;
+      try { body = { clientMetadataId: await collectCheckoutMetadata() }; }
+      catch { throw new Error(t('No se pudo preparar la verificación del pago con PayPal.')); }
     }
-    if (returningFromPayPal) {
-      returningFromPayPal = false;
-      history.replaceState(null, '', location.pathname);
-    }
+    if (version !== sessionVersion) return;
+    await paymentRequest('/orders/' + encodeURIComponent(orderId) + '/' + action, body);
+    if (version !== sessionVersion) return;
     checkoutStatus.textContent = '';
     await refreshOrder(version);
   } catch (exception) {
     if (version === sessionVersion) checkoutStatus.textContent = exception.message;
   } finally {
-    if (version === sessionVersion && !redirecting) {
+    if (version === sessionVersion) {
       checkoutInFlight = false;
       updatePaymentControls();
     }
@@ -293,8 +362,9 @@ getFirebaseContext().then(({ app }) => {
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     refreshing = false;
     historySnapshot = undefined;
-    checkoutInFlight = checkedReturn = false;
+    checkoutInFlight = orderNeedsWallet = walletBusy = walletLinked = walletCanLink = false;
     orderAction = undefined;
+    if (walletStatus) walletStatus.textContent = '';
     updatePaymentControls();
     if (orderId) {
       checkoutStatus.textContent = '';
@@ -330,6 +400,7 @@ getFirebaseContext().then(({ app }) => {
       focusWorkspace = false;
       ($('#personal-page-title') || $('[data-route-path]:not([hidden]) h1')).focus();
     }
+    if (walletReturn) void linkWallet();
     syncSectionRequests();
   });
 }).catch(error);

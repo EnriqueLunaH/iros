@@ -5,6 +5,7 @@
   <h2 id="buyer-payment-title" class="d-flex ai-center gap-md fs-2xl m-0 mb-md">
     <span class="d-inline-flex p-sm tone-pink border-2 border-solid border-subtle rounded-lg">{{ icon('card') }}</span>PayPal Sandbox
   </h2>
-  <p class="m-0 text-muted">{{ t('Elige tu forma de pago en PayPal Sandbox después de escanear el QR y revisar la orden.') }}</p>
-  <a data-spa-link href="{{ url_for('personal_section', section='scan') }}" class="d-inline-block mt-md text-main fw-600 {{ focus }}">{{ t('Pagar con QR') }}</a>
+  <p class="m-0 text-muted">{{ t('Vincula tu Wallet de PayPal Sandbox para pagar órdenes de IROS después de revisar y confirmar cada compra.') }}</p>
+  <p id="paypal-wallet-status" class="mt-md mb-sm" role="status"></p>
+  <button id="paypal-wallet-link" type="button" disabled class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Vincular PayPal Personal') }}</button>
 </section>

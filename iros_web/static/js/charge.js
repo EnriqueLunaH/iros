@@ -165,7 +165,7 @@ $('#charge-generate').addEventListener('click', async () => {
           clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'cart'; updatePulse(); render();
           $('#charge-status').textContent = t('¡Pago confirmado! La venta ya aparece en el historial.');
           window.irosPayments.confirmPayment(current);
-        } else if (result.status === 'failed') {
+        } else if (['failed', 'verification_required'].includes(result.status)) {
           returnToCart(); window.irosPayments.showFeedback(t('PayPal no completó el pago. Genera un nuevo QR.'));
         } else if (['expired', 'cancelled'].includes(result.status)) {
           returnToCart(); window.irosPayments.showFeedback(t('La orden expiró o fue cancelada. Genera un nuevo QR.'));

@@ -2,7 +2,7 @@
 
 ## 2026-11-27 — PayPal Sandbox QR payments
 
-- Create and capture PayPal orders from the Flask server. A configured Firebase Business UID owns the sandbox merchant.
+- Connect each Business seller through PayPal Partner Referrals and let each Personal buyer authorize a Sandbox Wallet. Buyers confirm QR payments in IROS, and Flask creates and captures the PayPal order for the linked seller.
 - Verify buyer approval, merchant, order reference, currency and amount before recording the same purchase in both histories.
 - Keep QR scanning, server-side catalog pricing, cancellation before checkout, and payment event verification.
 
