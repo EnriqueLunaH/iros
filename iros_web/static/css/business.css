@@ -18,6 +18,14 @@
 :where([data-color-scheme='dark']) .seller-topbar {background-color:#201e1a;}
 .roni-composer {max-width:700px;}
 .seller-command {box-shadow:5px 5px 0 var(--iros-shadow);}
+.roni-send-spinner {
+ display:none;position:absolute;inset:0;margin:auto;width:1em;height:1em;box-sizing:border-box;
+ border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;
+}
+#roni-command-send[aria-busy='true'] .roni-send-label {visibility:hidden;}
+#roni-command-send[aria-busy='true'] .roni-send-spinner {display:block;animation:roni-spin .7s linear infinite;}
+@keyframes roni-spin {to {transform:rotate(1turn);}}
+@media(prefers-reduced-motion:reduce) {#roni-command-send[aria-busy='true'] .roni-send-spinner {animation:none;}}
 .seller-store-topbar {gap:.75rem;}
 .seller-store-topbar .seller-command {box-shadow:3px 3px 0 var(--iros-shadow);}
 .seller-content {max-width:1424px;}

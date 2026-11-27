@@ -81,6 +81,9 @@ test('Business navigation keeps the mounted voice controls and drafts across sec
   assert.equal(page.click('/business/settings#roni-settings'), true);
   assert.equal(page.location.hash, '#roni-settings');
   assert.equal(page.focus.id, 'roni-settings');
+  command.focus();
+  assert.equal(page.click('/business/settings#roni-settings'), true);
+  assert.equal(page.focus.id, 'roni-settings');
   page.traverse('/business/my-store');
   page.traverse('/business/settings#roni-settings');
 

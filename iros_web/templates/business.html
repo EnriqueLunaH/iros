@@ -47,7 +47,7 @@
     <p id="sidebar-account-email" dir="ltr" hidden class="m-0 mt-xs fs-xs text-muted"></p>
    </div>
   </div>
-  <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="{{ t('Roni: conectar') }}" aria-pressed="false" aria-describedby="roni-mic-status roni-output-status roni-voice-privacy" class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
+  <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="{{ t('Roni: conectar') }}" aria-pressed="false" aria-describedby="roni-mic-status roni-output-status" class="m-lg p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
    <span class="business-mono d-block fs-sm">RONI</span>
    <span id="roni-sidebar-status" hidden class="d-block fs-3xl fw-600 lh-1-25"></span>
    <span class="d-block w-4 h-4 mt-lg mb-lg" aria-hidden="true">
@@ -56,7 +56,6 @@
    </span>
    <span id="roni-output-status" class="d-block fs-sm">{{ t('Roni en silencio.') }}</span>
    <span id="roni-mic-status" class="d-block fs-sm">{{ t('El micrófono está apagado.') }}</span>
-   <span id="roni-voice-privacy" class="d-block fs-xs">{{ t('La voz se procesa en la nube.') }}</span>
    <span id="roni-voice-action" class="d-block mt-sm fs-sm fw-600">{{ t('Toca para conectar') }}</span>
   </button>
   <p data-sidebar-authenticated hidden class="mx-lg mt-0 mb-lg fs-xs text-muted">{{ t('Animación') }} <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">{{ t('Bar Loader de Lemon Studio · IconScout') }}</a></p>
@@ -77,15 +76,21 @@
   </div>
   <div class="roni-composer {{ 'w-p100 md-w-auto' if section != 'store' }} mx-auto fg-1 min-w-0">
    <form id="roni-command-form" class="seller-command d-flex ai-center gap-md reference-border border-solid border-subtle rounded-xl bg-white px-lg py-md">
-    {{ icon('spark', 'w-1-5 h-1-5') }}
+    <span id="roni-connection" class="d-block w-1-5 h-1-5 fsh-0">
+     <span data-connection="online" hidden>{{ icon('wifi', 'w-1-5 h-1-5') }}</span>
+     <span data-connection="offline" hidden>{{ icon('wifi-off', 'w-1-5 h-1-5') }}</span>
+     <span id="roni-connection-label" class="sr-only" role="status"></span>
+    </span>
     <label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Roni') }}</label>
-    <input id="roni-command" aria-describedby="roni-mode-summary" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="{{ t('Escribe a Roni') }}" maxlength="500">
-    <button id="roni-command-send" type="submit" disabled class="px-sm py-xs rounded-lg border-2 border-solid border-subtle {{ 'bg-surface' if section == 'store' else 'tone-lime' }} text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}</button>
+    <input id="roni-command" aria-describedby="roni-connection-label" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base fw-600 outline-none" placeholder="{{ t('Escribe a Roni') }}" maxlength="500">
+    <button id="roni-command-send" type="submit" disabled aria-label="{{ t('Enviar') }}" class="position-relative px-sm py-xs rounded-lg border-2 border-solid border-subtle {{ 'bg-surface' if section == 'store' else 'tone-lime' }} text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">
+     <span class="roni-send-label">{{ t('Enviar') }}</span>
+     <span class="roni-send-spinner" aria-hidden="true"></span>
+    </button>
     <kbd class="d-none lg-d-block business-mono border-2 border-solid border-subtle rounded-lg px-xs fs-sm bg-surface">⌘K</kbd>
    </form>
-   <div class="d-flex fwx-wrap ai-center jc-between gap-sm mt-sm px-xs fs-xs text-muted">
-    <span id="roni-mode-summary" role="status"></span>
-    <a href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="text-main underline-offset-4 {{ focus }}">{{ t('Ajustes de Roni') }}</a>
+   <div class="d-flex jc-end mt-sm">
+    <a href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="px-xs fs-sm fw-600 text-main underline-offset-4 {{ focus }}">{{ t('Procesamiento de texto') }} <span aria-hidden="true">·</span> <span id="roni-current-mode">{{ t('Automático') }}</span></a>
    </div>
   </div>
  </header>
@@ -97,10 +102,10 @@
  {% if key == 'overview' %}
  {% include '_business_overview.html' %}
  {% elif key == 'store' %}{% include '_business_store.html' %}
- {% elif key == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('EN VIVO') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
+ {% elif key == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('STRIPE CONNECT · MODO DE PRUEBA') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas de prueba confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
  {% elif key == 'settings' %}{% include '_business_settings.html' %}
  {% elif key == 'charge' %}{% include '_business_charge.html' %}
- {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[key] }}</h2><p class="m-0 mt-lg">{{ t('Esta sección se conectará en la siguiente etapa.') }}</p></section>{% endif %}
+ {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[key] }}</h2><p class="m-0 mt-lg">{{ t('Los controles de privacidad están en desarrollo.') }}</p></section>{% endif %}
  </div>
  {% endfor %}
  </div></div>

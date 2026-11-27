@@ -6,21 +6,24 @@ const fields = { name: t('Nombre'), newName: t('Nuevo nombre'), sku: 'SKU', cate
 const actions = { create: t('Crear producto'), read: t('Consultar producto'), update: t('Editar producto'), delete: t('Eliminar producto'), clarify: t('Necesito más información') };
 const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
 const modeKey = 'iros.roni.text-mode';
-const modeLabels = {
-  auto: t('Automático · Puede usar la nube'),
-  local: t('Solo local · En este dispositivo'),
-  cloud: t('Solo nube · Envía texto a Google'),
-};
+const modes = { auto: t('Automático'), local: t('Solo local'), cloud: t('Solo nube') };
+const connectivityUrl = 'https://connectivitycheck.gstatic.com/generate_204';
 
 export function initNano({ showFeedback, catalog }) {
   const prepare = document.querySelector('#nano-prepare');
   const mode = document.querySelector('#nano-mode');
+  const currentMode = document.querySelector('#roni-current-mode');
   const status = document.querySelector('#nano-status');
   const source = document.querySelector('#nano-source');
   const resultPanel = document.querySelector('#nano-result');
   const send = document.querySelector('#roni-command-send');
   const form = document.querySelector('#roni-command-form');
-  const summary = document.querySelector('#roni-mode-summary');
+  const connection = document.querySelector('#roni-connection');
+  const onlineIcon = connection.querySelector('[data-connection="online"]');
+  const offlineIcon = connection.querySelector('[data-connection="offline"]');
+  const connectionLabel = document.querySelector('#roni-connection-label');
+  let internetReachable;
+  let connectionProbe;
   let selection = 'auto';
   let checking = true;
   let busy = false;
@@ -31,10 +34,22 @@ export function initNano({ showFeedback, catalog }) {
     if (account !== event.detail.uid) { account = event.detail.uid; generation++; resultPanel.hidden = true; source.textContent = ''; }
   });
 
+  const online = () => navigator.onLine !== false;
+
   function updateControls() {
-    const offline = navigator.onLine === false;
-    summary.textContent = [modeLabels[selection], offline && t('Sin conexión'), interpreting && t('Interpretando…')].filter(Boolean).join(' · ');
+    const offline = !online();
+    const unverified = !offline && internetReachable === false;
+    onlineIcon.hidden = offline || unverified;
+    offlineIcon.hidden = !offline && !unverified;
+    const label = offline ? t('Sin conexión') : unverified ? t('Conexión a internet sin verificar') : t('Con conexión');
+    if (connectionLabel.textContent !== label) {
+      connectionLabel.textContent = label;
+      connection.title = label;
+    }
     send.disabled = busy;
+    send.setAttribute('aria-busy', String(interpreting));
+    send.setAttribute('aria-label', interpreting ? t('Interpretando…') : t('Enviar'));
+    if (currentMode.textContent !== modes[selection]) currentMode.textContent = modes[selection];
     if (!mode) return;
     mode.value = selection;
     mode.disabled = busy;
@@ -44,21 +59,53 @@ export function initNano({ showFeedback, catalog }) {
   function restoreMode() {
     try {
       const saved = window.localStorage.getItem(modeKey);
-      selection = Object.hasOwn(modeLabels, saved) ? saved : 'auto';
+      selection = Object.hasOwn(modes, saved) ? saved : 'auto';
     } catch { /* Keep the current mode when browser storage is inaccessible. */ }
     updateControls();
   }
+
+  async function checkConnection() {
+    if (document.hidden || navigator.onLine === false || connectionProbe) return;
+    const probe = new AbortController();
+    connectionProbe = probe;
+    try {
+      const response = await fetch(connectivityUrl, {
+        mode: 'no-cors', cache: 'no-store', credentials: 'omit', redirect: 'error',
+        referrerPolicy: 'no-referrer', signal: AbortSignal.any([probe.signal, AbortSignal.timeout(2000)]),
+      });
+      if (!probe.signal.aborted) internetReachable = response.type === 'opaque' || response.status === 204;
+    } catch {
+      if (!probe.signal.aborted) internetReachable = false;
+    } finally {
+      if (connectionProbe === probe) {
+        connectionProbe = undefined;
+        updateControls();
+      }
+    }
+  }
+
   restoreMode();
   window.addEventListener('storage', event => {
     if (event.key === modeKey || event.key === null) restoreMode();
   });
   window.addEventListener('pageshow', event => { if (event.persisted) restoreMode(); });
-  window.addEventListener('online', updateControls);
-  window.addEventListener('offline', updateControls);
+  window.addEventListener('online', () => {
+    internetReachable = undefined;
+    updateControls();
+    void checkConnection();
+  });
+  window.addEventListener('offline', () => {
+    connectionProbe?.abort();
+    connectionProbe = undefined;
+    updateControls();
+  });
+  document.addEventListener('visibilitychange', checkConnection);
+  setInterval(checkConnection, 4000);
+  void checkConnection();
   mode?.addEventListener('change', () => {
+    selection = mode.value;
     try {
-      window.localStorage.setItem(modeKey, mode.value);
-      selection = mode.value;
+      window.localStorage.setItem(modeKey, selection);
     } catch {
       showFeedback(t('El navegador no permitió guardar el modo de procesamiento.'));
     }
@@ -66,7 +113,7 @@ export function initNano({ showFeedback, catalog }) {
   });
 
   function getInterpreter() {
-    modelTask ||= getFirebaseContext().then(({ ai, config }) => hybridInterpreter(ai, config.textModel))
+    modelTask ||= getFirebaseContext().then(({ ai, config }) => hybridInterpreter(ai, config.textModel, { online }))
       .catch(error => { modelTask = undefined; throw error; });
     return modelTask;
   }

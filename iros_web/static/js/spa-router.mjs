@@ -9,7 +9,7 @@ let frame;
 
 function show(url) {
   const panel = routes.get(url.pathname);
-  if (!panel || url.href === currentURL) return;
+  if (!panel || (url.href === currentURL && !url.hash)) return;
   currentURL = url.href;
   const previous = active;
   const changed = panel !== previous;

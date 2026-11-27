@@ -5,12 +5,14 @@ import { getAI, GoogleAIBackend, InferenceSource } from '@firebase/ai';
 import { hybridInterpreter } from '../static/js/hybrid-inference.mjs';
 
 const proposal = { action:'create',product:{name:'Americano',price:45,stock:20},message:'Propuesta' };
-async function fixture(run, {available='available', offline=false, createFails=false}={}) {
+const demoCommand = 'Create a product named Americano, priced at 45 MXN, with 20 units in stock.';
+async function fixture(run, {available='available', offline=false, createFails=false, modelProposal=proposal}={}) {
   const original = {fetch:globalThis.fetch, LanguageModel:globalThis.LanguageModel};
   let requests=0, prompts=0;
-  globalThis.LanguageModel={availability:async()=>available,create:async()=>{
+  if (available === null) delete globalThis.LanguageModel;
+  else globalThis.LanguageModel={availability:async()=>available,create:async()=>{
     if(createFails)throw Error('device failed');
-    return {prompt:async()=>{prompts++;return JSON.stringify(proposal);},destroy(){}};
+    return {prompt:async()=>{prompts++;return JSON.stringify(modelProposal);},destroy(){}};
   }};
   globalThis.fetch=async url=>{
     requests++; if(offline)throw Error('Network disabled');
@@ -26,15 +28,31 @@ async function fixture(run, {available='available', offline=false, createFails=f
 
 test('real Firebase SDK produces a local proposal with network disabled',async()=>{
   await fixture(async(engine,counts)=>{
-    const result=await engine.interpret('Crea un americano a 45 pesos con 20 unidades','local');
-    assert.equal(result.source,InferenceSource.ON_DEVICE);assert.equal(result.proposal.product.stock,20);
+    const result=await engine.interpret(demoCommand,'local');
+    assert.equal(result.source,InferenceSource.ON_DEVICE);
+    assert.deepEqual(result.proposal.product, proposal.product);
     assert.deepEqual(counts(),{requests:0,prompts:1});
   },{offline:true});
 });
-test('automatic mode uses SDK cloud fallback only when Nano is unavailable',async()=>{
-  await fixture(async(engine,counts)=>{const result=await engine.interpret('Crea un café a 45 pesos con 20 unidades','auto');
-    assert.equal(result.source,InferenceSource.IN_CLOUD);assert.deepEqual(counts(),{requests:1,prompts:0});
-  },{available:'unavailable'});
+test('offline creation recovers the explicit Coca-Cola price and stock when Nano omits them', async () => {
+  const name = 'Refresco de Coca-Cola de un litro';
+  const modelProposal = { action: 'create', product: { name }, message: 'Propuesta' };
+  await fixture(async (engine, counts) => {
+    const instruction = 'agrega cuatro refrescos de un litro de cocacola, el precio es de 20 PESOS y hay 10 en existencía';
+    const result = await engine.interpret(instruction, 'auto');
+    assert.equal(result.source, InferenceSource.ON_DEVICE);
+    assert.deepEqual(result.proposal.product, { name, price: 20, stock: 10 });
+    assert.deepEqual(result.proposal.missing, []);
+    assert.deepEqual(counts(), { requests: 0, prompts: 1 });
+  }, { offline: true, modelProposal });
+});
+test('automatic mode uses SDK cloud fallback with Nano unavailable or the Prompt API absent', async () => {
+  for (const available of ['unavailable', null]) await fixture(async (engine, counts) => {
+    const result = await engine.interpret(demoCommand, 'auto');
+    assert.equal(result.source, InferenceSource.IN_CLOUD);
+    assert.deepEqual(result.proposal.product, proposal.product);
+    assert.deepEqual(counts(), { requests: 1, prompts: 0 });
+  }, { available });
 });
 test('automatic mode prefers Nano and stays local offline',async()=>{
   for(const offline of [false,true])await fixture(async(engine,counts)=>{

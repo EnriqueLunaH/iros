@@ -14,7 +14,7 @@
 {% block title %}{{ t('IROS — Tu tienda. Un QR. Y listo.') }}{% endblock %}
 {% block body_class %}landing-app m-0 bg-base text-main lh-1-5{% endblock %}
 {% block head %}
-<meta name="description" content="{{ t('Prepara la venta con Roni, comparte un QR y revisa tu compra en IROS. Prueba el recorrido sin registro ni cargos.') }}">
+<meta name="description" content="{{ t('Gestiona tu catálogo con Roni y recorre un cobro de prueba por QR en IROS.') }}">
 <meta property="og:title" content="{{ t('IROS — Tu tienda. Un QR. Y listo.') }}">
 <meta property="og:description" content="{{ t('Una nueva conexión entre tu negocio y tus compras. Explora la demo de IROS sin registro ni cargos reales.') }}">
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
@@ -65,7 +65,7 @@
       <div class="min-w-0 py-sm lg-py-xl">
         <p class="business-mono m-0 mb-lg d-inline-block px-md py-xs tone-pink border-2 border-solid border-subtle rounded-full fs-xs text-uppercase">{{ t('Comercio local, conectado') }}</p>
         <h1 id="hero-title" class="m-0 fs-5xl sm-fs-7xl fw-800 lh-1 tracking-tighter"><span data-hero-line class="d-block">{{ t('Tu tienda.') }}</span><span data-hero-line class="d-block"><span id="hero-qr-title" class="motion-highlight d-inline-block tone-lime px-xs">{{ t('Un QR.') }}</span> <span class="whitespace-nowrap">{{ t('Y listo.') }}</span></span></h1>
-        <p class="m-0 mt-lg max-w-md fs-lg sm-fs-xl">{{ t('Prepara la venta con Roni y comparte un QR. En IROS, tu cliente revisa la orden y autoriza el pago.') }}</p>
+        <p class="m-0 mt-lg max-w-md fs-lg sm-fs-xl">{{ t('Actualiza tu catálogo con Roni y comparte órdenes por QR para probar los cobros con Stripe.') }}</p>
         <div class="d-flex fwx-wrap ai-center gap-md mt-xl">
           {{ action('#demo', t('Probar una compra'), true) }}
           <a href="#experiencia" class="d-inline-flex ai-center gap-xs py-sm fw-600 text-main underline-offset-4 {{ focus }}">{{ t('Cómo funciona') }}</a>
@@ -121,9 +121,9 @@
     </div>
     <ol class="list-none m-0 p-0 d-grid grid-cols-1 md-grid-cols-3 gap-lg">
       {% for color, glyph, title, content in [
-        ('tone-pink', 'spark', t('Prepara con Roni'), t('El vendedor reúne los productos con ayuda de su IA y revisa la orden antes de generar el QR.')),
+        ('tone-pink', 'spark', t('Prepara una orden'), t('El vendedor agrega productos del catálogo a una orden de prueba y la revisa antes de generar el QR.')),
         ('tone-blue', 'scan', t('Escanea y revisa'), t('El cliente abre el lector de IROS y comprueba el comercio, los productos y el total.')),
-        ('tone-lime', 'check', t('Autoriza tu compra'), t('Tras la confirmación del pago, ambos reciben el resultado y la compra queda en IROS.'))
+        ('tone-lime', 'check', t('Autoriza el pago de prueba'), t('Tras la confirmación de Stripe, la compra de prueba queda registrada en IROS.'))
       ] %}
       <li class="landing-action {{ surface }} {{ color }} p-lg sm-p-xl">
         <div class="d-flex ai-center jc-between gap-sm mb-lg">
@@ -216,18 +216,18 @@
   <section id="negocios" class="{{ shell }} py-3xl" aria-labelledby="business-title" data-scroll-heading>
     <div class="d-grid grid-cols-1 lg-grid-cols-2 gap-md lg-gap-2xl ai-end mb-xl">
       <div><p class="{{ eyebrow }}">IROS Business</p><h2 id="business-title" class="{{ section_title }}">{{ t('Tu tienda, en un solo lugar.') }}</h2></div>
-      <p class="m-0 max-w-md text-muted">{{ t('Gestiona catálogo, inventario y ventas. Roni te ayuda a preparar el trabajo y tú revisas los cambios.') }}</p>
+      <p class="m-0 max-w-md text-muted">{{ t('Gestiona tu catálogo e inventario, y consulta tus ventas de prueba. Roni propone cambios al catálogo para que tú los revises.') }}</p>
     </div>
     <div class="d-grid grid-cols-1 md-grid-cols-2 gap-xl">
       {% call card(class_name='landing-card ' ~ surface, attrs={'aria-labelledby':'store-info'}) %}
         <div class="d-inline-flex p-sm tone-yellow border-2 border-solid border-subtle rounded-lg">{{ icon('box') }}</div>
         <h3 id="store-info" class="m-0 mt-lg mb-sm fs-2xl fw-800">{{ t('Catálogo e inventario') }}</h3>
-        <p class="m-0 text-muted">{{ t('Consulta tu catálogo y actualiza tus productos. Crear una orden cobrable y confirmar el pago requiere conexión.') }}</p>
+        <p class="m-0 text-muted">{{ t('Consulta tu catálogo y actualiza tus productos. Crear una orden de prueba y confirmar el pago requiere conexión.') }}</p>
       {% endcall %}
       {% call card(class_name='landing-card ' ~ surface, attrs={'aria-labelledby':'sales-info'}) %}
         <div class="d-inline-flex p-sm tone-coral border-2 border-solid border-subtle rounded-lg">{{ icon('receipt') }}</div>
         <h3 id="sales-info" class="m-0 mt-lg mb-sm fs-2xl fw-800">{{ t('Cobros y ventas') }}</h3>
-        <p class="m-0 text-muted">{{ t('Prepara una orden desde el mostrador y consulta las ventas confirmadas en Business.') }}</p>
+        <p class="m-0 text-muted">{{ t('Prepara órdenes de prueba y consulta en Business las ventas confirmadas por Stripe en modo de prueba.') }}</p>
       {% endcall %}
     </div>
     <div class="mt-xl">{{ action(url_for('business_overview'), t('Entrar a Business'), false, 'north-east') }}</div>

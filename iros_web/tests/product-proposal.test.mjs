@@ -16,6 +16,37 @@ test('missing values stay missing instead of becoming fabricated defaults', () =
   assert.deepEqual(result.product, { name: 'Café americano' });
   assert.deepEqual(result.missing, ['price', 'stock']);
 });
+test('creation recovers a leading quantity when the instruction gives no separate stock', () => {
+  const name = 'Refresco Coca-Cola de un litro';
+  const result = parseProposal(response({ name }), 'Agrega cuatro refrescos de un litro de Coca-Cola, el precio es de 20 PESOS');
+  assert.deepEqual(result.product, { name, price: 20, stock: 4 });
+  assert.deepEqual(result.missing, []);
+});
+test('explicit stock wins over the quantity in the opening phrase', () => {
+  const name = 'Refresco Coca-Cola de un litro';
+  const result = parseProposal(response({ name, stock: 4 }), 'Agrega cuatro refrescos de un litro de Coca-Cola, el precio es de 20 PESOS y hay 10 en existencía');
+  assert.deepEqual(result.product, { name, price: 20, stock: 10 });
+});
+test('creation accepts a decimal price and explicit zero stock in English or Spanish', () => {
+  for (const instruction of ['Crea refresco, precio: 19,50 MXN, stock: 0', 'Create soda, price $19.50 and zero units in stock']) {
+    const result = parseProposal(response({ name: 'Soda' }), instruction);
+    assert.deepEqual(result.product, { name: 'Soda', price: 19.5, stock: 0 });
+  }
+});
+test('recovery leaves package size, conflicting amounts and invalid amounts unresolved', () => {
+  for (const instruction of [
+    'Agrega dos litros de jugo a 20 pesos',
+    'Crea jugo a 20 pesos, hay 10 en existencia o hay 12 en existencia',
+    'Crea jugo a 20 pesos, stock: 2,500',
+    'Crea jugo a 20 pesos, no hay 10 en existencia',
+  ]) {
+    const result = parseProposal(response({ name: 'Jugo' }), instruction);
+    assert.deepEqual(result.product, { name: 'Jugo', price: 20 });
+    assert.deepEqual(result.missing, ['stock']);
+  }
+  const disputed = parseProposal(response({ name: 'Jugo' }), 'Crea jugo, precio de 20 pesos o 25 pesos, hay 10 en stock');
+  assert.deepEqual(disputed.missing, ['price']);
+});
 test('zero stock and free products are valid explicit values', () => {
   assert.deepEqual(parseProposal(response({ name: 'Muestra', price: 0, stock: 0 })).missing, []);
 });
