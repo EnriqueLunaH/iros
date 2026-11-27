@@ -1,5 +1,5 @@
 import { t } from './i18n.mjs';
-// Server-priced orders and Stripe-confirmed payments use the authenticated catalog.
+// Server-priced orders and PayPal-confirmed payments use the authenticated catalog.
 let products = [];
 const cardContainer = document.querySelector('#charge-products');
 const chargePanel = cardContainer.closest('[data-route-path]');
@@ -16,6 +16,7 @@ let catalogFingerprint;
 let pulse;
 let activeOrder = null, activeOrderTotal = null, paymentTimer;
 let account = null, accountVersion = 0;
+let gatewayReady = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function updatePulse() {
@@ -40,9 +41,8 @@ function render() {
   $('#charge-cart').hidden = phase !== 'cart';
   $('#charge-gateway').hidden = !['gateway', 'connecting'].includes(phase);
   $('#charge-qr').hidden = phase !== 'qr';
-  $('#charge-generate').disabled = phase === 'connecting';
+  $('#charge-generate').disabled = !gatewayReady || phase === 'connecting';
   $('#charge-generate').textContent = phase === 'connecting' ? t('Conectando con la pasarela...') : t('Generar QR');
-  document.querySelectorAll('[name="charge-method"]').forEach(el => { el.disabled = phase === 'connecting'; });
   document.querySelectorAll('[data-charge-step]').forEach(el => {
     const current = phase === 'cart' ? 0 : phase === 'qr' ? 2 : 1;
     const step = Number(el.dataset.chargeStep);
@@ -134,7 +134,7 @@ $('#charge-cancel').addEventListener('click', async () => {
   }
 });
 $('#charge-generate').addEventListener('click', async () => {
-  if (phase !== 'gateway' || !count()) return;
+  if (!gatewayReady || phase !== 'gateway' || !count()) return;
   const version = accountVersion;
   phase = 'connecting'; render();
   $('#charge-status').textContent = t('Creando orden de pago con precios verificados.');
@@ -146,7 +146,7 @@ $('#charge-generate').addEventListener('click', async () => {
     activeOrder = order.id;
     activeOrderTotal = order.total;
     phase = 'qr';
-    $('#charge-method-label').textContent = t('IROS · STRIPE CONNECT · PRUEBA');
+    $('#charge-method-label').textContent = t('IROS · PAYPAL · PRUEBA');
     $('#charge-reference').textContent = t('Orden ') + order.id;
     $('#charge-qr-image').src = qr;
     $('#charge-payment-link').href = order.url;
@@ -165,6 +165,8 @@ $('#charge-generate').addEventListener('click', async () => {
           clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'cart'; updatePulse(); render();
           $('#charge-status').textContent = t('¡Pago confirmado! La venta ya aparece en el historial.');
           window.irosPayments.confirmPayment(current);
+        } else if (result.status === 'failed') {
+          returnToCart(); window.irosPayments.showFeedback(t('PayPal no completó el pago. Genera un nuevo QR.'));
         } else if (['expired', 'cancelled'].includes(result.status)) {
           returnToCart(); window.irosPayments.showFeedback(t('La orden expiró o fue cancelada. Genera un nuevo QR.'));
         }
@@ -206,6 +208,10 @@ function refreshCatalog(next) {
   render(); filterProducts();
   if (hadItems) $('#charge-status').textContent = t('El catálogo cambió. Revisa los productos y vuelve a preparar la orden.');
 }
+document.addEventListener('iros:payment-account', event => {
+  gatewayReady = event.detail.ready;
+  $('#charge-generate').disabled = !gatewayReady || phase === 'connecting';
+});
 document.addEventListener('iros:catalog', event => refreshCatalog(event.detail.ready ? event.detail.products.filter(p => !p._pending) : []));
 document.addEventListener('iros:auth', event => {
   if (event.detail.uid === account) return;

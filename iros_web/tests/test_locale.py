@@ -24,9 +24,8 @@ class LocaleTests(unittest.TestCase):
             '/personal': ('Resumen de compras', 'Purchase summary'),
             '/personal/scan': ('Abrir cámara', 'Open camera'),
             '/personal/purchases': ('Historial de pagos', 'Payment history'),
-            '/personal/payment-methods': ('Tarjeta de prueba', 'Test card'),
+            '/personal/payment-methods': ('Método de pago', 'Payment method'),
             '/personal/settings': ('Apariencia', 'Appearance'),
-            '/payments/connect/return': ('Conectar con Stripe', 'Connect to Stripe'),
         }
         response = self.client.post('/language', data={
             'language': 'en', 'next': '/business/settings#language-title',

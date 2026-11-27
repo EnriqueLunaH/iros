@@ -307,6 +307,8 @@ test('seller QR is a server order and only a confirmed server payment displays s
   ui.snapshot([coffee]);
   ui.document.querySelector('[data-add-product="0"]').click();
   ui.document.querySelector('#charge-continue').click();
+  assert.equal(ui.document.querySelector('#charge-generate').disabled, true);
+  ui.document.dispatchEvent(new ui.window.CustomEvent('iros:payment-account', { detail: { ready: true } }));
   ui.document.querySelector('#charge-generate').click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(ui.document.querySelector('#charge-qr').hidden, false);

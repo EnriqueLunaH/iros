@@ -15,7 +15,7 @@ const seller = {
 };
 
 async function businessAccess({ currentUser = null, exchangeStatus = [204], popupError } = {}) {
-  const { document } = parseHTML(`<main id="business-access" data-target="/business/settings?stripe_onboarding=refresh">
+  const { document } = parseHTML(`<main id="business-access" data-target="/business/settings?origin=qr">
     <div id="business-login-options" hidden><button id="business-login" disabled></button></div>
     <p id="business-login-status"></p></main>`);
   const auth = { currentUser, authStateReady: async () => {} };
@@ -24,7 +24,7 @@ async function businessAccess({ currentUser = null, exchangeStatus = [204], popu
   let popups = 0;
   vm.runInNewContext(source, {
     document, URL, googleSignInError, t: message => message, language: 'es',
-    location: { origin: 'https://iros.example', hash: '#stripe-payments', replace: url => destinations.push(url) },
+    location: { origin: 'https://iros.example', hash: '#paypal-payments', replace: url => destinations.push(url) },
     getFirebaseApp: async () => ({ app: {} }), getAuth: () => auth, GoogleAuthProvider: class {},
     async signInWithPopup() {
       popups++;
@@ -56,7 +56,7 @@ test('Business waits for the server session before resuming the requested page',
   await settle();
   assert.equal(access.popups, 1);
   assert.deepEqual(access.requests[0], { url: '/business/session', method: 'POST', auth: 'Bearer firebase-id-token' });
-  assert.deepEqual(access.destinations, ['https://iros.example/business/settings?stripe_onboarding=refresh#stripe-payments']);
+  assert.deepEqual(access.destinations, ['https://iros.example/business/settings?origin=qr#paypal-payments']);
 });
 
 test('Business automatically resumes an existing Google account', async () => {

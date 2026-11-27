@@ -1,8 +1,7 @@
 # Iros · landing
 
-Stripe Connect test payments, seller QR orders, customer scanning and confirmed
-sales/purchase histories are documented in [PAYMENTS.md](PAYMENTS.md). Server-only
-Stripe configuration is required; live keys are intentionally rejected.
+PayPal Sandbox payments, seller QR orders, customer scanning and confirmed
+sales and purchase histories are documented in [PAYMENTS.md](PAYMENTS.md).
 
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
@@ -16,9 +15,9 @@ connect your computer and phone to the same network. Create `iros_web/.env` from
 .\iros_web\scripts\start-docker.ps1 -TrustCertificate
 ```
 
-The terminal prints one URL for both devices and the Stripe Connect callback URI.
+The terminal prints the URL for both devices.
 Docker publishes HTTPS on the selected IPv4 address. IROS uses that origin for
-QR links, Stripe returns, and the **Personal** scanner. If your computer has
+QR links, PayPal returns, and the **Personal** scanner. If your computer has
 several interfaces, use `-LanAddress` with the Wi-Fi or Ethernet address shown by
 `ipconfig`. If the launcher cannot find a LAN interface, it prints a warning and
 serves the app at `https://localhost:8443/` for testing on that computer.
@@ -34,10 +33,7 @@ the private keys on the development computer.
 [Apple](https://support.apple.com/en-us/102390) ·
 [Browser camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
 
-See [PAYMENTS.md](PAYMENTS.md#test-the-stripe-sandbox-from-two-devices) to enable
-Firebase in both browsers and receive sandbox webhooks through Stripe CLI.
-The launcher reserves loopback port `5001` for webhook forwarding. Stop the
-native Flask server if it already uses that port.
+See [PAYMENTS.md](PAYMENTS.md#test-paypal-sandbox-from-two-devices) to configure PayPal and enable Firebase in both browsers.
 
 Rerun the launcher if the IP address changes. It issues a new certificate under
 the same CA. Existing QR links retain the previous IP. A DHCP reservation can
@@ -111,7 +107,7 @@ The UI distinguishes pending writes from cloud confirmation. Firestore's in-memo
 
 For deployments with multiple Flask workers or replicas, set the same random `IROS_SESSION_SECRET` on each instance. A local process generates a temporary signing key when this variable is empty.
 
-Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout now creates server-priced orders and QR links for Stripe Connect test payments. Signed, verified payment events populate seller and customer histories. A material catalog change clears an unsubmitted cart. Inventory reservation and Firestore stock deduction remain future backend work; this version requires manual inventory adjustments. See PAYMENTS.md for configuration and acceptance.
+Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout now creates server-priced orders and QR links for PayPal Sandbox. Verified captures populate seller and customer histories. A material catalog change clears an unsubmitted cart. Inventory reservation and Firestore stock deduction remain future backend work; this version requires manual inventory adjustments. See PAYMENTS.md for configuration and acceptance.
 
 Tests:
 
@@ -154,7 +150,7 @@ Tool reads run on a bounded worker so audio keeps flowing; cancelled calls are d
 
 ## Navigation and installation
 
-Business and Personal keep their interface and state in the same document as you navigate between sections. You can open or share section URLs directly and use the browser's Back and Forward buttons. Flask handles Business access, language changes, order URLs, and Stripe returns.
+Business and Personal keep their interface and state in the same document as you navigate between sections. You can open or share section URLs directly and use the browser's Back and Forward buttons. Flask handles Business access, language changes, order URLs, and PayPal returns.
 
 The IROS manifest lets you install the web app from a supported browser over HTTPS or on localhost. The installed app opens the IROS home page in a standalone window. The initial load requires a connection.
 
@@ -193,7 +189,7 @@ The official `@firebase/app`, `@firebase/app-check`, `@firebase/ai`, `@firebase/
 
 ## Límites del prototipo
 
-Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store uses the authenticated catalog, Sales lists confirmed test orders, and Personal provides the QR scanner, order summary and purchase history. Checkout uses Stripe Connect test direct charges after server configuration; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. Live Stripe keys are intentionally rejected; no real payments are processed.
+Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store uses the authenticated catalog, Sales lists confirmed test orders, and Personal provides the QR scanner, order summary and purchase history. Checkout uses the PayPal Sandbox merchant assigned to the seller in the server configuration; Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. The payment integration uses the PayPal Sandbox API.
 
 ## Dirección visual y referencias
 
@@ -251,6 +247,6 @@ Create a product named Americano, priced at 45 MXN, with 20 units in stock.
 
 1. In a compatible desktop Chrome, set up Nano while online. Select **On-device only**, disconnect the network with the signed-in Business tab open, and send the command. Show **On this device**, the product fields and the unapplied proposal. Reconnect, wait for the catalog to sync and click **Create product**. Show **CHANGE CONFIRMED**.
 2. In an online browser or profile where Roni reports Nano is unavailable, choose **Automatic** and send the same command. Use an empty demo catalog for this take. Show **In the cloud**, review the fields and click **Create product**. Show Firestore’s confirmation.
-3. Keep the public YouTube video under three minutes and use English narration or subtitles. Introduce Roni as a catalog assistant, then show the offline and cloud takes. If you show checkout, label it **Stripe Connect test mode** and mention that inventory adjustments are manual. See the [Devpost rules](https://firebasehybridaihackathon.devpost.com/rules) and [Stripe sandbox setup](PAYMENTS.md#test-the-stripe-sandbox-from-two-devices).
+3. Keep the public YouTube video under three minutes and use English narration or subtitles. Introduce Roni as a catalog assistant, then show the offline and cloud takes. If you show checkout, label it **PayPal Sandbox** and mention that inventory adjustments are manual. See the [Devpost rules](https://firebasehybridaihackathon.devpost.com/rules) and [PayPal Sandbox setup](PAYMENTS.md#test-paypal-sandbox-from-two-devices).
 
 Run `npm run test:hybrid`. The tests bundle the real browser SDK because the Node artifact does not provide Chrome inference, and substitute only LanguageModel/HTTP boundaries. They prove routing, strict-local network isolation, offline cases and the reported inference source; they do not prove an actual Nano model ran. DOM tests cover offline result rendering and stale account results, and catalog confirmation tests cover reconnection/fresh revisions. A separate live probe verifies automatic fallback with Firebase AI Logic/App Check using an unavailable Nano API; physical Chrome/Nano offline acceptance is recorded separately.

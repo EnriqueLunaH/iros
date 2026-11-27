@@ -6,11 +6,7 @@
   <h2 id="payment-title" class="m-0 fs-2xl fw-800">{{ t('Orden de prueba') }}</h2>
   <ul id="payment-items" class="list-none p-0"></ul>
   <p class="d-flex fwx-wrap jc-between gap-md fs-xl"><strong>{{ t('Total a pagar (MXN)') }}</strong><strong id="payment-total"></strong></p>
-  <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="personal-action w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Realizar el pago') }}</button>
+  <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="personal-action w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Continuar con PayPal') }}</button>
   <p id="payment-checkout-status" role="status" class="personal-feedback mb-0 text-main"></p>
-  <p id="payment-method-note" class="fs-sm text-muted"></p>
-  <div class="d-flex fwx-wrap gap-md">
-    <button id="payment-alternate" type="button" hidden class="personal-action px-md py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Pagar en Stripe Checkout') }}</button>
-    <button id="payment-card-setup" type="button" hidden class="personal-action px-md py-sm rounded-lg border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Vincular tarjeta de prueba') }}</button>
-  </div>
+  <p id="payment-method-note" class="fs-sm text-muted">{{ t('Usa una cuenta de comprador de PayPal Sandbox para este pago de prueba.') }}</p>
 </section>

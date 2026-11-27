@@ -28,8 +28,8 @@ export async function paymentRequest(path, body, signal) {
   if (getAuth(app).currentUser?.uid !== user.uid) throw new Error(t('La cuenta cambió.'));
   if (!response.ok) {
     const message = result.error || t('No se pudo completar la operación.');
-    const reference = result.stripeRequestId;
-    throw new Error(reference ? t('{0} Referencia de Stripe: {1}.', message, reference) : message);
+    const reference = result.paymentReference;
+    throw new Error(reference ? t('{0} Referencia de PayPal: {1}.', message, reference) : message);
   }
   return result;
 }
@@ -59,23 +59,20 @@ export function initBusinessPayments({ showFeedback }) {
     notified.add(id); showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
   };
   window.irosPayments = { request: paymentRequest, qr: url => QRCode.toDataURL(url, { width: 300, margin: 3, errorCorrectionLevel: 'M' }), showFeedback, confirmPayment };
-  const connect = document.querySelector('#stripe-connect');
-  const onboarding = document.querySelector('#stripe-onboarding');
-  let resumeOnboarding = new URLSearchParams(location.search).get('stripe_onboarding') === 'refresh';
-  const status = document.querySelector('#stripe-account-status');
-  const chargeStatus = document.querySelector('#charge-stripe-status');
+  const status = document.querySelector('#paypal-account-status');
+  const chargeStatus = document.querySelector('#charge-paypal-status');
   const shell = document.querySelector('#business-shell');
-  const linkedBadge = document.querySelector('#stripe-linked-badge');
-  const accountIdentity = document.querySelector('#stripe-account-identity');
-  const accountId = document.querySelector('#stripe-account-id');
-  function clearAccountIdentity() {
-    if (linkedBadge) linkedBadge.hidden = true;
-    if (accountIdentity) accountIdentity.hidden = true;
-    if (accountId) accountId.textContent = '';
-    if (onboarding) onboarding.hidden = true;
-  }
-  const settingsLink = document.querySelector('#stripe-settings-link');
+  const settingsLink = document.querySelector('#paypal-settings-link');
   const history = document.querySelector('#sales-history');
+  const accountIdentity = document.querySelector('#paypal-merchant');
+  const accountId = document.querySelector('#paypal-merchant-id');
+  function renderAccount(merchantId, message) {
+    accountIdentity.hidden = !merchantId;
+    accountId.textContent = merchantId || '';
+    settingsLink.hidden = Boolean(merchantId);
+    status.textContent = chargeStatus.textContent = message;
+    document.dispatchEvent(new CustomEvent('iros:payment-account', { detail: { ready: Boolean(merchantId) } }));
+  }
   let account = null, timer, seen = null, refreshing, accountVersion = 0;
   async function refresh() {
     const version = accountVersion;
@@ -88,22 +85,9 @@ export function initBusinessPayments({ showFeedback }) {
         const result = await paymentRequest('/account');
         if (version !== accountVersion) return;
         accountVerified = true;
-        const commonStatus = result.ready ? t('Pagos de prueba habilitados.') : result.connected
-          ? t('Cuenta vinculada. Stripe todavía no habilita los cobros; completa la activación de tu cuenta.') : '';
-        status.textContent = commonStatus || t('Tu tienda todavía no tiene una cuenta Stripe vinculada.');
-        chargeStatus.textContent = commonStatus || t('Vincula tu cuenta Stripe desde Ajustes para generar un QR de pago.');
-        if (linkedBadge) linkedBadge.hidden = !result.connected;
-        if (accountIdentity) accountIdentity.hidden = !result.connected || !result.accountId;
-        if (accountId) accountId.textContent = result.connected ? result.accountId || '' : '';
-        if (onboarding) onboarding.hidden = !result.connected || result.ready;
-        if (connect) {
-          connect.hidden = result.ready;
-          connect.textContent = result.connected ? t('Volver a vincular Stripe') : t('Vincular mi cuenta Stripe');
-        }
-        if (settingsLink) {
-          settingsLink.hidden = result.ready;
-          settingsLink.textContent = result.connected ? t('Revisar Stripe en Ajustes') : t('Vincular Stripe en Ajustes');
-        }
+        renderAccount(result.ready ? result.merchantId : null, result.ready
+          ? t('Cobros de prueba de PayPal habilitados.')
+          : t('El administrador debe habilitar PayPal Sandbox para esta cuenta de Business.'));
       }
       const { orders } = await paymentRequest('/history/sales');
       if (version !== accountVersion) return;
@@ -112,10 +96,7 @@ export function initBusinessPayments({ showFeedback }) {
       if (history) renderPaymentHistory(history, orders);
     } catch (error) {
       if (version !== accountVersion) return;
-      if (checkAccount && !accountVerified) {
-        clearAccountIdentity();
-        status.textContent = chargeStatus.textContent = error.message;
-      }
+      if (checkAccount && !accountVerified) renderAccount(null, error.message);
       if (history) history.textContent = error.message;
     }
     finally { if (refreshing === version) refreshing = undefined; }
@@ -124,36 +105,12 @@ export function initBusinessPayments({ showFeedback }) {
     if (account === event.detail.uid) return;
     clearInterval(timer); account = event.detail.uid;
     accountVersion++;
-    clearAccountIdentity();
     seen = null; notified.clear();
     if (history) history.replaceChildren();
-    if (connect) { connect.disabled = !account; connect.hidden = false; }
-    if (onboarding) onboarding.disabled = !account;
-    if (settingsLink) settingsLink.hidden = false;
-    status.textContent = account ? t('Cargando…') : t('Inicia sesión para vincular tu cuenta de Stripe.');
-    chargeStatus.textContent = account ? t('Cargando…') : t('Inicia sesión para comprobar tu cuenta de Stripe.');
+    renderAccount(null, account ? t('Cargando…') : t('Inicia sesión para verificar la configuración de PayPal.'));
     if (!account) return;
     void refresh(); timer = setInterval(refresh, 5000);
-    if (resumeOnboarding && onboarding) {
-      resumeOnboarding = false;
-      window.history.replaceState(null, '', '/business/settings#stripe-payments');
-      void startOnboarding();
-    }
   });
   document.addEventListener('iros:route', () => void refresh());
-  connect?.addEventListener('click', async () => {
-    connect.disabled = true;
-    try { const result = await paymentRequest('/connect', {}); location.assign(result.url); }
-    catch (error) { showFeedback(error.message); connect.disabled = false; }
-  });
-  async function startOnboarding() {
-    if (!account) return;
-    onboarding.disabled = true;
-    try {
-      const result = await paymentRequest('/account/onboarding', {});
-      location.assign(result.url);
-    } catch (error) { showFeedback(error.message); onboarding.disabled = !account; }
-  }
-  onboarding?.addEventListener('click', startOnboarding);
   window.addEventListener('pagehide', () => clearInterval(timer));
 }

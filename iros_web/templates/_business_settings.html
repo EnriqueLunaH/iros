@@ -13,16 +13,13 @@
   </div>
 </section>
 {% include '_app_check_debug.html' %}
-<section id="stripe-payments" aria-labelledby="stripe-settings-title" class="mb-3xl">
-  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('PAGOS') }}</p><h2 data-workspace-heading id="stripe-settings-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Cuenta de Stripe') }}</h2></header>
+<section id="paypal-payments" aria-labelledby="paypal-settings-title" class="mb-3xl">
+  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('PAGOS') }}</p><h2 data-workspace-heading id="paypal-settings-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">PayPal Sandbox</h2></header>
   <div class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-2 gap-xl ai-center">
-    <div><h3 class="m-0 fs-2xl fw-600">{{ t('Prueba los cobros con QR') }}</h3><p class="m-0 mt-md fs-lg text-muted">{{ t('Vincula tu cuenta de Stripe para probar los cobros con QR en el entorno de pruebas.') }}</p></div>
+    <div><h3 class="m-0 fs-2xl fw-600">{{ t('Prueba los cobros con QR') }}</h3><p class="m-0 mt-md fs-lg text-muted">{{ t('La configuración del servidor asigna el comercio PayPal a una cuenta de Business.') }}</p></div>
     <div class="min-w-0">
-      <span id="stripe-linked-badge" hidden class="d-inline-block mb-md px-md py-xs rounded-full border-2 border-solid border-subtle tone-lime fw-600 fs-sm">{{ t('Cuenta vinculada') }}</span>
-      <p id="stripe-account-status" role="status" aria-live="polite" class="m-0 mb-lg fs-lg">{{ t('Inicia sesión para vincular tu cuenta de Stripe.') }}</p>
-      <div id="stripe-account-identity" hidden class="p-md mb-lg rounded-xl border-2 border-solid border-subtle bg-white"><p class="m-0 mb-xs fs-sm text-muted">{{ t('ID de cuenta Stripe') }}</p><code id="stripe-account-id" class="business-mono d-block overflow-x-auto fs-sm"></code></div>
-      <button id="stripe-onboarding" type="button" hidden disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg mb-lg rounded-xl reference-border border-solid border-subtle tone-lime text-main fw-600 fs-lg cursor-pointer {{ focus }}">{{ t('Completar activación en Stripe') }}</button>
-      <button id="stripe-connect" type="button" disabled class="store-action d-inline-flex ai-center jc-center gap-md px-xl py-lg rounded-xl reference-border border-solid border-subtle tone-blue text-main fw-600 fs-lg cursor-pointer {{ focus }}">{{ t('Vincular mi cuenta Stripe') }}</button>
+      <p id="paypal-account-status" role="status" aria-live="polite" class="m-0 fs-lg">{{ t('Inicia sesión para verificar la configuración de PayPal.') }}</p>
+      <div id="paypal-merchant" hidden class="p-md mt-md rounded-xl border-2 border-solid border-subtle bg-white"><p class="m-0 mb-xs fs-sm text-muted">{{ t('ID de comercio PayPal') }}</p><code id="paypal-merchant-id" class="business-mono d-block overflow-x-auto fs-sm"></code></div>
     </div>
   </div>
 </section>

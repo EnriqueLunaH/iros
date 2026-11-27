@@ -1,13 +1,15 @@
 # IROS landing — Change log
 
-## 2026-11-20 — First mobile QR purchase in the Stripe sandbox
+## 2026-11-27 — PayPal Sandbox QR payments
 
-- Use one HTTPS origin for the seller's computer and the buyer's phone. The Docker launcher displays the LAN URL and the Stripe Connect callback, and Stripe CLI webhooks use a loopback-only port.
+- Create and capture PayPal orders from the Flask server. A configured Firebase Business UID owns the sandbox merchant.
+- Verify buyer approval, merchant, order reference, currency and amount before recording the same purchase in both histories.
+- Keep QR scanning, server-side catalog pricing, cancellation before checkout, and payment event verification.
+
+## 2026-11-20 — First mobile QR purchase in a test environment
+
+- Use one HTTPS origin for the seller's computer and the buyer's phone.
 - Show actionable Google sign-in and Firebase App Check errors while keeping browser registration and order access tied to the configured development origin.
-- Fix Checkout session creation by using the payment methods enabled in the Stripe Dashboard.
-- Let buyers save a test card in Stripe from Personal and pay a reviewed QR order with one tap. IROS verifies direct charges on the seller's connected account before recording the purchase. Checkout remains available when Stripe requires additional verification.
-
-Validation: The first end-to-end phone purchase succeeded in the Stripe sandbox. Automated checks covered QR scanning, card ownership, duplicate payment attempts, Checkout fallback, and confirmed histories. A separate sandbox check verified that a saved-card payment appeared once in each test history.
 
 ## 2026-11-19 — Local network testing and Personal checkout
 
@@ -15,40 +17,14 @@ Validation: The first end-to-end phone purchase succeeded in the Stripe sandbox.
 - Copy the Firebase App Check debug token from the landing page, Business, or Personal during LAN testing. All three pages share the token when opened in the same browser at the same origin.
 - Authorize the development host in Firebase Authentication for Google sign-in over the local network. If the launcher's LAN address changes, add the new host under **Authentication → Settings → Authorized domains**.
 - Add a Personal dashboard with confirmed purchase counts, spending totals, the latest purchase, QR scanning, and purchase history. Clear purchase data on account changes and ignore responses from previous sessions.
-- Show separate checkout and purchase-history errors. Display a Stripe request reference when available and keep open orders available for retry after a rejected Checkout request.
+- Show separate checkout and purchase-history errors. Display a payment request reference when available and keep open orders available for retry after a rejected Checkout request.
 
 Verified both launcher URLs and App Check token reuse across the three pages. Confirmed Google sign-in and access to the Personal dashboard on a phone over Wi-Fi. JavaScript and Python checks passed, with six Firebase emulator tests skipped.
 
-## 2026-11-17 — Stripe Connect test QR payments
+## 2026-11-17 — Server-priced QR orders
 
-Replace the Business payment simulation with server-priced orders and per-seller
-Connect OAuth for existing Stripe accounts. Generate a QR linking to an IROS order;
-Personal provides Google sign-in, camera scanning, item quantities/unit prices/line
-totals, the authoritative order total and a Stripe-hosted Checkout action. Direct
-charges belong to the connected seller account; no platform fee is added.
-
-Verify Firebase identity and App Check for authenticated operations. Bind and expire
-single-use OAuth states, keep secrets server-side, redact callback queries, serialize
-buyer claims and reuse Stripe idempotency keys. Signed webhooks retrieve the session
-under the connected account and verify amount, currency, metadata and paid status
-before atomically recording the order once. Sales and purchases query the same
-durable SQLite record with owner-specific access; polling displays confirmed-payment
-toasts. Browser redirects and duplicate events cannot manufacture a paid order.
-
-Support cancellation before Checkout, expiration, buyer isolation and pending states.
-Persist only in the ignored instance directory. Document durable single-server
-storage, HTTPS/mobile domains, Connect/webhook setup and two-account test acceptance
-in iros_web/PAYMENTS.md. This first version is test-only: live keys are rejected,
-inventory is checked at order creation but not reserved or decremented, and real
-Stripe/camera acceptance awaits the user's sandbox configuration. No credentials
-were requested in chat, committed, or used to make payments.
-
-Validation: seven payment backend tests cover prices, authentication, OAuth ownership,
-buyer claims, cancellation, expiration, signatures, amount mismatches, unpaid events,
-replays, histories and untrusted return URLs. Thirteen catalog/QR UI tests cover the
-actual encoder/decoder round-trip and a seller's server-confirmed payment flow.
-Thirty-seven voice regressions pass; the Python suite passes 31 tests with six
-emulator-dependent tests skipped. Browser inspection verifies the new Personal view.
+- Add seller QR links, a signed-in Personal order review, and owner-scoped sales and purchase histories.
+- Validate prices against Firestore and keep test order data in the ignored instance directory.
 
 ## 2026-11-17 — Product editing dialog
 
@@ -168,7 +144,7 @@ Add owner-only Firestore rules with an allowed-field schema, value bounds, immut
 
 Update Inicio, Mi tienda and the simulated checkout from the same catalog snapshots. Remove illustrative products after frontend initialization; a new owner starts with an empty store. Quantity controls share the validated catalog write path. Checkout payments and stock deductions remain explicitly simulated and do not write to Firestore; actual catalog changes reset an in-progress simulation. The sidebar remains voice-only and cannot mutate products.
 
-The user selected the United States. Enabled Firestore through the Firebase deployment workflow, created the default Standard/Native database in us-central1 (Iowa), deployed the reviewed rules, and verified the database location. Read-only admin checks confirmed that Google Authentication is enabled and localhost is authorized; 127.0.0.1 is not authorized for sign-in. Real user sign-in and catalog writes still require a manual acceptance test. No Stripe account or payment settings were changed.
+The user selected the United States. Enabled Firestore through the Firebase deployment workflow, created the default Standard/Native database in us-central1 (Iowa), deployed the reviewed rules, and verified the database location. Read-only admin checks confirmed that Google Authentication is enabled and localhost is authorized; 127.0.0.1 is not authorized for sign-in. Real user sign-in and catalog writes still require a manual acceptance test.
 
 Validation: seven domain tests cover create/read/update/archive, ambiguity, identity, invalid values and stale confirmation. Four integration tests passed against real local Firebase Auth and Firestore emulators with a demo project and fictitious users, including foreign-user/anonymous denial, malformed records, stale writes, archive immutability and hard-delete denial. Three DOM integration tests pass for real rendered Inicio/Mi tienda/Cobrar templates, including catalog refresh, search/action wiring, cart preservation on identical snapshots, and reset on actual changes. Existing eight Nano, six voice and four Flask checks also pass: 32 passing tests including the four emulator integration tests. npm audit reports zero vulnerabilities after pinning a patched transitive gRPC version. Credentials and local environment values were scanned out of the changes. Flask remains active in the background.
 

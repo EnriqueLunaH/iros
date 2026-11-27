@@ -36,7 +36,8 @@ def create_app(test_config=None):
     if os.getenv("IROS_TRUST_PROXY") == "1":
         # The container's Flask port is private. NGINX supplies this header.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
-    for key in ('STRIPE_SECRET_KEY', 'STRIPE_CONNECT_CLIENT_ID', 'STRIPE_WEBHOOK_SECRET', 'PAYMENT_PUBLIC_URL'):
+    for key in ('PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MERCHANT_ID', 'PAYPAL_SELLER_UID',
+                'PAYPAL_WEBHOOK_ID', 'PAYMENT_PUBLIC_URL'):
         app.config.setdefault(key, os.getenv(key, ''))
     OSBI(app)
     app.jinja_env.globals['t'] = translate
@@ -126,9 +127,6 @@ def create_app(test_config=None):
     @app.get("/personal/access")
     @app.get("/personal")
     def personal_access():
-        if "stripe_setup" in request.args:
-            return redirect(url_for("personal_section", section="payment-methods",
-                                    stripe_setup=request.args["stripe_setup"]))
         return render_template("personal.html", section="overview")
 
     @app.get("/personal/<section>")

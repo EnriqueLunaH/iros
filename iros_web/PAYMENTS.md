@@ -1,189 +1,74 @@
-# Stripe Connect test payments
+# Test QR payments with PayPal
 
-This first integration links each seller's existing Stripe account through Connect
-OAuth and creates a direct Checkout charge on that account. It does not collect
-money into IROS's account or charge an application fee. Only `sk_test_` keys and
-test webhook events are accepted. No live payments are enabled.
+IROS uses PayPal Orders v2 for QR payments. Business creates an order from current
+Firestore prices. Personal opens it, shows the items and total, and sends the
+buyer to PayPal Sandbox for approval. Flask verifies and captures the payment.
+The confirmed order appears in both histories.
 
-## Test the Stripe sandbox from two devices
+## Configure the sandbox
 
-1. Select the platform's **sandbox** in Stripe and enable Connect OAuth for
-   accounts with access to the Stripe Dashboard. Set the test Connect client
-   ID and test secret key in `iros_web/.env`.
-2. In another terminal, sign Stripe CLI into the same sandbox, keep this
-   command running, and save the signing secret it prints as
-   `STRIPE_WEBHOOK_SECRET` in `iros_web/.env`.
+1. In the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/),
+   use a **Sandbox Business** account as the seller. Create a **Sandbox REST
+   app** for that account and obtain its client ID and secret. In the sandbox
+   business account, find **PayPal Merchant ID** under **Account Settings →
+   Business information**.
+2. Sign in to IROS Business with the Google account that will generate QR
+   orders. In Firebase Authentication, find that user's UID.
+3. Fill these settings in the ignored local .env file for iros_web.
 
-   ```powershell
-   stripe listen --forward-connect-to http://127.0.0.1:5001/api/payments/webhook --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,payment_intent.succeeded"
-   ```
+| Setting | Value |
+| --- | --- |
+| PAYPAL_CLIENT_ID | Sandbox REST app client ID |
+| PAYPAL_CLIENT_SECRET | Sandbox REST app client secret |
+| PAYPAL_MERCHANT_ID | Merchant ID for the Business account that owns the REST app |
+| PAYPAL_SELLER_UID | Firebase UID allowed to create QR orders |
+| PAYMENT_PUBLIC_URL | IROS origin for QR links and PayPal returns. Docker supplies the selected HTTPS origin. |
+| PAYPAL_WEBHOOK_ID | Optional webhook ID from the same Sandbox REST app |
 
-   Stripe CLI forwards connected-account events to IROS over loopback on the
-   computer running Docker. Keep both running during the test. If the CLI
-   returns `403`, list authorized sandboxes with `stripe login list` and select
-   the correct account with `stripe switch`.
-   [Stripe Connect webhooks](https://docs.stripe.com/connect/webhooks?accounts-namespace=v1#test-webhooks-locally)
-3. [Start Docker with HTTPS](README.md#test-qr-payments-with-docker-and-https).
-   The launcher sets `PAYMENT_PUBLIC_URL` to the origin it prints. To connect a
-   seller, register the full callback URI printed by the launcher, including
-   the port, in the sandbox Connect settings. Register the new URI before
-   reconnecting if the IP or port changes.
-   [Stripe OAuth reference](https://docs.stripe.com/connect/oauth-reference#authorize-the-account)
-4. Add the **IP address without the port** to Firebase Authentication's
-   **Authorized domains**. Open the printed HTTPS URL on both devices and sign
-   in with different Google accounts. In each browser, open
-   **Firebase App Check · registrar este navegador** and register its debug
-   token for the sandbox web app in Firebase App Check.
-   [Authorized domains](https://firebase.google.com/docs/auth/faq-and-troubleshooting) ·
-   [App Check for web development](https://firebase.google.com/docs/app-check/web/debug-provider)
-5. On the computer, open **Business → Cobrar** and generate a QR with a connected
-   Stripe account enabled for charges. On the phone, open **Personal → Abrir
-   cámara** or scan the QR with the phone camera and open the link in the browser.
-   Review the total and select **Realizar el pago**. If you have no saved card,
-   use Stripe Checkout with the documented test Visa, a future expiration
-   date, and a three-digit CVC. Check **Ventas** and **Mis compras** after Stripe
-   confirms the payment. Stripe and Firebase require internet access.
-   [Stripe test cards](https://docs.stripe.com/testing)
+The server uses PayPal's Sandbox API. Keep credentials in the server environment.
+Each deployment binds one seller UID to one PayPal merchant. Self-service
+onboarding for multiple merchants uses [PayPal Multiparty](https://developer.paypal.com/platforms/seller-onboarding)
+and requires an approved partner integration.
 
-### One-tap payments in Personal
+## Test PayPal Sandbox from two devices
 
-1. In **Personal → Método de pago de prueba**, select **Vincular tarjeta en
-   Stripe**. Add a test card on the Stripe page and return to IROS. This step
-   saves the card for future orders without making a charge.
-2. Scan an order and review its total and the displayed card. Select
-   **Realizar el pago** to charge the card on the seller's connected account.
-   IROS updates the histories after verifying the amount and status with Stripe.
-   If Stripe requires additional verification, continue in Stripe Checkout
-   after IROS cancels the previous attempt.
-3. Select **Quitar tarjeta** to stop using the saved payment method in IROS.
+1. [Start Docker with HTTPS](README.md#test-qr-payments-with-docker-and-https).
+   Open the printed address on both devices. Authorize the host in Firebase
+   Authentication and validate App Check for both browsers.
+2. On the seller's device, sign in to Business with the assigned UID. Open
+   **Charge**, add an in-stock product and generate a QR for an order of at
+   least MXN $10. The app gets each price and stock level from Firestore.
+3. On the buyer's device, sign in to **Personal** with a different Firebase
+   account. Scan the QR, review the order, and choose **Continue to PayPal**.
+4. Sign in to PayPal using a **Sandbox Personal** buyer account and approve
+   the order. Return to IROS in the same browser. Verify the **payment
+   confirmed** status, a purchase in Personal, and a sale in Business.
+5. Repeat with cancellation and a reload. A canceled PayPal visit leaves the
+   checkout available to the same buyer. A processing payment offers **Check
+   payment with PayPal**. IROS records a confirmed capture once.
 
-The buyer uses a Stripe Customer on the platform. Sellers connect the account
-that receives charges through Connect OAuth. Checkout uses the payment methods
-enabled in the Stripe Dashboard. One-tap payments require a saved test card.
-[Save a card](https://docs.stripe.com/payments/checkout/save-and-reuse?payment-ui=stripe-hosted) ·
-[Direct charges with saved cards](https://docs.stripe.com/connect/direct-charges-multiple-accounts)
+## Payment notifications
 
-## Run Flask directly or use a public development environment
+The buyer's return works with the local Docker instance. For asynchronous
+capture notifications, register a public HTTPS endpoint at
+**/api/payments/webhook** in the same PayPal Sandbox REST app. Subscribe to
+**CHECKOUT.ORDER.APPROVED**, **PAYMENT.CAPTURE.COMPLETED** and
+**PAYMENT.CAPTURE.DENIED**, and set **PAYPAL_WEBHOOK_ID** to the assigned ID.
+IROS verifies the event against PayPal and reads the canonical order. An
+approval event can complete checkout if the buyer closes the browser before
+returning. Use a real Sandbox order to test the verification path. [PayPal webhook documentation](https://developer.paypal.com/api/rest/webhooks/rest/)
 
-1. Create a Stripe sandbox/test platform and enable Connect. Enable OAuth for
-   connecting existing accounts; obtain the **test** Connect client ID (`ca_…`).
-   This implementation uses the supported OAuth existing-account integration,
-   not a new Express/Custom account provisioning flow or Accounts v2 onboarding.
-2. In Connect OAuth settings, allow the exact redirect URI
-   `https://YOUR-IROS-HOST/payments/connect/return`. For desktop-only testing,
-   use `http://localhost:5001/payments/connect/return`.
-3. Add the following **only to the ignored local `.env`**, using your own test
-   values. Never paste secrets into browser code, commits, screenshots or chats:
+## Persistence and verification
 
-   ```dotenv
-   STRIPE_SECRET_KEY=
-   STRIPE_CONNECT_CLIENT_ID=
-   STRIPE_WEBHOOK_SECRET=
-   PAYMENT_PUBLIC_URL=https://YOUR-IROS-HOST
-   ```
+- Order IDs, PayPal references and totals live in **instance/paypal-payments.sqlite3**.
+  Docker retains the instance directory across restarts. Each authenticated
+  seller or buyer sees their own history.
+- An unstarted QR expires after 30 minutes. After the buyer starts checkout,
+  only that buyer can resume it. Inventory is checked when the QR is created
+  and adjusted manually after payment.
+- Automated tests substitute PayPal and Firebase boundaries. Run the payment
+  backend suite and **npm run test:payments**. A browser acceptance test needs
+  configured seller and buyer Sandbox accounts.
 
-4. Configure an event destination for **connected accounts**, pointing to
-   `https://YOUR-IROS-HOST/api/payments/webhook`. Subscribe to snapshot events
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded`
-   `checkout.session.expired` and `payment_intent.succeeded`. Put its signing secret in the local
-   `STRIPE_WEBHOOK_SECRET`. This is different from an API secret key.
-5. Alternatively, for local testing, use the official Stripe CLI:
-
-   ```powershell
-   stripe listen --forward-connect-to http://localhost:5001/api/payments/webhook --events "checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,payment_intent.succeeded"
-   ```
-
-   Use the signing secret printed by this listener while it is running.
-   A generic `stripe trigger` event has no matching IROS order; complete an
-   actual **test** Checkout Session created by IROS to test both histories.
-6. Add the IROS HTTPS hostname to Firebase Authentication's authorized domains
-   and configure/register App Check for it. Keep the existing Firebase settings.
-   Run `npm ci`, then `npm run build:voice`. Start Flask with the command in README.
-
-For a phone scanning a computer's QR, `localhost` points to the phone itself.
-Use an HTTPS development deployment or an authorized development tunnel to this
-server. Set `PAYMENT_PUBLIC_URL` to that exact origin and register that same
-callback/domain in Stripe and Firebase. HTTPS is also needed for the phone camera.
-
-## First QR acceptance
-
-1. In Business, sign in as the seller, open **Ajustes → Cuenta de Stripe**,
-   and choose **Vincular mi cuenta Stripe**. Complete Stripe's own
-   authorization with the test connected account. Complete any outstanding
-   Stripe activation requirements until `charges_enabled` is true.
-   Settings shows the linked `acct_…` ID separately from charge readiness; a
-   linked account can still need activation. The ID is visible only to its owner.
-   Use **Completar activación en Stripe** for an authenticated, server-generated
-   onboarding link to the already linked account. Expired links regenerate after
-   returning to Settings. Returning from onboarding does not imply charge readiness;
-   the account status is fetched again from Stripe.
-2. Open **Cobrar**, add catalog products, continue and generate the QR. If the
-   account is not linked, use the shortcut to Ajustes. The server rereads each SKU through the seller's Firebase
-   credentials and snapshots names/prices/quantities. Browser prices are ignored.
-   Orders accept 1–20 distinct SKUs, quantities 1–999 and totals from MXN 10 to
-   MXN 1,000,000. The item amounts are final displayed prices; no extra taxes,
-   discounts or service fees are computed by this first version.
-3. In another browser/device, use a **different Firebase account** as the buyer.
-   Open `/personal`, sign in and select **Abrir cámara**. Scan the QR inside IROS.
-   Pasting the QR link is an alternative. Only same-origin IROS order links open.
-4. Review unit prices, quantities, line totals and total. Click **Realizar el
-   pago** and complete Stripe Checkout with Stripe's documented test card
-   `4242 4242 4242 4242`, a future expiration and any test CVC. Never use a real card.
-5. Return to IROS. It may display a short pending period while the webhook arrives.
-   For Checkout, the server verifies the signed webhook, retrieves the session
-   under the connected account and matches the amount, currency and order
-   metadata. For saved-card payments it verifies the PaymentIntent with the
-   connected account. Both pages report the payment after server confirmation.
-6. Verify **Business → Ventas** and **Personal → Mis compras**. Each uses the same
-   persisted paid order and shows the item snapshot. Replay the Stripe event:
-   there must still be exactly one entry in each history.
-7. Test a declined card, cancelled Checkout, expired QR, lost connectivity,
-   forged signature, a different buyer and duplicate clicks. None should create
-   a successful history entry. The buyer who first starts Checkout owns that
-   attempt; cancelling Checkout preserves their ability to resume the session.
-
-If Stripe rejects a request, use the reference shown in IROS to find the request
-in the sandbox logs. IROS records the Stripe status, error code and request ID
-when available. A failed Checkout request leaves the order available for retry
-until it expires.
-
-## Persistence and boundaries
-
-- Orders, Stripe account and customer IDs, OAuth state hashes and saved
-  payment-method references live in `instance/payments.sqlite3`, excluded from
-  Git. For the display, IROS only stores the card brand and last four digits.
-  Stripe-hosted Checkout collects card details.
-- Use one application deployment with a durable, backed-up database volume for
-  this prototype. Multiple independent servers or ephemeral storage need a shared
-  transactional database before deployment. OAuth states expire after ten minutes;
-  unstarted orders after thirty minutes; Checkout expires one hour after order
-  creation. Each paid order is recorded once with an atomic conditional update.
-- Histories are authenticated and limited to the latest 100 confirmed orders.
-  Polling updates buyer pages every three seconds and seller pages every five
-  seconds. A closed page cannot display a toast; persisted history remains available.
-- The order checks current stock when the QR is generated, but **this test-only
-  version does not reserve or decrement Firestore stock**. Adjust it manually.
-  Atomic inventory reservation/fulfillment, refunds, disputes, tax policy and
-  production operational controls must be designed before accepting real money.
-- There is no payment confirmation based on browser input and no simulated
-  approval button. Seller cancellation is allowed only before Checkout begins.
-- The development logger redacts OAuth callback query strings. Configure the
-  reverse proxy/access logger likewise; do not record callback codes or QR URLs.
-- Neither a payment URL nor an OAuth link should be posted publicly. A payment
-  QR grants access to its item summary to a signed-in user until a buyer claims it.
-
-## Verification
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_payments.py -v
-node --test tests/catalog-dom.test.mjs tests/payment-qr.test.mjs
-npm run build:voice
-```
-
-Tests substitute Stripe/Firebase HTTP boundaries; they never send a real payment.
-Real Stripe sandbox acceptance requires the configuration above.
-
-References: [Connect OAuth](https://docs.stripe.com/connect/oauth-reference),
-[direct charges with hosted Checkout](https://docs.stripe.com/connect/direct-charges?platform=web&ui=stripe-hosted),
-[fulfillment and required webhooks](https://docs.stripe.com/checkout/fulfillment?ui=full-page),
-[Stripe testing](https://docs.stripe.com/testing).
+[PayPal Sandbox accounts](https://developer.paypal.com/sandbox-testing/accounts) ·
+[PayPal Orders v2](https://developer.paypal.com/api/orders/v2)

@@ -65,7 +65,7 @@
       <div class="min-w-0 py-sm lg-py-xl">
         <p class="business-mono m-0 mb-lg d-inline-block px-md py-xs tone-pink border-2 border-solid border-subtle rounded-full fs-xs text-uppercase">{{ t('Comercio local, conectado') }}</p>
         <h1 id="hero-title" class="m-0 fs-5xl sm-fs-7xl fw-800 lh-1 tracking-tighter"><span data-hero-line class="d-block">{{ t('Tu tienda.') }}</span><span data-hero-line class="d-block"><span id="hero-qr-title" class="motion-highlight d-inline-block tone-lime px-xs">{{ t('Un QR.') }}</span> <span class="whitespace-nowrap">{{ t('Y listo.') }}</span></span></h1>
-        <p class="m-0 mt-lg max-w-md fs-lg sm-fs-xl">{{ t('Actualiza tu catálogo con Roni y comparte órdenes por QR para probar los cobros con Stripe.') }}</p>
+        <p class="m-0 mt-lg max-w-md fs-lg sm-fs-xl">{{ t('Actualiza tu catálogo con Roni y comparte órdenes por QR para probar los cobros con PayPal.') }}</p>
         <div class="d-flex fwx-wrap ai-center gap-md mt-xl">
           {{ action('#demo', t('Probar una compra'), true) }}
           <a href="#experiencia" class="d-inline-flex ai-center gap-xs py-sm fw-600 text-main underline-offset-4 {{ focus }}">{{ t('Cómo funciona') }}</a>
@@ -123,7 +123,7 @@
       {% for color, glyph, title, content in [
         ('tone-pink', 'spark', t('Prepara una orden'), t('El vendedor agrega productos del catálogo a una orden de prueba y la revisa antes de generar el QR.')),
         ('tone-blue', 'scan', t('Escanea y revisa'), t('El cliente abre el lector de IROS y comprueba el comercio, los productos y el total.')),
-        ('tone-lime', 'check', t('Autoriza el pago de prueba'), t('Tras la confirmación de Stripe, la compra de prueba queda registrada en IROS.'))
+        ('tone-lime', 'check', t('Autoriza el pago de prueba'), t('Tras la confirmación de PayPal, la compra de prueba queda registrada en IROS.'))
       ] %}
       <li class="landing-action {{ surface }} {{ color }} p-lg sm-p-xl">
         <div class="d-flex ai-center jc-between gap-sm mb-lg">
@@ -227,7 +227,7 @@
       {% call card(class_name='landing-card ' ~ surface, attrs={'aria-labelledby':'sales-info'}) %}
         <div class="d-inline-flex p-sm tone-coral border-2 border-solid border-subtle rounded-lg">{{ icon('receipt') }}</div>
         <h3 id="sales-info" class="m-0 mt-lg mb-sm fs-2xl fw-800">{{ t('Cobros y ventas') }}</h3>
-        <p class="m-0 text-muted">{{ t('Prepara órdenes de prueba y consulta en Business las ventas confirmadas por Stripe en modo de prueba.') }}</p>
+        <p class="m-0 text-muted">{{ t('Prepara órdenes de prueba y consulta en Business las ventas confirmadas por PayPal en modo de prueba.') }}</p>
       {% endcall %}
     </div>
     <div class="mt-xl">{{ action(url_for('business_overview'), t('Entrar a Business'), false, 'north-east') }}</div>

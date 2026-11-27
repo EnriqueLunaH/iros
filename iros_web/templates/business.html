@@ -102,7 +102,7 @@
  {% if key == 'overview' %}
  {% include '_business_overview.html' %}
  {% elif key == 'store' %}{% include '_business_store.html' %}
- {% elif key == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('STRIPE CONNECT · MODO DE PRUEBA') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas de prueba confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
+ {% elif key == 'history' %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><header><p class="business-mono m-0 fs-sm">{{ t('PAYPAL · MODO DE PRUEBA') }}</p><h2 data-workspace-heading class="m-0 fs-4xl fw-600">{{ t('Ventas de prueba confirmadas') }}</h2></header><div id="sales-history" class="mt-xl">{{ t('Inicia sesión para consultar tus ventas.') }}</div></section>
  {% elif key == 'settings' %}{% include '_business_settings.html' %}
  {% elif key == 'charge' %}{% include '_business_charge.html' %}
  {% else %}<section class="seller-card p-xl reference-border border-solid border-subtle bg-base"><h2 class="m-0 fs-4xl fw-600">{{ titles[key] }}</h2><p class="m-0 mt-lg">{{ t('Los controles de privacidad están en desarrollo.') }}</p></section>{% endif %}

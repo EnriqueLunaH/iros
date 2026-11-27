@@ -45,7 +45,7 @@ class BusinessAuthTests(unittest.TestCase):
 
     def test_anonymous_dashboard_routes_open_sign_in_and_keep_the_requested_section(self):
         self.assertIn('href="/business"', self.get('/').text)
-        for path in (*DASHBOARD, '/business/settings?stripe_onboarding=refresh&other=1'):
+        for path in (*DASHBOARD, '/business/settings?origin=qr&other=1'):
             with self.subTest(path=path):
                 response = self.get(path)
                 self.assertEqual(response.status_code, 302)

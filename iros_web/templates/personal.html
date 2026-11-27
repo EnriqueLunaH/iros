@@ -13,9 +13,9 @@
 {% set titles = {
   'overview': t('Inicio'), 'scan': t('Pagar con QR'), 'purchases': t('Mis compras'),
   'payment-methods': t('Método de pago'), 'settings': t('Ajustes'),
-  'order': t('Revisa tu compra'), 'connect': t('Conectar con Stripe'),
+  'order': t('Revisa tu compra'),
 } %}
-{% set is_workspace = section not in ('order', 'connect') %}
+{% set is_workspace = section != 'order' %}
 {% set show_signin_media = is_workspace and section != 'settings' %}
 {% macro personal_brand() %}
 <a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">
@@ -59,8 +59,7 @@
   </div>
   {% include '_app_check_debug.html' %}
 
-  <div id="personal-dashboard" hidden class="{{ 'personal-workspace' if section != 'connect' }}">
-    {% if section != 'connect' %}
+  <div id="personal-dashboard" hidden class="personal-workspace">
     <a href="#{{ 'personal-content' if is_workspace else 'personal-page-title' }}" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
     <aside class="personal-sidebar bg-base border-subtle">
       <div class="personal-sidebar-brand">{{ personal_brand() }}</div>
@@ -77,8 +76,6 @@
         <button id="buyer-logout" type="button" aria-label="{{ t('Cerrar sesión') }}" class="personal-action d-inline-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white hover-bg-surface text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}<span class="personal-logout-label">{{ t('Cerrar sesión') }}</span></button>
       </div>
     </aside>
-    {% endif %}
-
     <div id="personal-content" tabindex="-1" class="personal-content iros-dot-grid bg-surface min-w-0">
       <div class="personal-content-inner mx-auto">
         {% if is_workspace %}
@@ -99,13 +96,7 @@
         {% endif %}
         </div>
         {% endfor %}
-        {% elif section == 'order' %}{% include '_personal_order.html' %}
-        {% elif section == 'connect' %}
-        <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-page-title">
-          <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl fw-800 tracking-tighter lh-1">{{ t('Conectar con Stripe') }}</h1>
-          <p id="personal-connect-status" role="status" class="mt-lg mb-0 text-muted">{{ t('Conectando con Stripe…') }}</p>
-          <a href="{{ url_for('business_extra', page='settings') }}#stripe-payments" class="personal-action d-inline-flex ai-center gap-sm mt-md text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Volver a Ajustes de Business') }} {{ icon('arrow') }}</a>
-        </section>
+        {% else %}{% include '_personal_order.html' %}
         {% endif %}
       </div>
     </div>

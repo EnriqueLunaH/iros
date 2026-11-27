@@ -7,7 +7,6 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Port -eq 5001) { throw 'Port 5001 is reserved for the local Stripe CLI webhook.' }
 $webRoot = Split-Path -Parent $PSScriptRoot
 $docker = (Get-Command docker).Source
 $mkcert = (Get-Command mkcert).Source
@@ -90,5 +89,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host ''
 Write-Host "IROS sandbox                                $publicOrigin/"
-Write-Host "Stripe Connect redirect URI                 $publicOrigin/payments/connect/return"
 Write-Host "Public CA certificate for test devices      $publicCertificate"

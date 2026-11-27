@@ -113,16 +113,11 @@ En Android, la documentación verificada admite salida JSON local, pero no ofrec
 
 ## Sandbox de pagos
 
-Propuesta inicial: Google Pay en `TEST` más un procesador en sandbox; Stripe es un candidato documentado, no una dependencia ya instalada. Firebase gestiona identidad, datos y lógica de negocio; el procesador sigue siendo necesario para los pagos.
-
-- La configuración `TEST` no genera cargos reales. [Entorno de prueba de Google Pay](https://developers.google.com/pay/api/android/support/troubleshooting).
-- La suite de tarjetas distingue tarjetas de prueba del gateway de tarjetas mock. Las mock permiten probar la hoja, pero no garantizan un cobro completo en el procesador. Stripe figura entre los gateways admitidos. [Test card suite](https://developers.google.com/pay/api/android/guides/resources/test-card-suite).
-- Para la prueba con Stripe se necesita seguir su configuración de Google Pay y validar en un Android físico en una región admitida. [Google Pay con Stripe](https://docs.stripe.com/google-pay?platform=android).
-- Para varios comercios con destinos de fondos separados, evaluar cuentas conectadas y el tipo de cargo. Una cuenta de Google del vendedor no define por sí sola el destino bancario. [Stripe Connect: cargos y distribución](https://docs.stripe.com/connect/charges).
+La versión web implementa cobros por QR con PayPal Sandbox. Firebase valida la identidad y aporta los datos del catálogo. Flask crea y captura la orden con PayPal Orders v2 y guarda el resultado después de verificarlo. La configuración asigna un comercio Sandbox a un UID vendedor de Firebase. Una integración con varios comercios requiere PayPal Multiparty y el alta de cada vendedor. [PayPal Orders v2](https://developer.paypal.com/api/orders/v2) · [Alta de vendedores](https://developer.paypal.com/platforms/seller-onboarding)
 
 Pruebas de aceptación propuestas: pago exitoso, rechazo, cancelación, QR vencido, orden modificada, doble escaneo, webhook duplicado y pérdida de conexión antes/después de la confirmación. Probar además que un cliente o vendedor de otra tienda no acceda a datos ajenos.
 
-Para autenticación, Firestore, reglas y funciones se propone Firebase Local Emulator Suite. Las pruebas completas con Google Pay y el procesador usan sus entornos de prueba y un proyecto Firebase de desarrollo cuando requieran servicios desplegados. Desplegar Cloud Functions requiere el plan Blaze, aunque los cobros sigan siendo de prueba. [Emulator Suite](https://firebase.google.com/docs/emulator-suite), [despliegue de funciones](https://firebase.google.com/docs/functions/get-started?gen=2nd#deploy_functions).
+Para autenticación, Firestore, reglas y funciones se propone Firebase Local Emulator Suite. Las pruebas completas de cobro usan PayPal Sandbox y un proyecto Firebase de desarrollo cuando requieran servicios desplegados. Desplegar Cloud Functions requiere el plan Blaze, aunque los cobros sigan siendo de prueba. [Emulator Suite](https://firebase.google.com/docs/emulator-suite), [despliegue de funciones](https://firebase.google.com/docs/functions/get-started?gen=2nd#deploy_functions).
 
 ## Google Workspace
 

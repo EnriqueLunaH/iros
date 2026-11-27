@@ -14,28 +14,22 @@ const toast = createRoniToast($('#payment-toast'), $('#payment-toast-message'), 
 const main = document.querySelector('main');
 let section = main.dataset.personalSection;
 const orderId = main.dataset.paymentOrder;
-const isConnect = section === 'connect';
 const access = $('#personal-access');
 const workspace = $('#personal-dashboard');
-const oauth = new URLSearchParams(location.search);
-let setupSessionId = oauth.get('stripe_setup');
-if (isConnect) history.replaceState(null, '', location.pathname);
+let returningFromPayPal = orderId && new URLSearchParams(location.search).get('checkout') === 'approved';
+let checkedReturn = false;
+if (orderId && new URLSearchParams(location.search).get('checkout') === 'cancelled') {
+  history.replaceState(null, '', location.pathname);
+}
 let auth, account = null, timer, stream, frame, lastPaid = false, refreshing = false, cameraGeneration = 0;
 let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
-let checkoutInFlight = false, orderPayable = false;
-let savedCard = null, cardBusy = false, cardLoaded = false, useHostedCheckout = false;
-let loadingCard;
+let checkoutInFlight = false, orderAction;
 let historySnapshot;
 const loginButton = $('#buyer-login');
 const logoutButton = $('#buyer-logout');
 const payButton = $('#payment-pay');
-const alternatePay = $('#payment-alternate');
 const checkoutStatus = $('#payment-checkout-status');
-const cardSetup = $('#buyer-card-setup');
-const orderCardSetup = $('#payment-card-setup');
-const cardRemove = $('#buyer-card-remove');
-const cardStatus = $('#buyer-card-status');
 const status = $('#payment-status');
 const orderStatus = $('#payment-order-status');
 const scanStatus = $('#scan-status');
@@ -45,8 +39,7 @@ const scanVideo = $('#scan-video');
 const purchaseHistory = $('#purchase-history');
 const historyStatuses = document.querySelectorAll('#purchase-history-status, #purchase-overview-status');
 const historyBadge = $('#personal-history-badge');
-const signInPrompt = isConnect ? t('Inicia sesión con tu cuenta de Business para continuar.')
-  : orderId ? t('Accede a tu cuenta Personal para revisar y pagar la orden.')
+const signInPrompt = orderId ? t('Accede a tu cuenta Personal para revisar y pagar la orden.')
   : t('Accede a tu perfil Personal para consultar tus compras y pagar con QR.');
 const error = exception => { status.textContent = exception.message; };
 
@@ -71,54 +64,7 @@ async function readPayment(path) {
 }
 
 function updatePaymentControls() {
-  if (!orderId) return;
-  const payWithCard = savedCard && !useHostedCheckout;
-  payButton.disabled = checkoutInFlight || cardBusy || !orderPayable;
-  alternatePay.hidden = !payWithCard || !orderPayable;
-  alternatePay.disabled = checkoutInFlight || cardBusy;
-  orderCardSetup.hidden = !orderPayable || !cardLoaded || !!savedCard;
-  orderCardSetup.disabled = checkoutInFlight || cardBusy;
-  $('#payment-method-note').textContent = !orderPayable ? '' : payWithCard
-    ? t('Pagarás con tu tarjeta de prueba {0} terminada en {1}.', savedCard.brand, savedCard.last4)
-    : t('Continuarás en Stripe Checkout. Usa un método de pago de prueba.');
-}
-
-function renderBuyerCard(card) {
-  savedCard = card;
-  if (cardSetup) {
-    $('#buyer-card-current').textContent = card ? `${card.brand.toUpperCase()} •••• ${card.last4}`
-      : cardLoaded ? t('Sin tarjeta vinculada') : t('Consultando tarjeta…');
-    cardSetup.textContent = card ? t('Cambiar tarjeta en Stripe') : t('Vincular tarjeta en Stripe');
-    cardSetup.disabled = cardBusy || !cardLoaded;
-    cardRemove.hidden = !card;
-    cardRemove.disabled = cardBusy;
-  }
-  updatePaymentControls();
-}
-
-async function loadBuyerCard(version) {
-  if (loadingCard === version || cardBusy) return;
-  loadingCard = version;
-  try {
-    const { card } = setupSessionId
-      ? await paymentRequest('/buyer/card/complete', { sessionId: setupSessionId })
-      : await readPayment('/buyer/card');
-    if (version !== sessionVersion) return;
-    cardLoaded = true;
-    renderBuyerCard(card);
-    if (setupSessionId) {
-      setupSessionId = null;
-      if (new URLSearchParams(location.search).has('stripe_setup')) history.replaceState(null, '', location.pathname);
-      (cardStatus || checkoutStatus).textContent = t('Stripe confirmó tu tarjeta de prueba.');
-    }
-  } catch (exception) {
-    if (version !== sessionVersion) return;
-    if (cardStatus || setupSessionId) (cardStatus || checkoutStatus).textContent = exception.message;
-    cardLoaded = true;
-    renderBuyerCard(null);
-  } finally {
-    if (loadingCard === version) loadingCard = undefined;
-  }
+  if (payButton) payButton.disabled = checkoutInFlight || !orderAction;
 }
 
 async function refreshOrder(version) {
@@ -126,7 +72,6 @@ async function refreshOrder(version) {
     const order = await readPayment('/orders/' + encodeURIComponent(orderId));
     if (version !== sessionVersion) return;
     if (lastPaid && order.status !== 'paid') return;
-    if (order.hostedCheckout) useHostedCheckout = true;
     $('#payment-summary').hidden = false;
     $('#payment-items').replaceChildren();
     for (const line of order.items) {
@@ -135,21 +80,29 @@ async function refreshOrder(version) {
       $('#payment-items').append(item);
     }
     $('#payment-total').textContent = paymentMoney(order.total);
-    orderPayable = ['open', 'checkout'].includes(order.status);
+    const pending = order.status === 'processing' || (order.status === 'checkout' && returningFromPayPal);
+    orderAction = pending ? 'capture' : ['open', 'checkout'].includes(order.status) ? 'checkout' : undefined;
     updatePaymentControls();
-    payButton.textContent = order.status === 'paid' ? t('Pago confirmado') : t('Realizar el pago');
-    if (!orderPayable && checkoutStatus.textContent) checkoutStatus.textContent = '';
+    payButton.textContent = order.status === 'paid' ? t('Pago confirmado') :
+      pending ? t('Verificar pago en PayPal') : t('Continuar con PayPal');
+    if (!orderAction) checkoutStatus.textContent = '';
     const messages = {
-      paid: t('Stripe confirmó el pago.'),
+      paid: t('PayPal confirmó el pago.'),
+      processing: t('PayPal está procesando tu pago de prueba.'),
+      failed: t('PayPal no completó el pago. Pide un nuevo QR al tendero.'),
       expired: t('La orden expiró. Pide un nuevo QR al tendero.'),
       cancelled: t('La orden fue cancelada. Pide un nuevo QR al tendero.'),
     };
-    const message = messages[order.status] || t('Revisa los productos antes de pagar. La confirmación puede tardar unos segundos al volver de Stripe.');
+    const message = messages[order.status] || t('Revisa los productos antes de continuar con PayPal.');
     if (orderStatus.textContent !== message) orderStatus.textContent = message;
     if (order.status === 'paid' && !lastPaid) { lastPaid = true; toast(t('¡Pago confirmado! Tu compra quedó registrada.')); }
+    if (returningFromPayPal && !checkedReturn && pending) {
+      checkedReturn = true;
+      void submitOrder('capture');
+    }
   } catch (exception) {
     if (version !== sessionVersion) return;
-    orderPayable = false;
+    orderAction = undefined;
     updatePaymentControls();
     if (orderStatus.textContent !== exception.message) orderStatus.textContent = exception.message;
   }
@@ -200,7 +153,6 @@ async function refresh() {
 function syncSectionRequests() {
   clearInterval(timer);
   if (!account) return;
-  if (section === 'payment-methods' || orderId) void loadBuyerCard(sessionVersion);
   if (orderId || section === 'overview' || section === 'purchases') {
     void refresh();
     timer = setInterval(refresh, 3000);
@@ -239,69 +191,30 @@ logoutButton?.addEventListener('click', async () => {
   catch (exception) { focusSignIn = false; toast(exception.message); }
   finally { logoutButton.disabled = false; }
 });
-(cardSetup || orderCardSetup)?.addEventListener('click', async () => {
-  if (!account || cardBusy || (orderId && (!orderPayable || checkoutInFlight))) return;
-  const version = sessionVersion;
-  const setupStatus = cardStatus || checkoutStatus;
-  cardBusy = true;
-  renderBuyerCard(savedCard);
-  setupStatus.textContent = t('Abriendo Stripe para guardar tu tarjeta…');
-  try {
-    const result = await paymentRequest('/buyer/card/setup', { orderId: orderId || null });
-    if (version === sessionVersion) location.assign(result.url);
-  } catch (exception) {
-    if (version !== sessionVersion) return;
-    cardBusy = false;
-    renderBuyerCard(savedCard);
-    setupStatus.textContent = exception.message;
-  }
-});
-
-cardRemove?.addEventListener('click', async () => {
-  if (!account || !savedCard || cardBusy) return;
-  const version = sessionVersion;
-  cardBusy = true;
-  renderBuyerCard(savedCard);
-  try {
-    await paymentRequest('/buyer/card/remove', {});
-    if (version !== sessionVersion) return;
-    renderBuyerCard(null);
-    cardStatus.textContent = t('Tarjeta quitada de IROS.');
-  } catch (exception) {
-    if (version === sessionVersion) cardStatus.textContent = exception.message;
-  } finally {
-    if (version === sessionVersion) {
-      cardBusy = false;
-      renderBuyerCard(savedCard);
-    }
-  }
-});
-
-async function startCheckout(payWithCard) {
-  if (!account || !orderPayable || checkoutInFlight || cardBusy) return;
+async function submitOrder(action) {
+  if (!account || !action || checkoutInFlight) return;
   const version = sessionVersion;
   checkoutInFlight = true;
   updatePaymentControls();
-  checkoutStatus.textContent = payWithCard ? t('Confirmando tu pago de prueba…') : t('Abriendo Stripe Checkout…');
+  checkoutStatus.textContent = action === 'capture'
+    ? t('Verificando el pago con PayPal…') : t('Abriendo PayPal Sandbox…');
   let redirecting = false;
   try {
-    const result = await paymentRequest('/orders/' + encodeURIComponent(orderId) + (payWithCard ? '/saved-payment' : '/checkout'), {});
+    const result = await paymentRequest('/orders/' + encodeURIComponent(orderId) + '/' + action, {});
     if (version !== sessionVersion) return;
-    if (result.url) {
+    if (action === 'checkout') {
       location.assign(result.url);
       redirecting = true;
       return;
     }
-    if (result.useCheckout) {
-      useHostedCheckout = true;
-      checkoutStatus.textContent = t('Stripe pidió otro paso para esta tarjeta. Continúa con Stripe Checkout para completar el pago.');
-    } else {
-      checkoutStatus.textContent = result.paid ? t('Stripe confirmó tu pago.') : t('Stripe está procesando tu pago.');
-      await refreshOrder(version);
+    if (returningFromPayPal) {
+      returningFromPayPal = false;
+      history.replaceState(null, '', location.pathname);
     }
+    checkoutStatus.textContent = '';
+    await refreshOrder(version);
   } catch (exception) {
-    if (version !== sessionVersion) return;
-    checkoutStatus.textContent = orderPayable ? exception.message : '';
+    if (version === sessionVersion) checkoutStatus.textContent = exception.message;
   } finally {
     if (version === sessionVersion && !redirecting) {
       checkoutInFlight = false;
@@ -309,8 +222,8 @@ async function startCheckout(payWithCard) {
     }
   }
 }
-payButton?.addEventListener('click', () => startCheckout(Boolean(savedCard && !useHostedCheckout)));
-alternatePay?.addEventListener('click', () => startCheckout(false));
+
+payButton?.addEventListener('click', () => submitOrder(orderAction));
 function openScanned(value) {
   const path = paymentLink(value, location.origin);
   stopCamera();
@@ -358,11 +271,11 @@ scanStart?.addEventListener('click', async () => {
 });
 window.addEventListener('pagehide', () => { clearInterval(timer); stopCamera(); });
 window.addEventListener('pageshow', event => {
-  if (!event.persisted || !account || isConnect) return;
+  if (!event.persisted || !account) return;
   if (scanStatus) scanStatus.textContent = '';
   if (checkoutStatus) checkoutStatus.textContent = '';
-  checkoutInFlight = cardBusy = false;
-  renderBuyerCard(savedCard);
+  checkoutInFlight = false;
+  updatePaymentControls();
   syncSectionRequests();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
@@ -374,16 +287,15 @@ getFirebaseContext().then(({ app }) => {
   };
   onIdTokenChanged(auth, syncSession);
   window.addEventListener('online', () => syncSession(auth.currentUser));
-  onAuthStateChanged(auth, async user => {
-    const version = ++sessionVersion;
+  onAuthStateChanged(auth, user => {
+    sessionVersion++;
     stopCamera();
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     refreshing = false;
     historySnapshot = undefined;
-    checkoutInFlight = orderPayable = false;
-    cardBusy = cardLoaded = useHostedCheckout = false;
-    if (cardStatus) cardStatus.textContent = '';
-    renderBuyerCard(null);
+    checkoutInFlight = checkedReturn = false;
+    orderAction = undefined;
+    updatePaymentControls();
     if (orderId) {
       checkoutStatus.textContent = '';
       orderStatus.textContent = t('Cargando la orden…');
@@ -417,16 +329,6 @@ getFirebaseContext().then(({ app }) => {
     if (focusWorkspace) {
       focusWorkspace = false;
       ($('#personal-page-title') || $('[data-route-path]:not([hidden]) h1')).focus();
-    }
-    if (isConnect) {
-      try {
-        if (oauth.get('error')) throw new Error(t('La conexión con Stripe fue cancelada.'));
-        await paymentRequest('/connect/complete', { code: oauth.get('code'), state: oauth.get('state') });
-        if (version === sessionVersion) location.replace('/business/settings#stripe-payments');
-      } catch (exception) {
-        if (version === sessionVersion) $('#personal-connect-status').textContent = exception.message;
-      }
-      return;
     }
     syncSectionRequests();
   });

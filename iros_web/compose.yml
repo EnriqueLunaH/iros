@@ -36,7 +36,6 @@ services:
       org.iros.certificate-sha256: ${IROS_CERTIFICATE_FINGERPRINT:?Run scripts/start-docker.ps1 first}
     ports:
       - "${IROS_LAN_ADDRESS:-127.0.0.1}:${IROS_HTTPS_PORT:-8443}:443"
-      - "127.0.0.1:5001:8080"
     volumes:
       - ./docker/nginx.conf:/etc/nginx/templates/default.conf.template:ro
       - ./.build/https/server:/etc/nginx/tls:ro

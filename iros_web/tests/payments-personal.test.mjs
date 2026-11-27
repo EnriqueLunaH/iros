@@ -22,7 +22,7 @@ from flask import render_template
 app = create_app({'TESTING': True})
 with app.test_request_context():
     print(json.dumps({section: render_template('personal.html', section=section, order_id='${orderId}' if section == 'order' else '')
-                      for section in ('overview', 'scan', 'purchases', 'payment-methods', 'order', 'connect')}))
+                      for section in ('overview', 'scan', 'purchases', 'payment-methods', 'order')}))
 `], { encoding: 'utf8' }));
 const source = ['signin-video.mjs', 'payments-personal.js'].map(file =>
   readFileSync(`static/js/${file}`, 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export function', 'function')
@@ -56,7 +56,7 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
     onIdTokenChanged() {},
     GoogleAuthProvider: class {}, googleSignInError, signInWithPopup,
-    location: { origin, search, pathname: '/personal/' + section, assign: path => navigations.push(path) },
+    location: { origin, search, pathname: section === 'order' ? '/pay/' + orderId : '/personal/' + section, assign: path => navigations.push(path) },
     history: { replaceState: (...args) => historyChanges.push(args.at(-1)) },
     matchMedia: () => ({ matches: false, addEventListener() {} }), BREAKPOINTS: { lg: '64rem' },
     setTimeout(callback) { const key = Symbol(); timeouts.set(key, callback); return key; },
@@ -100,12 +100,11 @@ test('a recognized QR stops the camera and opens the order; checkout waits for a
   assert.deepEqual(scanner.navigations, ['/pay/' + orderId]);
 
   const requests = [];
-  const checkoutUrl = 'https://checkout.stripe.com/c/pay/test';
+  const checkoutUrl = 'https://www.sandbox.paypal.com/checkoutnow?token=TEST';
   const buyer = await personalPage(async (path, body) => {
     requests.push(path);
     if (body) return { url: checkoutUrl };
     if (path === orderPath) return order;
-    if (path === '/buyer/card') return { card: null };
     assert.fail('The order does not load purchase history');
   });
   assert.equal(buyer.get('payment-summary').hidden, false);
@@ -113,7 +112,7 @@ test('a recognized QR stops the camera and opens the order; checkout waits for a
   assert.equal(buyer.get('payment-total').textContent, '$90');
   assert.equal(buyer.get('purchase-history'), null);
   assert.equal(buyer.get('scan-start'), null);
-  assert.ok(requests.every(path => path === orderPath || path === '/buyer/card'));
+  assert.deepEqual(requests, [orderPath]);
   assert.equal(buyer.get('payment-pay').disabled, false);
   assert.deepEqual(buyer.navigations, []);
   buyer.get('payment-pay').click();
@@ -122,34 +121,51 @@ test('a recognized QR stops the camera and opens the order; checkout waits for a
   assert.deepEqual(buyer.navigations, [checkoutUrl]);
 });
 
-test('a saved test card pays the order in place after the buyer clicks', async () => {
+test('the PayPal return captures only after sign-in and displays server confirmation', async () => {
   const requests = [];
-  let paid = false;
+  let status = 'checkout';
   const page = await personalPage(async path => {
     requests.push(path);
-    if (path === '/buyer/card') return { card: { brand: 'visa', last4: '4242' } };
-    if (path === orderPath) return { ...order, status: paid ? 'paid' : 'open' };
-    if (path === orderPath + '/saved-payment') {
-      paid = true;
-      return { paid: true };
-    }
-    return { orders: [] };
-  });
-  assert.match(page.get('payment-method-note').textContent, /4242/);
-  assert.equal(page.get('payment-alternate').hidden, false);
-  assert.ok(!requests.includes(orderPath + '/saved-payment'));
+    if (path === orderPath) return { ...order, status };
+    assert.equal(path, orderPath + '/capture');
+    status = 'paid';
+    return { status };
+  }, { search: '?checkout=approved&token=DEMO', signedIn: false });
+
+  assert.deepEqual(requests, []);
+  await page.signIn({ uid: 'test-buyer' });
+  await settle();
+  assert.deepEqual(requests, [orderPath, orderPath + '/capture', orderPath]);
+  assert.deepEqual(page.historyChanges, ['/pay/' + orderId]);
+  assert.match(page.get('payment-order-status').textContent, /PayPal confirmó/);
+  assert.equal(page.get('payment-pay').disabled, true);
+  assert.deepEqual(page.navigations, []);
+});
+
+test('a pending PayPal capture can be checked without reopening checkout', async () => {
+  const requests = [];
+  let status = 'checkout';
+  const page = await personalPage(async path => {
+    requests.push(path);
+    if (path === orderPath) return { ...order, status };
+    assert.equal(path, orderPath + '/capture');
+    status = status === 'checkout' ? 'processing' : 'paid';
+    return { status };
+  }, { search: '?checkout=approved' });
+
+  assert.match(page.get('payment-order-status').textContent, /PayPal está procesando/);
+  assert.equal(page.get('payment-pay').textContent, 'Verificar pago en PayPal');
   page.get('payment-pay').click();
   await settle();
-  assert.ok(requests.includes(orderPath + '/saved-payment'));
+  assert.equal(requests.filter(path => path.endsWith('/capture')).length, 2);
   assert.deepEqual(page.navigations, []);
   assert.equal(page.get('payment-pay').textContent, 'Pago confirmado');
-  assert.equal(page.get('payment-pay').disabled, true);
 });
 
 test('a failed order shows its error and keeps the purchase history link available', async () => {
   const { get } = await personalPage(async path => {
     if (path === orderPath) throw new Error('No encontramos esta orden.');
-    return { card: null };
+    assert.fail('Unexpected payment request: ' + path);
   });
   assert.equal(get('payment-summary').hidden, true);
   assert.equal(get('payment-order-status').textContent, 'No encontramos esta orden.');
@@ -159,7 +175,7 @@ test('a failed order shows its error and keeps the purchase history link availab
 test('a stalled order times out and can recover on the next refresh', async () => {
   let stalledSignal;
   const buyer = await personalPage(async (path, _, signal) => {
-    if (path !== orderPath) return { card: null };
+    if (path !== orderPath) assert.fail('Unexpected payment request: ' + path);
     if (stalledSignal) return order;
     stalledSignal = signal;
     return new Promise(() => {});
@@ -195,15 +211,20 @@ test('a direct purchase-history visit waits for Firebase and clears data when th
   assert.equal(buyer.get('personal-history-badge').textContent, '');
 });
 
-test('the card setup return confirms the card in its dedicated view', async () => {
+test('cancelling in PayPal keeps the same order available to the buyer', async () => {
   const requests = [];
-  const buyer = await personalPage(async (path, body) => {
-    requests.push([path, body?.sessionId]);
-    return { card: { brand: 'visa', last4: '4242' } };
-  }, { section: 'payment-methods', search: '?stripe_setup=cs_test_example' });
-  assert.deepEqual(requests, [['/buyer/card/complete', 'cs_test_example']]);
-  assert.deepEqual(buyer.historyChanges, ['/personal/payment-methods']);
-  assert.match(buyer.get('buyer-card-current').textContent, /VISA.*4242/);
-  assert.match(buyer.get('buyer-card-status').textContent, /confirmó/);
-  assert.equal(buyer.get('buyer-card-remove').hidden, false);
+  const buyer = await personalPage(async path => {
+    requests.push(path);
+    return { ...order, status: 'checkout' };
+  }, { search: '?checkout=cancelled&token=DEMO' });
+  assert.deepEqual(requests, [orderPath]);
+  assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
+  assert.equal(buyer.get('payment-pay').textContent, 'Continuar con PayPal');
+  assert.equal(buyer.get('payment-pay').disabled, false);
+});
+
+test('the payment method view directs buyers to PayPal from their QR order', async () => {
+  const page = await personalPage(async () => assert.fail('No payment details are needed'), { section: 'payment-methods' });
+  assert.match(page.get('buyer-payment-title').textContent, /PayPal Sandbox/);
+  assert.ok(page.get('personal-dashboard').querySelector('a[href="/personal/scan"]'));
 });
