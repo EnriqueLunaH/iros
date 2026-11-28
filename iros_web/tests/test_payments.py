@@ -24,6 +24,7 @@ SETUP = 'WALLET_SETUP'
 CMID = 'a' * 32
 REFERRAL = 'https://api-m.sandbox.paypal.com/bizsignup/partner/entry?referralToken=demo'
 WALLET_APPROVAL = 'https://www.sandbox.paypal.com/agreements/approve?ba_token=demo'
+ORDER_APPROVAL = f'https://www.sandbox.paypal.com/checkoutnow?token={PAYPAL_ORDER}'
 
 
 class Reply:
@@ -78,6 +79,7 @@ class PaymentsTests(unittest.TestCase):
             self.seller_tracking = options['json']['tracking_id']
             return Reply({'links': [{'href': REFERRAL, 'method': 'GET', 'rel': 'action_url'}]}, 201)
         if path.startswith(f'/v1/customer/partners/{PLATFORM}/merchant-integrations/'):
+            self.assertNotIn('PayPal-Auth-Assertion', options['headers'])
             return Reply({
                 'merchant_id': path.rsplit('/', 1)[-1], 'tracking_id': self.seller_tracking,
                 'payments_receivable': self.seller_ready, 'primary_email_confirmed': True,
@@ -102,6 +104,9 @@ class PaymentsTests(unittest.TestCase):
                 return Reply({}, 422, {'PayPal-Debug-Id': 'fixture-reference'})
             self.remote = {'id': PAYPAL_ORDER, 'intent': 'CAPTURE', 'status': self.order_status,
                            'purchase_units': options['json']['purchase_units']}
+            if 'vault_id' not in options['json']['payment_source']['paypal']:
+                self.remote['status'] = 'PAYER_ACTION_REQUIRED'
+                self.remote['links'] = [{'href': ORDER_APPROVAL, 'method': 'GET', 'rel': 'payer-action'}]
             return Reply(self.remote, 201)
         if path == f'{ORDER_API}/{PAYPAL_ORDER}/capture':
             self.assertEqual(self.remote['status'], 'APPROVED')
@@ -194,7 +199,6 @@ class PaymentsTests(unittest.TestCase):
     def test_checkout_uses_wallet_and_verified_seller_without_a_redirect(self):
         path = self.order()
         self.assertEqual(self.request(path + '/checkout', {}, 'seller').status_code, 403)
-        self.assertEqual(self.request(path + '/checkout', {'clientMetadataId': CMID}, 'unlinked').status_code, 409)
         self.assertEqual(self.request(path + '/checkout', {}, 'buyer').status_code, 409)
         self.assertEqual(self.request(path, uid='buyer').json['status'], 'open')
         attempt = self.request(path + '/checkout', {'clientMetadataId': CMID, 'total': 1, 'vault_id': 'other'}, 'buyer')
@@ -219,6 +223,48 @@ class PaymentsTests(unittest.TestCase):
             orders = self.request(f'/history/{role}', uid=user).json['orders']
             self.assertEqual([entry['id'] for entry in orders], [path.rsplit('/', 1)[-1]])
         self.assertEqual(self.request('/history/purchases', uid='other').json['orders'], [])
+
+    def test_qr_without_wallet_resumes_approval_and_captures_only_the_verified_order(self):
+        path = self.order()
+        checkout, capture = path + '/checkout', path + '/capture'
+        self.assertFalse(self.request(path).json['canPay'])
+        self.assertTrue(self.request(path, uid='unlinked').json['canPay'])
+        self.create_error = True
+        self.assertEqual(self.request(checkout, {}, 'unlinked').status_code, 502)
+        with self.app.extensions['payment_store'].db() as db:
+            db.execute("INSERT INTO paypal_wallets VALUES ('unlinked', 'recently-linked-wallet', 'fixture-client')")
+        self.create_error = False
+
+        result = self.request(checkout, {}, 'unlinked').json
+        self.assertEqual(result['status'], 'awaiting_approval')
+        self.assertEqual(result['url'], ORDER_APPROVAL)
+        self.assertEqual(self.request(checkout, {}, 'unlinked').json, result)
+        first, retry = self.calls_to(ORDER_API)
+        self.assertEqual(first['headers']['PayPal-Request-Id'], retry['headers']['PayPal-Request-Id'])
+        self.assertEqual(first['json'], retry['json'])
+        order_id = result['id']
+        self.assertEqual(retry['json']['payment_source']['paypal'], {'experience_context': {
+            'shipping_preference': 'NO_SHIPPING', 'user_action': 'CONTINUE',
+            'return_url': f'https://iros.example:8443/pay/{order_id}?paypal_checkout=1',
+            'cancel_url': f'https://iros.example:8443/pay/{order_id}?paypal_cancelled=1',
+        }})
+        self.assertEqual(retry['json']['purchase_units'][0]['payee']['merchant_id'], MERCHANT)
+        self.assertEqual(self.request(capture, {'paypalOrder': PAYPAL_ORDER}, 'other').status_code, 403)
+        self.assertEqual(self.request(capture, {'paypalOrder': 'OTHER'}, 'unlinked').status_code, 409)
+        self.assertEqual(self.request(capture, {'paypalOrder': PAYPAL_ORDER}, 'unlinked').status_code, 409)
+        self.assertFalse(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture'))
+
+        self.remote['status'] = 'APPROVED'
+        self.assertEqual(self.request(checkout, {'paypalOrder': 'OTHER'}, 'unlinked').status_code, 409)
+        self.assertEqual(self.event('CHECKOUT.ORDER.APPROVED').status_code, 200)
+        self.assertEqual(self.request(checkout, {'paypalOrder': PAYPAL_ORDER}, 'unlinked').json['status'], 'ready_to_confirm')
+        self.assertEqual(self.event('CHECKOUT.ORDER.APPROVED').status_code, 200)
+        self.assertFalse(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture'))
+        self.assertEqual(self.request('/history/sales').json['orders'], [])
+        self.assertEqual(self.request(capture, {}, 'unlinked').json['status'], 'paid')
+        self.assertEqual(self.request(capture, {'paypalOrder': PAYPAL_ORDER}, 'unlinked').json['status'], 'paid')
+        self.assertEqual(len(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture')), 1)
+        self.assertEqual(self.request('/history/purchases', uid='unlinked').json['orders'][0]['id'], order_id)
 
     def test_wallet_link_reports_missing_sandbox_vault_entitlement(self):
         self.wallet_vault_disabled = True

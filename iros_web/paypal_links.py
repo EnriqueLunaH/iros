@@ -104,8 +104,8 @@ class PayPalLinks:
 
     def seller_status(self, merchant):
         platform = self.require_platform()
-        return self.paypal.request('GET', f'/v1/customer/partners/{platform}/merchant-integrations/{merchant}',
-                                   merchant=merchant)
+        # PayPal verifies onboarding as the platform, using its own OAuth token.
+        return self.paypal.request('GET', f'/v1/customer/partners/{platform}/merchant-integrations/{merchant}')
 
     def seller_ready(self, merchant, details):
         return (details.get('merchant_id') == merchant and details.get('payments_receivable') is True

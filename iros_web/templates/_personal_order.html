@@ -5,9 +5,10 @@
 <section id="payment-summary" hidden class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="payment-title">
   <h2 id="payment-title" class="m-0 fs-2xl fw-800">{{ t('Orden de prueba') }}</h2>
   <ul id="payment-items" class="list-none p-0"></ul>
-  <p class="d-flex fwx-wrap jc-between gap-md fs-xl"><strong>{{ t('Total a pagar (MXN)') }}</strong><strong id="payment-total"></strong></p>
+  <p class="d-flex fwx-wrap jc-between gap-md fs-xl"><strong id="payment-total-label">{{ t('Total a pagar (MXN)') }}</strong><strong id="payment-total"></strong></p>
   <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="personal-action w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Pagar con PayPal') }}</button>
   <button id="order-wallet-link" type="button" hidden class="personal-action w-p100 mt-sm p-md rounded-xl border-2 border-solid border-subtle bg-white text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Vincular PayPal Personal') }}</button>
   <p id="payment-checkout-status" role="status" class="personal-feedback mb-0 text-main"></p>
   <p id="payment-method-note" class="fs-sm text-muted">{{ t('Este es un pago de prueba con PayPal Sandbox.') }}</p>
+  <a id="payment-success" href="{{ url_for('personal_section', section='purchases') }}" hidden class="d-block text-main fw-600 {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
 </section>

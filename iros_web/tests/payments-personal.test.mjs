@@ -13,7 +13,7 @@ import { language, locale, t } from '../static/js/i18n.mjs';
 const orderId = 'a'.repeat(32);
 const orderPath = '/orders/' + orderId;
 const origin = 'https://iros.example';
-const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', walletLinked: true };
+const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', walletLinked: true, canPay: true };
 const python = process.env.IROS_TEST_PYTHON || (process.platform === 'win32' ? resolve('.venv/Scripts/python.exe') : 'python3');
 const html = JSON.parse(execFileSync(python, ['-X', 'utf8', '-c', `
 import json
@@ -212,7 +212,7 @@ test('a direct purchase-history visit waits for Firebase and clears data when th
   assert.equal(buyer.get('personal-history-badge').textContent, '');
 });
 
-test('an unlinked buyer can open Sandbox from the QR, and cancelling returns to the same order', async () => {
+test('an unlinked buyer can still choose to link a Wallet from the QR', async () => {
   const requests = [];
   const url = 'https://www.sandbox.paypal.com/agreements/approve?ba_token=wallet';
   const buyer = await personalPage(async (path, body) => {
@@ -224,11 +224,61 @@ test('an unlinked buyer can open Sandbox from the QR, and cancelling returns to 
   }, { search: '?wallet_link=application-state&cancelled=1' });
   assert.deepEqual(requests, [orderPath]);
   assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
-  assert.equal(buyer.get('payment-pay').disabled, true);
+  assert.equal(buyer.get('payment-pay').disabled, false);
   assert.equal(buyer.get('order-wallet-link').hidden, false);
   buyer.get('order-wallet-link').click();
   await settle();
   assert.deepEqual(buyer.navigations, [url]);
+});
+
+test('an unlinked buyer can approve the order in Sandbox, including after cancellation', async () => {
+  const approval = 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPALORDER';
+  const requests = [];
+  const buyer = await personalPage(async (path, body) => {
+    requests.push(path);
+    if (path === orderPath) return { ...order, walletLinked: false, status: 'awaiting_approval' };
+    assert.equal(path, orderPath + '/checkout');
+    assert.deepEqual(JSON.parse(JSON.stringify(body)), {});
+    return { status: 'awaiting_approval', url: approval };
+  }, { search: '?paypal_cancelled=1&token=PAYPALORDER' });
+  assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
+  assert.deepEqual(requests, [orderPath]);
+  assert.match(buyer.get('payment-checkout-status').textContent, /Cancelaste el pago/);
+  buyer.get('payment-pay').click();
+  await settle();
+  assert.deepEqual(buyer.navigations, [approval]);
+});
+
+test('returning from PayPal waits for the signed-in buyer to confirm the payment in IROS', async () => {
+  const requests = [];
+  let ready = false;
+  let paid = false;
+  const buyer = await personalPage(async (path, body) => {
+    requests.push(path);
+    if (path === orderPath) return { ...order, walletLinked: false, status: paid ? 'paid' : ready ? 'ready_to_confirm' : 'awaiting_approval' };
+    if (path === orderPath + '/checkout') {
+      assert.deepEqual(JSON.parse(JSON.stringify(body)), { paypalOrder: 'PAYPALORDER' });
+      ready = true;
+      return { status: 'ready_to_confirm' };
+    }
+    assert.equal(path, orderPath + '/capture');
+    assert.deepEqual(JSON.parse(JSON.stringify(body)), {});
+    paid = true;
+    return { status: 'paid' };
+  }, { search: '?paypal_checkout=1&token=PAYPALORDER&PayerID=TEST', signedIn: false });
+  assert.deepEqual(requests, []);
+  await buyer.signIn({ uid: 'test-buyer' });
+  await settle();
+  assert.equal(requests.filter(path => path.endsWith('/checkout')).length, 1);
+  assert.equal(requests.filter(path => path.endsWith('/capture')).length, 0);
+  assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
+  assert.equal(buyer.get('payment-pay').textContent, 'Confirmar pago en IROS');
+  buyer.get('payment-pay').click();
+  await settle();
+  assert.equal(requests.filter(path => path.endsWith('/capture')).length, 1);
+  assert.equal(buyer.get('personal-page-title').textContent, 'Pago confirmado');
+  assert.equal(buyer.get('payment-success').hidden, false);
+  assert.equal(buyer.get('payment-pay').hidden, true);
 });
 
 test('the payment method view shows the linkage for the signed-in buyer', async () => {

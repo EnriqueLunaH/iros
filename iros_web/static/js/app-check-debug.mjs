@@ -1,4 +1,7 @@
 import { t } from './i18n.mjs';
+
+let openedForRejection = false;
+
 function createDebugToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -58,15 +61,20 @@ async function copyToken(input) {
 export function showDebugRegistration({ firebase, appCheckDebugLan }, { expand = true } = {}) {
   const panel = document.querySelector('#app-check-debug');
   const registration = panel?.querySelector('[data-app-check-registration]');
-  if (!registration?.hidden) return;
-  panel.querySelector('[data-app-check-local]').hidden = appCheckDebugLan;
-  panel.querySelector('[data-app-check-lan]').hidden = !appCheckDebugLan;
-  panel.querySelector('[data-app-check-console]').href =
-    `https://console.firebase.google.com/project/${encodeURIComponent(firebase.projectId)}/appcheck/apps`;
-  panel.querySelector('[data-app-check-app-id]').textContent = firebase.appId;
-  registration.hidden = false;
-  panel.hidden = false;
-  panel.open = expand;
+  if (!registration) return;
+  if (registration.hidden) {
+    panel.querySelector('[data-app-check-local]').hidden = appCheckDebugLan;
+    panel.querySelector('[data-app-check-lan]').hidden = !appCheckDebugLan;
+    panel.querySelector('[data-app-check-console]').href =
+      `https://console.firebase.google.com/project/${encodeURIComponent(firebase.projectId)}/appcheck/apps`;
+    panel.querySelector('[data-app-check-app-id]').textContent = firebase.appId;
+    registration.hidden = false;
+    panel.hidden = false;
+  }
+  if (expand && !openedForRejection) {
+    panel.open = true;
+    openedForRejection = true;
+  }
 }
 
 export async function showLanDebugToken(appId) {

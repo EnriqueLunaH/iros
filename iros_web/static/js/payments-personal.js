@@ -19,15 +19,19 @@ const access = $('#personal-access');
 const workspace = $('#personal-dashboard');
 const params = new URLSearchParams(location.search);
 let walletReturn = params.get('wallet_link');
+let paypalReturn = orderId && params.get('paypal_checkout') === '1' ? params.get('token') : null;
+const paypalCancelled = orderId && params.get('paypal_cancelled') === '1';
 if (walletReturn) {
   if (params.get('cancelled') === '1') walletReturn = null;
   const query = walletReturn ? '?wallet_link=' + encodeURIComponent(walletReturn) : '';
   history.replaceState(null, '', location.pathname + query);
+} else if (paypalCancelled) {
+  history.replaceState(null, '', location.pathname);
 }
 let auth, account = null, timer, stream, frame, lastPaid = false, refreshing = false, cameraGeneration = 0;
 let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
-let checkoutInFlight = false, orderAction, orderNeedsWallet = false;
+let checkoutInFlight = false, orderAction, offerOrderWallet = false, checkoutUsesWallet = false;
 let walletBusy = false, walletCanLink = false, walletLinked = false;
 let historySnapshot;
 const loginButton = $('#buyer-login');
@@ -73,7 +77,7 @@ async function readPayment(path) {
 function updatePaymentControls() {
   if (payButton) payButton.disabled = checkoutInFlight || !orderAction;
   if (orderWalletLink) {
-    orderWalletLink.hidden = !orderNeedsWallet;
+    orderWalletLink.hidden = !offerOrderWallet;
     orderWalletLink.disabled = walletBusy;
   }
   for (const button of [walletLink, orderWalletLink]) {
@@ -148,33 +152,49 @@ async function refreshOrder(version) {
       $('#payment-items').append(item);
     }
     $('#payment-total').textContent = paymentMoney(order.total);
-    const mayPay = ['open', 'checkout'].includes(order.status);
+    const awaitingApproval = order.status === 'awaiting_approval';
+    const readyToConfirm = order.status === 'ready_to_confirm';
+    const paid = order.status === 'paid';
+    const mayPay = order.canPay && (awaitingApproval || ['open', 'checkout'].includes(order.status));
     const pending = order.status === 'processing';
-    orderNeedsWallet = mayPay && !order.walletLinked;
-    orderAction = pending ? 'capture' : mayPay && order.walletLinked ? 'checkout' : undefined;
+    offerOrderWallet = mayPay && order.status === 'open' && !order.walletLinked;
+    orderAction = mayPay ? 'checkout' : order.canPay && (pending || readyToConfirm) ? 'capture' : undefined;
+    checkoutUsesWallet = mayPay && !awaitingApproval && order.walletLinked;
     // Start device data collection while the buyer reviews the order.
-    if (orderAction === 'checkout') void collectCheckoutMetadata().catch(() => {});
+    if (checkoutUsesWallet) void collectCheckoutMetadata().catch(() => {});
     updatePaymentControls();
-    payButton.textContent = order.status === 'paid' ? t('Pago confirmado') :
-      pending ? t('Verificar pago en PayPal') : t('Pagar con PayPal');
+    payButton.textContent = paid ? t('Pago confirmado') : pending ? t('Verificar pago en PayPal') :
+      readyToConfirm ? t('Confirmar pago en IROS') : awaitingApproval ? t('Continuar en PayPal') : t('Pagar con PayPal');
+    payButton.hidden = paid;
+    $('#personal-page-title').textContent = paid ? t('Pago confirmado') : t('Revisa tu compra');
+    $('#payment-total-label').textContent = paid ? t('Total pagado (MXN)') : t('Total a pagar (MXN)');
+    $('#payment-success').hidden = !paid;
+    $('#payment-method-note').hidden = paid;
     if (!mayPay && !orderAction) checkoutStatus.textContent = '';
     const messages = {
       paid: t('PayPal confirmó el pago.'),
       processing: t('PayPal está procesando tu pago de prueba.'),
+      awaiting_approval: t('Elige un método de pago en PayPal Sandbox y vuelve a IROS.'),
+      ready_to_confirm: t('Tu método de pago está listo. Confirma la compra en IROS.'),
       failed: t('PayPal no completó el pago. Pide un nuevo QR al tendero.'),
       verification_required: t('PayPal pidió una verificación adicional. El pago sigue sin completarse.'),
       expired: t('La orden expiró. Pide un nuevo QR al tendero.'),
       cancelled: t('La orden fue cancelada. Pide un nuevo QR al tendero.'),
     };
-    const message = messages[order.status] || (orderNeedsWallet
-      ? t('Vincula tu cuenta de PayPal antes de pagar.')
-      : t('Revisa los productos y confirma el pago en IROS.'));
+    const message = messages[order.status] || (!order.canPay
+      ? t('Esta orden debe pagarla el cliente autorizado.')
+      : checkoutUsesWallet ? t('Revisa los productos y confirma el pago en IROS.')
+        : t('Revisa los productos y elige un método de pago en PayPal Sandbox.'));
     if (orderStatus.textContent !== message) orderStatus.textContent = message;
-    if (order.status === 'paid' && !lastPaid) { lastPaid = true; toast(t('¡Pago confirmado! Tu compra quedó registrada.')); }
+    if (paid && !lastPaid) {
+      lastPaid = true;
+      $('#personal-page-title').focus({ preventScroll: true });
+      toast(t('¡Pago confirmado! Tu compra quedó registrada.'));
+    }
   } catch (exception) {
     if (version !== sessionVersion) return;
     orderAction = undefined;
-    orderNeedsWallet = false;
+    offerOrderWallet = checkoutUsesWallet = false;
     updatePaymentControls();
     if (orderStatus.textContent !== exception.message) orderStatus.textContent = exception.message;
   }
@@ -264,7 +284,7 @@ logoutButton?.addEventListener('click', async () => {
   catch (exception) { focusSignIn = false; toast(exception.message); }
   finally { logoutButton.disabled = false; }
 });
-async function submitOrder(action) {
+async function submitOrder(action, paypalOrder) {
   if (!account || !action || checkoutInFlight) return;
   const version = sessionVersion;
   checkoutInFlight = true;
@@ -272,14 +292,19 @@ async function submitOrder(action) {
   checkoutStatus.textContent = action === 'capture'
     ? t('Verificando el pago con PayPal…') : t('Procesando tu pago con PayPal…');
   try {
-    let body = {};
-    if (action === 'checkout') {
+    let body = paypalOrder ? { paypalOrder } : {};
+    if (action === 'checkout' && checkoutUsesWallet && !paypalOrder) {
       try { body = { clientMetadataId: await collectCheckoutMetadata() }; }
       catch { throw new Error(t('No se pudo preparar la verificación del pago con PayPal.')); }
     }
     if (version !== sessionVersion) return;
-    await paymentRequest('/orders/' + encodeURIComponent(orderId) + '/' + action, body);
+    const result = await paymentRequest('/orders/' + encodeURIComponent(orderId) + '/' + action, body);
     if (version !== sessionVersion) return;
+    if (result.url) { location.assign(result.url); return; }
+    if (paypalOrder) {
+      paypalReturn = null;
+      history.replaceState(null, '', location.pathname);
+    }
     checkoutStatus.textContent = '';
     await refreshOrder(version);
   } catch (exception) {
@@ -362,12 +387,13 @@ getFirebaseContext().then(({ app }) => {
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     refreshing = false;
     historySnapshot = undefined;
-    checkoutInFlight = orderNeedsWallet = walletBusy = walletLinked = walletCanLink = false;
+    checkoutInFlight = offerOrderWallet = checkoutUsesWallet = walletBusy = walletLinked = walletCanLink = false;
     orderAction = undefined;
     if (walletStatus) walletStatus.textContent = '';
     updatePaymentControls();
     if (orderId) {
-      checkoutStatus.textContent = '';
+      checkoutStatus.textContent = paypalCancelled ? t('Cancelaste el pago en PayPal. Puedes volver a intentarlo.') : '';
+      $('#personal-page-title').textContent = t('Revisa tu compra');
       orderStatus.textContent = t('Cargando la orden…');
       $('#payment-summary').hidden = true;
       $('#payment-items').replaceChildren();
@@ -401,6 +427,7 @@ getFirebaseContext().then(({ app }) => {
       ($('#personal-page-title') || $('[data-route-path]:not([hidden]) h1')).focus();
     }
     if (walletReturn) void linkWallet();
+    if (paypalReturn) void submitOrder('checkout', paypalReturn);
     syncSectionRequests();
   });
 }).catch(error);

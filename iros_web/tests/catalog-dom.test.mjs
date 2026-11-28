@@ -319,9 +319,16 @@ test('seller QR is a server order and only a confirmed server payment displays s
   assert.equal(Object.hasOwn(calls[0].body.items[0], 'price'), false);
   await ui.intervals[0]();
   assert.deepEqual(confirmations, []);
+  assert.equal(ui.document.querySelector('#charge-success').hidden, true);
   paid = true;
   await ui.intervals[0]();
   assert.deepEqual(confirmations, ['order-fixture']);
+  assert.equal(ui.document.querySelector('#charge-success').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-qr').hidden, true);
+  assert.equal(ui.document.querySelector('#charge-success-total').textContent, '$60.00');
+  ui.document.querySelector('#charge-new-sale').click();
+  assert.equal(ui.document.querySelector('#charge-success').hidden, true);
+  assert.equal(ui.document.querySelector('#charge-cart').hidden, false);
   assert.equal(ui.document.querySelector('#charge-count').textContent, '0 artículos');
   assert.equal(ui.document.querySelector('#charge-approve'), null);
 });

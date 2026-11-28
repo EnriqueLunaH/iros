@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import abort, jsonify, render_template, request
 from i18n import payment_message
-from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, request_id
+from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, approval_link, request_id
 from paypal_links import LINK_STATE, PayPalLinks
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
@@ -68,7 +68,7 @@ class PaymentStore:
 
 def view_order(order):
     status = order['status']
-    if status in ('open', 'checkout') and not order['paypal_order'] and order['created'] + 1800 < time.time():
+    if status in ('open', 'checkout', 'awaiting_approval') and not order['paypal_order'] and order['created'] + 1800 < time.time():
         status = 'expired'
     return dict(id=order['id'], status=status, items=json.loads(order['items']),
                 total=order['total'], currency='mxn', created=order['created'], paid=order['paid'])
@@ -217,7 +217,7 @@ def register_payments(app):
         with store().db() as db:
             db.execute("""
                 UPDATE orders SET status=?, capture_id=?, paid=?
-                WHERE id=? AND paypal_order=? AND status IN ('checkout', 'processing')
+                WHERE id=? AND paypal_order=? AND status IN ('checkout', 'awaiting_approval', 'ready_to_confirm', 'processing')
                 AND (capture_id IS NULL OR capture_id=?)
             """, (status, capture_id, int(time.time()) if status == 'paid' else None,
                   order['id'], order['paypal_order'], capture_id))
@@ -333,7 +333,8 @@ def register_payments(app):
         order = store().order(order_id)
         if order['buyer'] and uid not in (order['seller'], order['buyer']):
             raise PaymentError('Esta orden ya está siendo pagada por otro cliente.', 403)
-        return dict(view_order(order), walletLinked=bool(uid != order['seller'] and links.wallet(uid)))
+        can_pay = uid != order['seller']
+        return dict(view_order(order), canPay=can_pay, walletLinked=bool(can_pay and links.wallet(uid)))
 
     @app.post('/api/payments/orders/<order_id>/checkout')
     def payment_checkout(order_id):
@@ -346,62 +347,75 @@ def register_payments(app):
                 raise PaymentError('No encontramos esta orden.', 404)
             if uid == order['seller'] or (order['buyer'] and order['buyer'] != uid):
                 raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
-            if order['status'] in ('paid', 'failed', 'verification_required', 'processing'):
+            if 'paypalOrder' in payload and (not order['paypal_order'] or payload['paypalOrder'] != order['paypal_order']):
+                raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 409)
+            if order['status'] in ('paid', 'failed', 'verification_required', 'processing', 'ready_to_confirm'):
                 return view_order(order)
-            if view_order(order)['status'] not in ('open', 'checkout'):
+            if view_order(order)['status'] not in ('open', 'checkout', 'awaiting_approval'):
                 raise PaymentError('La orden ya no está disponible para iniciar el pago.', 409)
             require_current_merchant(order)
-            wallet = None
+            status = order['status']
+            wallet = order['checkout_wallet']
             cmid = order['checkout_cmid']
-            if not order['paypal_order']:
-                wallet = order['checkout_wallet'] or links.wallet(uid)
-                if not wallet:
-                    raise PaymentError('Vincula tu cuenta de PayPal antes de pagar.', 409)
-                cmid = cmid or payload.get('clientMetadataId')
-                if not isinstance(cmid, str) or not re.fullmatch(r'[0-9a-f]{32}', cmid):
-                    raise PaymentError('No se pudo preparar la verificación del pago con PayPal.', 409)
-            db.execute("UPDATE orders SET buyer=?, status='checkout',checkout_wallet=?,checkout_cmid=? WHERE id=?",
-                       (uid, wallet, cmid, order_id))
+            if status == 'open':
+                wallet = links.wallet(uid)
+                status = 'checkout' if wallet else 'awaiting_approval'
+                if wallet:
+                    cmid = payload.get('clientMetadataId')
+                    if not isinstance(cmid, str) or not re.fullmatch(r'[0-9a-f]{32}', cmid):
+                        raise PaymentError('No se pudo preparar la verificación del pago con PayPal.', 409)
+                db.execute('UPDATE orders SET buyer=?, status=?, checkout_wallet=?, checkout_cmid=? WHERE id=?',
+                           (uid, status, wallet, cmid, order_id))
 
-        if order['paypal_order']:
-            capture_approved_order(order)
-            return view_order(store().order(order_id))
+        if not order['paypal_order']:
+            total = amount(order['total'])
+            if status == 'awaiting_approval':
+                return_url = f'{configured()}/pay/{order_id}'
+                source = {'experience_context': {
+                    'shipping_preference': 'NO_SHIPPING', 'user_action': 'CONTINUE',
+                    'return_url': return_url + '?paypal_checkout=1',
+                    'cancel_url': return_url + '?paypal_cancelled=1',
+                }}
+            else:
+                source = {'vault_id': wallet}
+            remote = paypal.request('POST', ORDER_API, {
+                'intent': 'CAPTURE',
+                'purchase_units': [{
+                    'reference_id': order_id, 'custom_id': order_id,
+                    'payee': {'merchant_id': order['merchant']},
+                    'amount': {**total, 'breakdown': {'item_total': total}},
+                    'items': [dict(name=line['name'][:127], quantity=str(line['quantity']),
+                                   unit_amount=amount(line['unitAmount'])) for line in json.loads(order['items'])],
+                }],
+                'payment_source': {'paypal': source},
+            }, key=request_id(order_id, 'create'), merchant=order['merchant'], metadata=cmid)
+            paypal_id = remote.get('id', '')
+            if not isinstance(paypal_id, str) or not PAYPAL_ID.fullmatch(paypal_id):
+                raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 502)
+            with store().db() as db:
+                db.execute('UPDATE orders SET paypal_order=?, checkout_wallet=NULL WHERE id=? AND paypal_order IS NULL',
+                           (paypal_id, order_id))
 
-        total = amount(order['total'])
-        items = [
-            dict(name=line['name'][:127], quantity=str(line['quantity']), unit_amount=amount(line['unitAmount']))
-            for line in json.loads(order['items'])
-        ]
-        payload = {
-            'intent': 'CAPTURE',
-            'purchase_units': [{
-                'reference_id': order_id, 'custom_id': order_id,
-                'payee': {'merchant_id': order['merchant']},
-                'amount': {**total, 'breakdown': {'item_total': total}},
-                'items': items,
-            }],
-            'payment_source': {'paypal': {'vault_id': wallet}},
-        }
-        remote = paypal.request('POST', ORDER_API, payload, key=request_id(order_id, 'create'),
-                               merchant=order['merchant'], metadata=cmid)
-        paypal_id = remote.get('id', '')
-        if not isinstance(paypal_id, str) or not PAYPAL_ID.fullmatch(paypal_id):
-            raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 502)
-        with store().db() as db:
-            db.execute("UPDATE orders SET paypal_order=?, checkout_wallet=NULL WHERE id=? AND paypal_order IS NULL",
-                       (paypal_id, order_id))
         stored = store().order(order_id)
-        if stored['status'] == 'checkout':
-            capture_approved_order(stored)
-        return view_order(store().order(order_id))
+        if stored['status'] not in ('checkout', 'awaiting_approval'):
+            return view_order(stored)
+        url = capture_approved_order(stored, resume='paypalOrder' not in payload)
+        result = view_order(store().order(order_id))
+        if url and result['status'] == 'awaiting_approval':
+            result['url'] = url
+        return result
 
-    def capture_approved_order(order):
+    def capture_approved_order(order, *, resume=False):
         require_current_merchant(order)
         order_id = order['id']
         path = f"{ORDER_API}/{order['paypal_order']}"
         auth = {'merchant': order['merchant']}
         remote = paypal.request('GET', path, **auth)
         captures = verify_paypal_order(order, remote)
+        if not captures and order['status'] == 'awaiting_approval' and remote.get('status') == 'APPROVED':
+            with store().db() as db:
+                db.execute("UPDATE orders SET status='ready_to_confirm' WHERE id=? AND status='awaiting_approval'", (order_id,))
+            return
         if not captures and remote.get('status') == 'APPROVED':
             paypal.request('POST', path + '/capture', {}, key=request_id(order_id, 'capture'),
                            metadata=order['checkout_cmid'], **auth)
@@ -411,10 +425,13 @@ def register_payments(app):
             sync_capture(order, captures)
         elif remote.get('status') == 'VOIDED':
             with store().db() as db:
-                db.execute("UPDATE orders SET status='expired' WHERE id=? AND status='checkout'", (order_id,))
+                db.execute("UPDATE orders SET status='expired' WHERE id=? AND status IN ('checkout', 'awaiting_approval', 'ready_to_confirm')", (order_id,))
+        elif order['status'] == 'awaiting_approval' and remote.get('status') in ('CREATED', 'SAVED', 'PAYER_ACTION_REQUIRED'):
+            if resume:
+                return approval_link(remote)
         elif remote.get('status') == 'PAYER_ACTION_REQUIRED':
             with store().db() as db:
-                db.execute("UPDATE orders SET status='verification_required' WHERE id=? AND status='checkout'", (order_id,))
+                db.execute("UPDATE orders SET status='verification_required' WHERE id=? AND status IN ('checkout', 'ready_to_confirm')", (order_id,))
         else:
             raise PaymentError('PayPal todavía no confirmó la captura.', 409)
 
@@ -424,8 +441,14 @@ def register_payments(app):
         order = store().order(order_id)
         if order['buyer'] != uid:
             raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict) and 'paypalOrder' in payload and (
+                not order['paypal_order'] or payload['paypalOrder'] != order['paypal_order']):
+            raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 409)
         if order['status'] in ('paid', 'failed', 'expired', 'verification_required'):
             return view_order(order)
+        if order['status'] == 'awaiting_approval':
+            raise PaymentError('Primero vuelve de PayPal para confirmar la compra en IROS.', 409)
         if not order['paypal_order']:
             raise PaymentError('Primero inicia el pago en PayPal.', 409)
         capture_approved_order(order)
@@ -502,14 +525,15 @@ def register_payments(app):
         if not isinstance(paypal_id, str) or not isinstance(resource_id, str):
             return dict(received=True)
         with store().db() as db:
-            row = db.execute("SELECT * FROM orders WHERE paypal_order=? AND status IN ('checkout','processing')",
+            row = db.execute("SELECT * FROM orders WHERE paypal_order=? AND status IN ('checkout','awaiting_approval','ready_to_confirm','processing')",
                              (paypal_id,)).fetchone()
         if row:
             if not paypal.verify_webhook(request.headers, raw, webhook_id):
                 raise PaymentError('PayPal no pudo verificar la firma del evento.')
             order = dict(row)
             if approved:
-                capture_approved_order(order)
+                if order['status'] != 'ready_to_confirm':
+                    capture_approved_order(order)
                 return dict(received=True)
             require_current_merchant(order)
             remote = paypal.request('GET', f'{ORDER_API}/{paypal_id}', merchant=order['merchant'])

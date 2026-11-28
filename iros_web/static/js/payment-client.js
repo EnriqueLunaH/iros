@@ -63,7 +63,7 @@ export function initBusinessPayments({ showFeedback }) {
   const chargeStatus = document.querySelector('#charge-paypal-status');
   const shell = document.querySelector('#business-shell');
   const settingsLink = document.querySelector('#paypal-settings-link');
-  const history = document.querySelector('#sales-history');
+  const salesHistory = document.querySelector('#sales-history');
   const accountIdentity = document.querySelector('#paypal-merchant');
   const accountId = document.querySelector('#paypal-merchant-id');
   const connect = document.querySelector('#paypal-seller-link');
@@ -103,11 +103,11 @@ export function initBusinessPayments({ showFeedback }) {
       if (version !== accountVersion) return;
       if (seen) for (const order of orders) if (!seen.has(order.id)) confirmPayment(order.id);
       seen = new Set(orders.map(order => order.id));
-      if (history) renderPaymentHistory(history, orders);
+      if (salesHistory) renderPaymentHistory(salesHistory, orders);
     } catch (error) {
       if (version !== accountVersion) return;
       if (checkAccount && !accountVerified) renderAccount(null, error.message);
-      if (history) history.textContent = error.message;
+      if (salesHistory) salesHistory.textContent = error.message;
     }
     finally { if (refreshing === version) refreshing = undefined; }
   }
@@ -144,7 +144,7 @@ export function initBusinessPayments({ showFeedback }) {
     accountVersion++;
     linkBusy = false; linkFeedback = '';
     seen = null; notified.clear();
-    if (history) history.replaceChildren();
+    if (salesHistory) salesHistory.replaceChildren();
     renderAccount(null, account ? t('Cargando…') : t('Inicia sesión para verificar la configuración de PayPal.'));
     if (!account) return;
     if (sellerReturn) void connectSeller();

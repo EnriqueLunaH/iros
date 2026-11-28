@@ -41,10 +41,12 @@ function render() {
   $('#charge-cart').hidden = phase !== 'cart';
   $('#charge-gateway').hidden = !['gateway', 'connecting'].includes(phase);
   $('#charge-qr').hidden = phase !== 'qr';
+  $('#charge-order-heading').hidden = $('#charge-note').hidden = phase === 'paid';
+  $('#charge-success').hidden = phase !== 'paid';
   $('#charge-generate').disabled = !gatewayReady || phase === 'connecting';
   $('#charge-generate').textContent = phase === 'connecting' ? t('Conectando con la pasarela...') : t('Generar QR');
   document.querySelectorAll('[data-charge-step]').forEach(el => {
-    const current = phase === 'cart' ? 0 : phase === 'qr' ? 2 : 1;
+    const current = phase === 'cart' ? 0 : ['qr', 'paid'].includes(phase) ? 2 : 1;
     const step = Number(el.dataset.chargeStep);
     el.classList.toggle('tone-lime', step <= current);
     if (step === current) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
@@ -121,6 +123,12 @@ function returnToCart() {
   if (!chargePanel.hidden) $('#charge-continue').focus({ preventScroll: true });
 }
 $('#charge-back').addEventListener('click', returnToCart);
+$('#charge-new-sale').addEventListener('click', () => {
+  phase = 'cart';
+  $('#charge-status').textContent = '';
+  render();
+  document.querySelector('[data-add-product]:not(:disabled)')?.focus({ preventScroll: true });
+});
 $('#charge-cancel').addEventListener('click', async () => {
   if (!activeOrder) returnToCart();
   else {
@@ -162,8 +170,11 @@ $('#charge-generate').addEventListener('click', async () => {
         const result = await window.irosPayments.request('/orders/' + current);
         if (activeOrder !== current) return;
         if (result.status === 'paid') {
-          clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'cart'; updatePulse(); render();
-          $('#charge-status').textContent = t('¡Pago confirmado! La venta ya aparece en el historial.');
+          clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'paid';
+          $('#charge-success-total').textContent = money(result.total ?? activeOrderTotal);
+          $('#charge-status').textContent = '';
+          updatePulse(); render();
+          if (!chargePanel.hidden) $('#charge-success-title').focus({ preventScroll: true });
           window.irosPayments.confirmPayment(current);
         } else if (['failed', 'verification_required'].includes(result.status)) {
           returnToCart(); window.irosPayments.showFeedback(t('PayPal no completó el pago. Genera un nuevo QR.'));
@@ -187,8 +198,9 @@ function refreshCatalog(next) {
   const fingerprint = JSON.stringify(next.map(({ sku, name, category, price, stock }) => ({ sku, name, category, price, stock })));
   if (fingerprint === catalogFingerprint) return;
   catalogFingerprint = fingerprint;
-  const hadItems = count() > 0 || phase !== 'cart';
-  phase = 'cart'; updatePulse();
+  const hadItems = phase !== 'paid' && (count() > 0 || phase !== 'cart');
+  if (phase !== 'paid') phase = 'cart';
+  updatePulse();
   products = next.map(product => ({ ...product }));
   quantities = products.map(() => 0);
   cardContainer.replaceChildren();
@@ -217,7 +229,9 @@ document.addEventListener('iros:auth', event => {
   if (event.detail.uid === account) return;
   account = event.detail.uid;
   accountVersion++;
+  phase = 'cart';
   refreshCatalog([]);
+  render();
   $('#charge-status').textContent = '';
   $('#charge-qr-image').removeAttribute('src');
   $('#charge-payment-link').removeAttribute('href');
