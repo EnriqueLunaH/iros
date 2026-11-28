@@ -22,9 +22,8 @@ class LocaleTests(unittest.TestCase):
             '/business/history': ('Ventas de prueba confirmadas', 'Confirmed test sales'),
             '/business/privacy': ('Los controles de privacidad están en desarrollo.', 'Privacy controls are in development.'),
             '/personal': ('Resumen de compras', 'Purchase summary'),
-            '/personal/scan': ('Abrir cámara', 'Open camera'),
+            '/personal/pay': ('Código de cinco dígitos', 'Five-digit code'),
             '/personal/purchases': ('Historial de pagos', 'Payment history'),
-            '/personal/payment-methods': ('Método de pago', 'Payment method'),
             '/personal/settings': ('Apariencia', 'Appearance'),
         }
         response = self.client.post('/language', data={

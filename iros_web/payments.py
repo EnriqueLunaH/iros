@@ -1,4 +1,4 @@
-"""PayPal sandbox QR orders and authenticated sales and purchase histories."""
+"""PayPal Sandbox orders and authenticated sales and purchase histories."""
 
 import json
 import logging
@@ -16,12 +16,14 @@ import requests
 from flask import abort, jsonify, render_template, request
 from i18n import payment_message
 from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, approval_link, request_id
-from paypal_links import LINK_STATE, PayPalLinks
+from paypal_links import PayPalLinks
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
 
 
 SALES_TIME_ZONE = ZoneInfo('America/Mexico_City')
+ORDER_CODE_LIFETIME = 300
+ORDER_CODE_ATTEMPT_LIMIT = 5
 
 
 class PaymentStore:
@@ -38,6 +40,12 @@ class PaymentStore:
                 CREATE INDEX IF NOT EXISTS sales ON orders(seller, status, created);
                 CREATE INDEX IF NOT EXISTS purchases ON orders(buyer, status, created);
                 CREATE INDEX IF NOT EXISTS seller_paid_totals ON orders(seller, paid, total) WHERE status='paid';
+                CREATE TABLE IF NOT EXISTS order_codes (
+                  code TEXT PRIMARY KEY, order_id TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS order_codes_expiry ON order_codes(expires);
+                CREATE TABLE IF NOT EXISTS order_code_attempts (
+                  uid TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires INTEGER NOT NULL);
+                CREATE INDEX IF NOT EXISTS order_code_attempts_expiry ON order_code_attempts(expires);
                 CREATE TABLE IF NOT EXISTS paypal_sellers (
                   uid TEXT PRIMARY KEY, merchant TEXT UNIQUE NOT NULL, client_id TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS paypal_wallets (
@@ -127,8 +135,8 @@ def matches_amount(money, cents):
 class RedactPaymentReturn(logging.Filter):
     def filter(self, record):
         message = record.getMessage()
-        if any(path in message for path in ('/pay/', '/business/settings?', '/personal/payment-methods?')):
-            record.msg = re.sub(r'(/pay/[\w-]+|/business/settings|/personal/payment-methods)\?[^ ]+', r'\1?[redacted]', message)
+        if '/pay/' in message or '/business/settings?' in message:
+            record.msg = re.sub(r'(/pay/[\w-]+|/business/settings)\?[^ ]+', r'\1?[redacted]', message)
             record.args = ()
         return True
 
@@ -183,7 +191,7 @@ def register_payments(app):
         configured()
         links.require_platform()
         if order['merchant'] != links.seller(order['seller']):
-            raise PaymentError('La configuración de PayPal cambió. Pide al negocio un nuevo QR.', 409)
+            raise PaymentError('La configuración de PayPal cambió. Pide al negocio una nueva orden.', 409)
 
     def verify_paypal_order(order, remote):
         units = remote.get('purchase_units')
@@ -257,36 +265,10 @@ def register_payments(app):
         merchant = links.finish_seller(uid, payload.get('state'), payload.get('merchantId'))
         return dict(ready=True, merchantId=merchant, canLink=False)
 
-    @app.get('/api/payments/wallet')
-    def payment_wallet():
-        uid = identity()
-        return dict(linked=bool(links.wallet(uid)), canLink=bool(PAYPAL_ID.fullmatch(links.platform)))
-
-    @app.post('/api/payments/wallet/link')
-    def payment_wallet_link():
-        uid, payload = identity(), body()
-        path = '/personal/payment-methods'
-        order_id = payload.get('orderId')
-        if order_id is not None:
-            if not isinstance(order_id, str) or not LINK_STATE.fullmatch(order_id):
-                raise PaymentError('Orden inválida.')
-            order = store().order(order_id)
-            if order['seller'] == uid or order['buyer'] not in (None, uid):
-                raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
-            path = f'/pay/{order_id}'
-        return dict(url=links.start_buyer(uid, configured(), path))
-
-    @app.post('/api/payments/wallet/complete')
-    def payment_wallet_complete():
-        uid, payload = identity(), body()
-        configured()
-        links.finish_buyer(uid, payload.get('state'))
-        return dict(linked=True)
-
     @app.post('/api/payments/orders')
     def payment_order_create():
         uid = identity()
-        origin = configured()
+        configured()
         links.require_platform()
         merchant = links.seller(uid)
         if not merchant:
@@ -318,23 +300,64 @@ def register_payments(app):
             raise PaymentError('El total debe estar entre $10 y $1,000,000 MXN.')
         order_id = secrets.token_urlsafe(24)
         with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            now = int(time.time())
+            expires = now + ORDER_CODE_LIFETIME
             db.execute('INSERT INTO orders (id,seller,merchant,status,items,total,created) VALUES (?,?,?,?,?,?,?)',
-                       (order_id, uid, merchant, 'open', json.dumps(items), total, int(time.time())))
-        return dict(id=order_id, url=origin + '/pay/' + order_id, total=total, items=items), 201
+                       (order_id, uid, merchant, 'open', json.dumps(items), total, now))
+            db.execute('DELETE FROM order_codes WHERE expires<=?', (now,))
+            for _ in range(20):
+                code = f'{secrets.randbelow(100000):05d}'
+                if db.execute('INSERT INTO order_codes VALUES (?,?,?) ON CONFLICT(code) DO NOTHING',
+                              (code, order_id, expires)).rowcount:
+                    break
+            else:
+                raise PaymentError('No se pudo generar un código. Intenta nuevamente.', 503)
+        return dict(id=order_id, total=total, items=items, code=code, codeExpiresAt=expires), 201
+
+    @app.post('/api/payments/orders/redeem-code')
+    def payment_order_redeem_code():
+        uid = identity()
+        code = body().get('code')
+        if not isinstance(code, str) or not re.fullmatch(r'[0-9]{5}', code):
+            raise PaymentError('Ingresa un código de cinco dígitos.')
+
+        with store().db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            now = int(time.time())
+            db.execute('DELETE FROM order_code_attempts WHERE expires<=?', (now,))
+            attempt = db.execute('''
+                INSERT INTO order_code_attempts VALUES (?,1,?)
+                ON CONFLICT(uid) DO UPDATE SET attempts=attempts+1 WHERE attempts<?
+            ''', (uid, now + ORDER_CODE_LIFETIME, ORDER_CODE_ATTEMPT_LIMIT))
+            if not attempt.rowcount:
+                raise PaymentError('Demasiados intentos. Espera unos minutos e inténtalo de nuevo.', 429)
+
+            order = db.execute('''
+                SELECT orders.id FROM order_codes JOIN orders ON orders.id=order_codes.order_id
+                WHERE code=? AND expires>? AND status='open' AND seller<>? AND (buyer IS NULL OR buyer=?)
+            ''', (code, now, uid, uid)).fetchone()
+            if order:
+                db.execute('UPDATE orders SET buyer=? WHERE id=?', (uid, order['id']))
+
+        if not order:
+            raise PaymentError('El código no está disponible. Verifícalo o pide uno nuevo a la tienda.', 404)
+        return dict(id=order['id'])
 
     @app.get('/pay/<order_id>')
     def payment_page(order_id):
-        store().order(order_id)
+        if not store().order(order_id)['buyer']:
+            abort(404)
         return render_template('personal.html', section='order', order_id=order_id)
 
     @app.get('/api/payments/orders/<order_id>')
     def payment_order_get(order_id):
         uid = identity()
         order = store().order(order_id)
-        if order['buyer'] and uid not in (order['seller'], order['buyer']):
-            raise PaymentError('Esta orden ya está siendo pagada por otro cliente.', 403)
+        if uid not in (order['seller'], order['buyer']):
+            raise PaymentError('Esta orden solo está disponible para el cliente que la abrió con su código.', 403)
         can_pay = uid != order['seller']
-        return dict(view_order(order), canPay=can_pay, walletLinked=bool(can_pay and links.wallet(uid)))
+        return dict(view_order(order), canPay=can_pay)
 
     @app.post('/api/payments/orders/<order_id>/checkout')
     def payment_checkout(order_id):
@@ -345,7 +368,7 @@ def register_payments(app):
             order = db.execute('SELECT * FROM orders WHERE id=?', (order_id,)).fetchone()
             if not order:
                 raise PaymentError('No encontramos esta orden.', 404)
-            if uid == order['seller'] or (order['buyer'] and order['buyer'] != uid):
+            if order['buyer'] != uid or uid == order['seller']:
                 raise PaymentError('Esta orden debe pagarla el cliente autorizado.', 403)
             if 'paypalOrder' in payload and (not order['paypal_order'] or payload['paypalOrder'] != order['paypal_order']):
                 raise PaymentError('PayPal devolvió datos que no coinciden con la orden.', 409)
@@ -358,14 +381,8 @@ def register_payments(app):
             wallet = order['checkout_wallet']
             cmid = order['checkout_cmid']
             if status == 'open':
-                wallet = links.wallet(uid)
-                status = 'checkout' if wallet else 'awaiting_approval'
-                if wallet:
-                    cmid = payload.get('clientMetadataId')
-                    if not isinstance(cmid, str) or not re.fullmatch(r'[0-9a-f]{32}', cmid):
-                        raise PaymentError('No se pudo preparar la verificación del pago con PayPal.', 409)
-                db.execute('UPDATE orders SET buyer=?, status=?, checkout_wallet=?, checkout_cmid=? WHERE id=?',
-                           (uid, status, wallet, cmid, order_id))
+                status = 'awaiting_approval'
+                db.execute('UPDATE orders SET status=? WHERE id=?', (status, order_id))
 
         if not order['paypal_order']:
             total = amount(order['total'])

@@ -292,16 +292,18 @@ test('checkout uses catalog records, keeps carts for identical snapshots, and cl
   assert.equal(document.querySelectorAll('[data-charge-product]').length, 0);
 });
 
-test('seller QR is a server order and only a confirmed server payment displays success', async () => {
+test('seller shows the server code and success waits for verified payment', async () => {
   const ui = page('/business/charge', 'static/js/charge.js');
   let paid = false;
   const calls = [], confirmations = [];
   ui.window.irosPayments = {
     async request(path, body) {
       calls.push({ path, body });
-      return path === '/orders' ? { id: 'order-fixture', url: 'https://iros.example/pay/order-fixture', total: 6000 } : { status: paid ? 'paid' : 'checkout' };
+      return path === '/orders' ? {
+        id: 'order-fixture', total: 6000,
+        code: '01234', codeExpiresAt: Date.now() / 1000 + 300,
+      } : { status: paid ? 'paid' : 'checkout' };
     },
-    async qr() { return 'data:image/png;base64,fixture'; },
     showFeedback() {}, confirmPayment(id) { confirmations.push(id); },
   };
   ui.snapshot([coffee]);
@@ -311,9 +313,9 @@ test('seller QR is a server order and only a confirmed server payment displays s
   ui.document.dispatchEvent(new ui.window.CustomEvent('iros:payment-account', { detail: { ready: true } }));
   ui.document.querySelector('#charge-generate').click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(ui.document.querySelector('#charge-qr').hidden, false);
-  assert.equal(ui.document.querySelector('#charge-qr [data-charge-total]').textContent, '$60.00');
-  assert.equal(ui.document.querySelector('#charge-payment-link').getAttribute('href'), 'https://iros.example/pay/order-fixture');
+  assert.equal(ui.document.querySelector('#charge-share').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-code').textContent, '01234');
+  assert.equal(ui.document.querySelector('#charge-share [data-charge-total]').textContent, '$60.00');
   assert.equal(calls[0].body.items[0].sku, coffee.sku);
   assert.equal(calls[0].body.items[0].quantity, 1);
   assert.equal(Object.hasOwn(calls[0].body.items[0], 'price'), false);
@@ -324,7 +326,7 @@ test('seller QR is a server order and only a confirmed server payment displays s
   await ui.intervals[0]();
   assert.deepEqual(confirmations, ['order-fixture']);
   assert.equal(ui.document.querySelector('#charge-success').hidden, false);
-  assert.equal(ui.document.querySelector('#charge-qr').hidden, true);
+  assert.equal(ui.document.querySelector('#charge-share').hidden, true);
   assert.equal(ui.document.querySelector('#charge-success-total').textContent, '$60.00');
   ui.document.querySelector('#charge-new-sale').click();
   assert.equal(ui.document.querySelector('#charge-success').hidden, true);

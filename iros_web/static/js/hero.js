@@ -13,7 +13,7 @@ const captions = [
   t('Entra a tu tienda de siempre.'),
   t('Elige lo que necesitas.'),
   t('El tendero le pide la compra a Roni.'),
-  t('Escanea el QR desde tu celular.'),
+  t('Ingresa el código desde tu celular.'),
   t('Listo. La compra los conecta a ambos.'),
 ];
 
@@ -21,7 +21,7 @@ function showScene(ready) {
   container.dataset.renderer = ready ? 'threejs' : 'fallback';
   illustration.hidden = ready;
   canvas.hidden = motionButton.hidden = progress.hidden = stepLabel.hidden = !ready;
-  if (!ready) caption.textContent = t('Del QR a la compra confirmada.');
+  if (!ready) caption.textContent = t('Del código a la compra confirmada.');
 }
 
 // One silent, procedural scene. No models, audio, video or remote assets.
@@ -187,22 +187,13 @@ function buildShop() {
         text(context, t('Te escucho'), 192, 396, 29, '#38473d', 600);
         text(context, t('Un café y una leche.'), 192, 446, 22);
         text(context, t('Preparando tu compra…'), 192, 575, 17, '#697563');
-      } else if (mode === 'qr') {
-        text(context, t('TU COMPRA ESTÁ LISTA'), 192, 139, 18, '#697563', 600);
-        drawQr(context, 70, 188, 244);
-        text(context, '$125.00', 192, 504, 42, '#38473d', 650);
-        text(context, t('Escanea desde Iros'), 192, 558, 21);
-        text(context, t('QR ILUSTRATIVO'), 192, 613, 14, '#697563');
-      } else if (mode === 'scan') {
-        text(context, t('ESCANEA EL QR'), 192, 141, 22, '#38473d', 600);
-        context.fillStyle = '#dce4d3'; context.fillRect(38, 185, 308, 300);
-        drawQr(context, 97, 240, 190);
-        context.strokeStyle = '#ed5d43'; context.lineWidth = 7;
-        for (const [x, y, dx, dy] of [[59, 207, 1, 1], [325, 207, -1, 1], [59, 463, 1, -1], [325, 463, -1, -1]]) {
-          context.beginPath(); context.moveTo(x, y + dy * 35); context.lineTo(x, y); context.lineTo(x + dx * 35, y); context.stroke();
-        }
-        context.fillStyle = '#ed5d43'; context.fillRect(70, 330, 244, 3);
-        text(context, t('Conectando con tu tienda…'), 192, 556, 19);
+      } else if (mode === 'code' || mode === 'enter') {
+        const seller = mode === 'code';
+        text(context, seller ? t('TU COMPRA ESTÁ LISTA') : t('INGRESA EL CÓDIGO'), 192, 139, 20, '#38473d', 600);
+        context.fillStyle = '#edf3dd'; context.fillRect(40, 205, 304, 160);
+        text(context, '04831', 192, 310, 64, '#38473d', 750);
+        text(context, seller ? '$125.00 MXN' : t('Revisar pedido'), 192, 485, 27, '#38473d', 650);
+        if (seller) text(context, t('CÓDIGO DE EJEMPLO'), 192, 548, 14, '#697563');
       } else {
         context.fillStyle = '#698564'; context.beginPath(); context.arc(192, 268, 75, 0, Math.PI * 2); context.fill();
         context.strokeStyle = '#fff9e9'; context.lineWidth = 13; context.lineCap = 'round'; context.lineJoin = 'round';
@@ -214,23 +205,7 @@ function buildShop() {
       }
     });
   }
-  // Deterministic, illustrative QR. It cannot initiate a payment.
-  function drawQr(context, x, y, size) {
-    const n = 25, cell = size / n;
-    context.fillStyle = '#fffef8'; context.fillRect(x - 8, y - 8, size + 16, size + 16);
-    for (let row = 0; row < n; row++) {
-      for (let col = 0; col < n; col++) {
-        const corner = [[0, 0], [18, 0], [0, 18]].find(([cx, cy]) => col >= cx && col < cx + 7 && row >= cy && row < cy + 7);
-        let ink;
-        if (corner) {
-          const a = col - corner[0], b = row - corner[1];
-          ink = a === 0 || a === 6 || b === 0 || b === 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4);
-        } else ink = ((row * 17 + col * 31 + row * col * 7) % 11) < 5;
-        if (ink) { context.fillStyle = '#38473d'; context.fillRect(x + col * cell, y + row * cell, Math.ceil(cell), Math.ceil(cell)); }
-      }
-    }
-  }
-  const screens = { voice: screen('voice'), qr: screen('qr'), scan: screen('scan'), success: screen('success') };
+  const screens = { voice: screen('voice'), code: screen('code'), enter: screen('enter'), success: screen('success') };
   function phone(parent, size = 1) {
     const group = new THREE.Group(); parent.add(group); group.scale.setScalar(size);
     const outline = new THREE.Shape();
@@ -343,11 +318,11 @@ function buildShop() {
     speech.scale.setScalar(.94 + Math.sin(t * 2) * .015);
     voiceDots.visible = t < 14.8;
     voiceDots.children.forEach((dot, i) => { dot.scale.y = .5 + Math.abs(Math.sin(t * 5 + i)) * 2.5; });
-    merchantPhone.face.material = t >= 19.5 ? screens.success : t >= 14.5 ? screens.qr : screens.voice;
+    merchantPhone.face.material = t >= 19.5 ? screens.success : t >= 14.5 ? screens.code : screens.voice;
     customerPhone.group.visible = t >= 16.1;
     path(customerPhone.group, [customerX, -1.15, -1.95], [customerX, .08, -1.95], ease(16.1, 17.2, t));
     customerPhone.group.rotation.set(-.08, -.16, -.08);
-    customerPhone.face.material = t >= 19.5 ? screens.success : screens.scan;
+    customerPhone.face.material = t >= 19.5 ? screens.success : screens.enter;
     canvas.style.opacity = String(t < .6 ? ease(0, .6, t) : fade);
   }
   function render(time) {

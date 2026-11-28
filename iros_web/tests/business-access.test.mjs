@@ -15,7 +15,7 @@ const seller = {
 };
 
 async function businessAccess({ currentUser = null, exchangeStatus = [204], popupError } = {}) {
-  const { document } = parseHTML(`<main id="business-access" data-target="/business/settings?origin=qr">
+  const { document } = parseHTML(`<main id="business-access" data-target="/business/settings?origin=checkout">
     <div id="business-login-options" hidden><button id="business-login" disabled></button></div>
     <p id="business-login-status"></p></main>`);
   const auth = { currentUser, authStateReady: async () => {} };
@@ -56,7 +56,7 @@ test('Business waits for the server session before resuming the requested page',
   await settle();
   assert.equal(access.popups, 1);
   assert.deepEqual(access.requests[0], { url: '/business/session', method: 'POST', auth: 'Bearer firebase-id-token' });
-  assert.deepEqual(access.destinations, ['https://iros.example/business/settings?origin=qr#paypal-payments']);
+  assert.deepEqual(access.destinations, ['https://iros.example/business/settings?origin=checkout#paypal-payments']);
 });
 
 test('Business automatically resumes an existing Google account', async () => {

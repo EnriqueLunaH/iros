@@ -1,6 +1,6 @@
 {% macro icon(name, class_name='') -%}
 <svg class="icon w-1-25 h-1-25 fsh-0 d-block {{ class_name }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-{% if name == 'qr' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 4v-4m7-3v2m-4 5h4v-2"/>
+{% if name == 'keypad' %}<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>
 {% elif name == 'home' %}<path d="m3 10 9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/>
 {% elif name == 'box' %}<path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v11M7 5l10 4"/>
 {% elif name == 'receipt' %}<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 4h6M9 11h6M9 15h4"/>
@@ -18,7 +18,6 @@
 {% elif name == 'trash' %}<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
 {% elif name == 'minus' %}<path d="M5 12h14"/>
 {% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
-{% elif name == 'scan' %}<path d="M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m8 0h4a1 1 0 0 0 1-1v-4M2 12h20"/>
 {% elif name == 'spark' %}<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM20 2v4m-2-2h4"/>
 {% elif name == 'wifi' %}<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0m-4 4h.01"/>
 {% elif name == 'wifi-off' %}<path d="m3 3 18 18M8 5a16 16 0 0 1 14 3M2 8a16 16 0 0 1 3.3-2m8.3 3.6A11 11 0 0 1 19 12M5 12a11 11 0 0 1 3.8-2m-.8 6a6 6 0 0 1 5.7-1.1M12 20h.01"/>

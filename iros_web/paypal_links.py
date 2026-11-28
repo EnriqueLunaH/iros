@@ -1,18 +1,14 @@
-"""Sandbox seller referrals and buyer Wallet authorizations for IROS accounts."""
+"""Sandbox seller referrals for IROS accounts."""
 
 import re
 import secrets
 import sqlite3
 import time
 
-from i18n import current_language
-from paypal_checkout import PAYPAL_ID, PaymentError, approval_link, request_id
+from paypal_checkout import PAYPAL_ID, PaymentError, approval_link
 
 
-VAULT_ID = re.compile(r'[0-9A-Za-z_-]{1,255}')
 LINK_STATE = re.compile(r'[0-9A-Za-z_-]{32}')
-SETUP_TOKENS = '/v3/vault/setup-tokens'
-PAYMENT_TOKENS = '/v3/vault/payment-tokens'
 
 
 class PayPalLinks:
@@ -37,12 +33,6 @@ class PayPalLinks:
             row = db.execute('SELECT merchant FROM paypal_sellers WHERE uid=? AND client_id=?',
                              (uid, self.client_id)).fetchone()
         return row['merchant'] if row else None
-
-    def wallet(self, uid):
-        with self.store().db() as db:
-            row = db.execute('SELECT token FROM paypal_wallets WHERE uid=? AND client_id=?',
-                             (uid, self.client_id)).fetchone()
-        return row['token'] if row else None
 
     def save_attempt(self, kind, uid, state, provider_id=''):
         with self.store().db() as db:
@@ -72,14 +62,9 @@ class PayPalLinks:
                                      (kind, uid, state, self.client_id, int(time.time())))
                 if removed.rowcount != 1:
                     raise PaymentError('El enlace de vinculación de PayPal no es válido o expiró.', 409)
-                if kind == 'seller':
-                    db.execute('''INSERT INTO paypal_sellers (uid, merchant, client_id) VALUES (?, ?, ?)
-                                  ON CONFLICT(uid) DO UPDATE SET merchant=excluded.merchant, client_id=excluded.client_id''',
-                               (uid, value, self.client_id))
-                else:
-                    db.execute('''INSERT INTO paypal_wallets (uid, token, client_id) VALUES (?, ?, ?)
-                                  ON CONFLICT(uid) DO UPDATE SET token=excluded.token, client_id=excluded.client_id''',
-                               (uid, value, self.client_id))
+                db.execute('''INSERT INTO paypal_sellers (uid, merchant, client_id) VALUES (?, ?, ?)
+                              ON CONFLICT(uid) DO UPDATE SET merchant=excluded.merchant, client_id=excluded.client_id''',
+                           (uid, value, self.client_id))
         except sqlite3.IntegrityError:
             raise PaymentError('Este vínculo de PayPal ya pertenece a otra cuenta de IROS.', 409) from None
 
@@ -127,34 +112,3 @@ class PayPalLinks:
             raise PaymentError('PayPal todavía no habilitó al comercio para recibir pagos.', 409)
         self.save_link('seller', uid, state, merchant)
         return merchant
-
-    def start_buyer(self, uid, origin, path):
-        platform = self.require_platform()
-        if self.wallet(uid):
-            raise PaymentError('Esta cuenta ya tiene PayPal vinculado.', 409)
-        state = secrets.token_urlsafe(24)
-        url = f'{origin}{path}?wallet_link={state}'
-        setup = self.paypal.request('POST', SETUP_TOKENS, {'payment_source': {'paypal': {
-            'description': 'IROS Sandbox', 'usage_type': 'PLATFORM', 'customer_type': 'CONSUMER', 'usage_pattern': 'IMMEDIATE',
-            'experience_context': {'brand_name': 'IROS', 'shipping_preference': 'NO_SHIPPING',
-                                   'locale': 'en-US' if current_language() == 'en' else 'es-MX',
-                                   'return_url': url, 'cancel_url': url + '&cancelled=1'},
-        }}}, key=request_id(state, 'wallet-setup'), merchant=platform)
-        token = setup.get('id', '')
-        if not isinstance(token, str) or not VAULT_ID.fullmatch(token):
-            raise PaymentError('PayPal no devolvió una autorización válida.', 502)
-        approval = approval_link(setup)
-        self.save_attempt('buyer', uid, state, token)
-        return approval
-
-    def finish_buyer(self, uid, state):
-        platform = self.require_platform()
-        setup = self.attempt('buyer', uid, state)
-        # PayPal validates that this setup token was approved before exchanging it.
-        payment = self.paypal.request('POST', PAYMENT_TOKENS, {
-            'payment_source': {'token': {'type': 'SETUP_TOKEN', 'id': setup}},
-        }, key=request_id(state, 'wallet-complete'), merchant=platform)
-        token = payment.get('id', '')
-        if not isinstance(token, str) or not VAULT_ID.fullmatch(token) or 'paypal' not in payment.get('payment_source', {}):
-            raise PaymentError('PayPal no devolvió una autorización válida.', 502)
-        self.save_link('buyer', uid, state, token)

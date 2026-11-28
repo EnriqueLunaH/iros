@@ -5,14 +5,13 @@
 {% from '_theme_picker.html' import theme_picker %}
 {% set sections = [
   ('overview', 'home', url_for('personal_access')),
-  ('scan', 'qr', url_for('personal_section', section='scan')),
+  ('pay', 'keypad', url_for('personal_section', section='pay')),
   ('purchases', 'receipt', url_for('personal_section', section='purchases')),
-  ('payment-methods', 'card', url_for('personal_section', section='payment-methods')),
   ('settings', 'sliders', url_for('personal_section', section='settings')),
 ] %}
 {% set titles = {
-  'overview': t('Inicio'), 'scan': t('Pagar con QR'), 'purchases': t('Mis compras'),
-  'payment-methods': t('Método de pago'), 'settings': t('Ajustes'),
+  'overview': t('Inicio'), 'pay': t('Pagar un pedido'), 'purchases': t('Mis compras'),
+  'settings': t('Ajustes'),
   'order': t('Revisa tu compra'),
 } %}
 {% set is_workspace = section != 'order' %}
@@ -82,9 +81,8 @@
         {% for key, symbol, href in sections %}
         <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Personal" {% if key != section %}hidden{% endif %}>
         {% if key == 'overview' %}{% include '_personal_overview.html' %}
-        {% elif key == 'scan' %}{% include '_personal_scan.html' %}
+        {% elif key == 'pay' %}{% include '_personal_pay.html' %}
         {% elif key == 'purchases' %}{% include '_personal_purchases.html' %}
-        {% elif key == 'payment-methods' %}{% include '_personal_methods.html' %}
         {% elif key == 'settings' %}
         <header class="personal-page-header">
           <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>

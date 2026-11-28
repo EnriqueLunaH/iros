@@ -93,7 +93,6 @@
 [data-charge-badge] {background:var(--iros-yellow);}
 .charge-method:has(input:checked) {background:var(--iros-blue);box-shadow:4px 4px 0 var(--iros-shadow);}
 .charge-method:has(input:focus-visible) {outline:2px solid rgb(var(--primary-base));outline-offset:4px;}
-.charge-qr-image {width:250px;max-width:100%;box-shadow:6px 6px 0 var(--iros-blue);}
 .charge-result {width:480px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);}
 .charge-result::backdrop {background:#15151599;}
 .product-edit-dialog {width:560px;max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;}

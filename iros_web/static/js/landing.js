@@ -13,7 +13,7 @@ if (window.scrollY === 0 && (!location.hash || location.hash === '#inicio')) {
   animate(timeline => {
     timeline.fromTo('[data-hero-line]', { opacity: .68, y: 12 }, {
       opacity: 1, y: 0, stagger: .055, duration: .34, clearProps: 'opacity,transform',
-    }).fromTo('#hero-qr-title', { scale: .96, rotation: -3 }, {
+    }).fromTo('#hero-code-title', { scale: .96, rotation: -3 }, {
       scale: 1, rotation: 0, duration: .32, clearProps: 'transform',
     }, .09).fromTo('#hero-preview', { opacity: .72, y: 10 }, {
       opacity: 1, y: 0, duration: .33, clearProps: 'opacity,transform',
@@ -100,8 +100,12 @@ setMotion(motionPreference.matches);
 // Illustrative application behavior. No account, payment SDK or network request.
 const products = { coffee: { quantity: 1, price: 65 }, pastry: { quantity: 1, price: 60 } };
 const money = value => '$' + value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const createQr = document.querySelector('#create-qr');
+const createCode = document.querySelector('#create-code');
 const live = document.querySelector('.demo-live');
+const codeForm = document.querySelector('#demo-code-form');
+const codeInput = document.querySelector('#demo-code-input');
+const codeFeedback = document.querySelector('#demo-code-feedback');
+const orderReview = document.querySelector('#demo-order-review');
 function updateTotal() {
   let total = 0;
   for (const [key, product] of Object.entries(products)) {
@@ -117,10 +121,10 @@ function updateTotal() {
     });
   }
   document.querySelectorAll('[data-total]').forEach(item => { item.textContent = money(total); });
-  createQr.disabled = total === 0;
-  createQr.classList.toggle('opacity-50', total === 0);
-  createQr.classList.toggle('cursor-not-allowed', total === 0);
-  createQr.classList.toggle('cursor-pointer', total > 0);
+  createCode.disabled = total === 0;
+  createCode.classList.toggle('opacity-50', total === 0);
+  createCode.classList.toggle('cursor-not-allowed', total === 0);
+  createCode.classList.toggle('cursor-pointer', total > 0);
   document.querySelector('#cart-feedback').hidden = total > 0;
   return money(total);
 }
@@ -134,7 +138,7 @@ document.querySelectorAll('[data-quantity]').forEach(control => {
 });
 const announcements = {
   cart: t('Vista del negocio. Ajusta los productos de la orden.'),
-  qr: t('QR ilustrativo creado. No sirve para pagar. Revisa la orden o cambia a la vista del cliente.'),
+  code: t('Código de ejemplo listo. Abre la vista del cliente para ingresarlo.'),
   pay: t('Vista del cliente. Revisa el comercio, los productos y el total antes de simular la confirmación.'),
   success: t('Simulación completada. No se realizó ningún cargo.'),
 };
@@ -152,6 +156,13 @@ function showView(name) {
     step.classList.toggle('bg-base', !active);
   });
   document.querySelector('#demo-perspective').textContent = name === 'pay' ? t('IROS · CLIENTE') : name === 'success' ? t('IROS · AMBOS CONECTADOS') : 'IROS BUSINESS';
+  if (name === 'pay') {
+    codeForm.reset();
+    codeForm.hidden = false;
+    codeFeedback.textContent = '';
+    codeFeedback.hidden = true;
+    orderReview.hidden = true;
+  }
   view.querySelector('h3').focus();
   live.textContent = announcements[name];
   if (currentStage !== next) {
@@ -160,8 +171,21 @@ function showView(name) {
     currentStage = next;
   }
 }
-createQr.addEventListener('click', () => { if (!createQr.disabled) showView('qr'); });
+createCode.addEventListener('click', () => { if (!createCode.disabled) showView('code'); });
 document.querySelector('#view-customer').addEventListener('click', () => showView('pay'));
+codeForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (codeInput.value !== document.querySelector('#demo-code').textContent.trim()) {
+    codeFeedback.textContent = t('Ingresa el código de ejemplo que te mostró la tienda.');
+    codeFeedback.hidden = false;
+    codeInput.focus();
+    return;
+  }
+  codeForm.hidden = true;
+  orderReview.hidden = false;
+  live.textContent = announcements.pay;
+  document.querySelector('#view-pay h3').focus();
+});
 document.querySelector('#simulate-pay').addEventListener('click', () => showView('success'));
 document.querySelectorAll('[data-view]').forEach(control => control.addEventListener('click', () => showView(control.dataset.view)));
 updateTotal();

@@ -1,11 +1,10 @@
 # Iros · landing
 
-PayPal Sandbox payments, seller QR orders, customer scanning and confirmed
-sales and purchase histories are documented in [PAYMENTS.md](PAYMENTS.md).
+PayPal Sandbox payments, five-digit order codes, and confirmed sales and purchase histories are documented in [PAYMENTS.md](PAYMENTS.md).
 
 Spanish-language landing page and Business workspace built with Flask, the local Flask-OSBI extension, Inter, and Three.js. Frontend bundles are included in `static/vendor`, so running Flask does not require Node. OSBI serves its fonts, CSS, and runtime through Flask.
 
-## Test QR payments with Docker and HTTPS
+## Test payments with Docker and HTTPS
 
 On Windows, start Docker Desktop with Linux containers, install `mkcert`, and
 connect your computer and phone to the same network. Create `iros_web/.env` from
@@ -16,8 +15,7 @@ connect your computer and phone to the same network. Create `iros_web/.env` from
 ```
 
 The terminal prints the URL for both devices.
-Docker publishes HTTPS on the selected IPv4 address. IROS uses that origin for
-QR links, PayPal returns, and the **Personal** scanner. If your computer has
+Docker publishes HTTPS on the selected IPv4 address. IROS uses that origin for PayPal returns and browser access. If your computer has
 several interfaces, use `-LanAddress` with the Wi-Fi or Ethernet address shown by
 `ipconfig`. If the launcher cannot find a LAN interface, it prints a warning and
 serves the app at `https://localhost:8443/` for testing on that computer.
@@ -27,16 +25,15 @@ Confirm the Windows certificate prompt the first time you use
 certificate at `iros_web/.build/https/iros-local-ca.crt` to your phone. On Android,
 install it as a CA certificate. On iPhone, install the profile and enable full
 trust under **Settings → General → About → Certificate Trust Settings**. Open
-the HTTPS URL on the phone and grant camera permission in **Personal**. Keep
+the HTTPS URL on the phone. Keep
 the private keys on the development computer.
 [mkcert](https://github.com/FiloSottile/mkcert#mobile-devices) ·
-[Apple](https://support.apple.com/en-us/102390) ·
-[Browser camera access](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+[Apple](https://support.apple.com/en-us/102390)
 
 See [PAYMENTS.md](PAYMENTS.md#test-paypal-sandbox-from-two-devices) to configure PayPal and enable Firebase in both browsers.
 
 Rerun the launcher if the IP address changes. It issues a new certificate under
-the same CA. Existing QR links retain the previous IP. A DHCP reservation can
+the same CA. A DHCP reservation can
 keep the URL stable for repeated tests. If the computer can open the URL but the
 phone cannot, check that your network allows devices to communicate and that
 Windows Firewall allows TCP on the HTTPS port for your private network. Use
@@ -73,10 +70,10 @@ python -m venv .venv
 
 - Navbar flotante y compacto, con el nombre IROS en mayúsculas.
 - Hero compacto con una tienda de Three.js a todo el ancho, detrás del contenido. La acción se concentra a la derecha en escritorio para mantener el texto legible.
-- Escena silenciosa en primera persona de 25 segundos: entrada, selección de productos, pedido por voz a Roni, presentación y escaneo del QR, y confirmación simultánea en ambos celulares. Geometría e interfaces procedurales, sin modelos, videos ni recursos externos.
+- Escena silenciosa en primera persona de 25 segundos: entrada, selección de productos, pedido por voz a Roni, presentación e ingreso del código, y confirmación simultánea en ambos celulares. Geometría e interfaces procedurales, sin modelos, videos ni recursos externos.
 - Layout y componentes con utilidades OSBI v1; navegación Drawer, botones, tarjetas, Tabs y Accordion. Las únicas extensiones CSS corresponden a la marca, la escena y sus anclas.
 - Pausa del movimiento y respeto por `prefers-reduced-motion`, que muestra la confirmación como escena estática. El renderer se detiene fuera de pantalla y con la pestaña oculta; hay una alternativa CSS de la tienda y los dos celulares si no existe WebGL.
-- Demo local con cantidades, total, QR ilustrativo, vista de cliente, confirmación simulada y reinicio.
+- Demo local con cantidades, total, código de ejemplo, vista de cliente, confirmación simulada y reinicio.
 - Selector Roni/Eliot con Tabs de OSBI, navegación por teclado y Drawer móvil con aislamiento de foco. El runtime Flask inicializa el acordeón OSBI.
 - Layout adaptable a móvil, tablet y escritorio.
 - Roni in Business: Gemini Live through Firebase AI Logic, Spanish greetings and spoken responses, microphone input, and text input. Roni can query the signed-in seller's Firestore catalog through a read-only server tool.
@@ -107,7 +104,7 @@ The UI distinguishes pending writes from cloud confirmation. Firestore's in-memo
 
 For deployments with multiple Flask workers or replicas, set the same random `IROS_SESSION_SECRET` on each instance. A local process generates a temporary signing key when this variable is empty.
 
-Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout now creates server-priced orders and QR links for PayPal Sandbox. Verified captures populate seller and customer histories. A material catalog change clears an unsubmitted cart. Inventory reservation and Firestore stock deduction remain future backend work; this version requires manual inventory adjustments. See PAYMENTS.md for configuration and acceptance.
+Inicio, Mi tienda and Cobrar receive the same authenticated catalog snapshots. Signing out clears the displayed products. Checkout now creates server-priced orders and five-digit codes for PayPal Sandbox. Verified captures populate seller and customer histories. A material catalog change clears an unsubmitted cart. Inventory reservation and Firestore stock deduction remain future backend work; this version requires manual inventory adjustments. See PAYMENTS.md for configuration and acceptance.
 
 Tests:
 
@@ -189,7 +186,7 @@ The official `@firebase/app`, `@firebase/app-check`, `@firebase/ai`, `@firebase/
 
 ## Límites del prototipo
 
-Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store uses the authenticated catalog, Sales lists confirmed test orders, and Personal provides the QR scanner, order summary and purchase history. Checkout uses the seller's linked PayPal Sandbox account. Buyers confirm each order in IROS. They can choose a payment method in PayPal Sandbox or use a saved Wallet. Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. The payment integration uses the PayPal Sandbox API.
+Business starts with an empty inventory, blank store name and empty activity/sales states. Inert HTML templates supply product row designs without seeding data or briefly showing sample records. Existing Firestore records are preserved and shown after sign-in. The store-name form saves an owner-only Firestore profile at stores/{uid}; new accounts remain unnamed until an explicit save. My Store uses the authenticated catalog, Sales lists confirmed test orders, and Personal provides order code entry, order review, and purchase history. Checkout uses the seller's linked PayPal Sandbox account. Buyers confirm each order in IROS. The buyer authorizes payment in PayPal Sandbox. Streak and Privacy remain pending. Roni provides Firebase voice conversation and confirmed product operations from hybrid inference after AI Logic and App Check are configured. Google Authentication and the Firestore catalog are implemented; the current development database and rules have been deployed in Iowa; new deployments require the service setup described above. Written AI proposals can be confirmed for CRUD. Employee memberships and persistent browser offline storage remain future work. See [change-log.md](../change-log.md) for scope. The payment integration uses the PayPal Sandbox API.
 
 ## Dirección visual y referencias
 

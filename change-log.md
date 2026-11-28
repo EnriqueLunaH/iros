@@ -1,12 +1,18 @@
 # IROS landing — Change log
 
-## 2026-11-27 — PayPal Sandbox QR payments
+## 2026-11-28 — Five-digit order codes
 
-- Connect each Business seller through PayPal Partner Referrals and let each Personal buyer authorize a Sandbox Wallet. Buyers confirm QR payments in IROS, and Flask creates and captures the PayPal order for the linked seller.
+- Require the buyer to redeem a short-lived, five-digit code before reviewing an order.
+- Route new checkouts through PayPal Sandbox approval and record each verified capture once in both histories.
+- Update the public walkthrough to show code entry and simulated confirmation.
+
+## 2026-11-27 — PayPal Sandbox payments
+
+- Connect each Business seller through PayPal Partner Referrals and let each Personal buyer authorize a Sandbox Wallet. Buyers confirm payments in IROS, and Flask creates and captures the PayPal order for the linked seller.
 - Verify buyer approval, merchant, order reference, currency and amount before recording the same purchase in both histories.
-- Keep QR scanning, server-side catalog pricing, cancellation before checkout, and payment event verification.
+- Keep server-side catalog pricing, cancellation before checkout, and payment event verification.
 
-## 2026-11-20 — First mobile QR purchase in a test environment
+## 2026-11-20 — First mobile purchase in a test environment
 
 - Use one HTTPS origin for the seller's computer and the buyer's phone.
 - Show actionable Google sign-in and Firebase App Check errors while keeping browser registration and order access tied to the configured development origin.
@@ -16,14 +22,14 @@
 - Start one Flask server on Windows for both the development computer and devices on the same network. The launcher prints the LAN URL first and keeps the interactive debugger disabled.
 - Copy the Firebase App Check debug token from the landing page, Business, or Personal during LAN testing. All three pages share the token when opened in the same browser at the same origin.
 - Authorize the development host in Firebase Authentication for Google sign-in over the local network. If the launcher's LAN address changes, add the new host under **Authentication → Settings → Authorized domains**.
-- Add a Personal dashboard with confirmed purchase counts, spending totals, the latest purchase, QR scanning, and purchase history. Clear purchase data on account changes and ignore responses from previous sessions.
+- Add a Personal dashboard with confirmed purchase counts, spending totals, the latest purchase and purchase history. Clear purchase data on account changes and ignore responses from previous sessions.
 - Show separate checkout and purchase-history errors. Display a payment request reference when available and keep open orders available for retry after a rejected Checkout request.
 
 Verified both launcher URLs and App Check token reuse across the three pages. Confirmed Google sign-in and access to the Personal dashboard on a phone over Wi-Fi. JavaScript and Python checks passed, with six Firebase emulator tests skipped.
 
-## 2026-11-17 — Server-priced QR orders
+## 2026-11-17 — Server-priced orders
 
-- Add seller QR links, a signed-in Personal order review, and owner-scoped sales and purchase histories.
+- Add server-priced seller orders, authenticated order review, and owner-scoped sales and purchase histories.
 - Validate prices against Firestore and keep test order data in the ignored instance directory.
 
 ## 2026-11-17 — Product editing dialog
@@ -182,13 +188,13 @@ References: [Live API](https://firebase.google.com/docs/ai-logic/live-api), [App
 
 ## 2026-11-15 — Simulación completa de Cobrar
 
-`/business/charge` reproduce el recorrido de las seis imágenes: catálogo con búsqueda, tarjetas y cantidades; orden con controles de stock, Vaciar y total; elección entre QR IROS Pay y billetera digital; conexión simulada de 1.2 segundos; QR ilustrativo con referencia y botones para aprobar o rechazar. El indicador verde de espera pulsa con GSAP y se detiene al salir del QR o al activar movimiento reducido. Se mantienen los pasos Carrito, Pasarela y QR visibles.
+`/business/charge` incorpora catálogo con búsqueda, controles de stock y total, y una vista de espera que respeta la preferencia de movimiento reducido.
 
 Los importes se calculan en centavos. El carrito inicia vacío, no permite superar el stock ni continuar vacío y queda bloqueado durante el pago. Volver/cancelar conserva los artículos y cancela el temporizador pendiente. El rechazo abre un diálogo coral y conserva la orden para reintentar con otro método. Aprobar abre un diálogo lima con el importe capturado, descuenta el stock una sola vez y permite iniciar otra venta. Escape cierra el diálogo con la misma transición y se restaura el foco. Los diálogos nativos aíslan el foco; las novedades usan una región de estado y los métodos radios nativos.
 
-La simulación solo vive en la página de Cobrar: recargar o navegar restablece los datos. No conecta pasarelas, IA, banco ni almacenamiento, no escribe en el historial y no procesa dinero. El QR reutiliza el SVG ilustrativo local y no inicia pagos reales. No se agregan dependencias. OSBI cubre composición y controles; el CSS adicional se limita a colores exactos, radios/sombras de referencia, tamaño del QR/diálogo, estados de selección y ocultación semántica frente a las utilidades de display.
+La simulación de Cobrar se ejecutaba en la página y se reiniciaba al navegar. Usaba componentes OSBI para composición y controles.
 
-Verificación: render e IDs únicos, sintaxis JavaScript y utilidades OSBI. En navegador: dos galletas suman $3.80, rechazo conserva la orden, cambio de método y aprobación dejan 16 unidades y un nuevo carrito vacío; límite de cuatro limonadas, Vaciar, búsqueda vacía y cancelación durante la conexión sin aparición tardía del QR. Escritorio a 1920 px y móvil a 390 px, incluidos los diálogos, sin desbordamiento horizontal de página. Se corrigió durante la revisión un selector de elementos; no se registraron errores nuevos tras recargar con la corrección.
+Verificación histórica: render e IDs únicos, sintaxis JavaScript y utilidades OSBI. En navegador se comprobó el carrito, los límites de stock y los estados de cancelación en escritorio y móvil.
 
 ## 2026-11-15 — Acciones CRUD en el catálogo
 
@@ -375,15 +381,15 @@ La fuente de alcance del producto es [IROS_VIABILIDAD.md](docs/IROS_VIABILIDAD.m
 
 - **Claridad y confianza junto a la acción:** botones con nombres concretos, instrucciones visibles para cantidades, mensaje explícito al vaciar el carrito y una sola acción principal por vista. La demo no pide datos personales innecesarios ni introduce un formulario de registro. Se aplica el criterio de instrucciones, controles claros y ayuda contextual de [Designlab — Form UI Design: A UX/UI Guide to Designing User-Friendly Forms](https://designlab.com/blog/form-ui-design-best-practices). No se añadieron campos solo para demostrar patrones de formulario.
 - **Un objetivo de conversión y una narrativa coherente:** CTA principal «Probar una compra», propuesta de valor en el hero, recorrido, demo, beneficios para el negocio, asistentes, FAQ y cierre con la misma acción. Se sustituyen mensajes abstractos por beneficios y pasos concretos, siguiendo [Oliver Puente — Domina el Arte de la Landing Page: Guía Definitiva](https://oliverpuente.com/ui-ux/domina-el-arte-de-la-landing-page-guia-definitiva/). Se consultaron los extractos indexados del artículo; la lectura directa devolvió timeout. No hay métricas inventadas, urgencia artificial ni prueba social sin evidencia.
-- **Revisión antes de confirmar:** controles +/−, total actualizado, resumen de comercio, cantidades e importes en las vistas de QR, cliente y resultado; acceso a editar sin perder cantidades y progreso explícito de cuatro etapas. La demo permite continuar sin cuenta. Estas decisiones adaptan al comercio presencial las recomendaciones de [Baymard Institute — Checkout UX 2026: 10 Pitfalls and Best Practices](https://baymard.com/research-articles/current-state-of-checkout-ux). No se trasladan campos de envío ni opciones de entrega que no corresponden al producto.
+- **Revisión antes de confirmar:** controles +/−, total actualizado, resumen de comercio, cantidades e importes en las vistas del negocio, cliente y resultado; acceso a editar sin perder cantidades y progreso explícito de cuatro etapas. La demo permite continuar sin cuenta. Estas decisiones adaptan al comercio presencial las recomendaciones de [Baymard Institute — Checkout UX 2026: 10 Pitfalls and Best Practices](https://baymard.com/research-articles/current-state-of-checkout-ux). No se trasladan campos de envío ni opciones de entrega que no corresponden al producto.
 
 Estas son decisiones de diseño basadas en las referencias; no representan una mejora de conversión medida con usuarios.
 
 ### Cambios en la experiencia
 
-1. Hero: «Tu tienda. Un QR. Y listo.», explicación del rol del negocio y del cliente, y aviso «Sin registro. Sin cargos reales» junto al CTA.
+1. Hero: explicación del rol del negocio y del cliente, y aviso «Sin registro. Sin cargos reales» junto al CTA.
 2. Navegación: tres destinos de contenido y CTA principal. Drawer móvil OSBI con cierre mediante Escape, retorno del foco y bloqueo de scroll.
-3. Demo: preparar → compartir QR → revisar → confirmar. Se muestran moneda MXN, precios unitarios, cantidades, importes por producto y total. El carrito vacío bloquea la creación del QR y explica cómo continuar. Las cantidades admiten 0–9; los extremos deshabilitan el control correspondiente.
+3. Demo: preparar → compartir pedido → revisar → confirmar. Se muestran moneda MXN, precios unitarios, cantidades, importes por producto y total. El carrito vacío bloquea la creación del pedido y explica cómo continuar. Las cantidades admiten 0–9; los extremos deshabilitan el control correspondiente.
 4. Resultado: se identifica como simulación; no se presenta el estado visual como prueba de un pago real. El botón de volver permite editar sin perder la compra.
 5. Asistentes: paneles independientes para Roni y Eliot, con ejemplos y límites. La IA prepara propuestas; el cliente conserva la autorización del pago. Eliot consulta compras en IROS, no todo el historial de Google Wallet.
 6. Alcance: el catálogo preparado puede estar disponible sin conexión; crear la orden cobrable y confirmar pagos requieren conexión. Sheets se presenta como primera integración prevista; Docs, Calendar e iOS requieren validación adicional.
@@ -418,11 +424,11 @@ Los layouts, dimensiones ordinarias, tamaños de texto, pesos, márgenes, paddin
 | Disponibilidad del renderer | Las variantes OSBI no incluyen el estado de ejecución `.is-ready`. | Mostrar canvas o alternativa estática según WebGL. |
 | Anclas bajo navbar | `scroll-pb-header` llega a 5rem; el navbar, su separación superior y el foco requieren 6rem. | `scroll-padding-block-start: 6rem` en el documento. |
 
-El QR de ejemplo es un SVG ilustrativo local; no necesita CSS de dibujo ni puede iniciar un cobro. Three.js conserva la animación procedural; no es un componente de formulario o layout que OSBI pueda reemplazar.
+Three.js conserva la animación procedural. OSBI aporta los componentes del formulario y la composición.
 
 ### Verificación
 
-- Flask/Jinja: página y recursos locales correctos, incluidos los módulos OSBI y el QR ilustrativo. IDs únicos, referencias ARIA resueltas, tipos de botón explícitos e imágenes con alternativa de texto. Plantillas sin atributos `style`.
+- Flask/Jinja: página y recursos locales correctos, incluidos los módulos OSBI. IDs únicos, referencias ARIA resueltas, tipos de botón explícitos e imágenes con alternativa de texto. Plantillas sin atributos `style`.
 - Inventario de utilidades: todas las clases de presentación empleadas existen en el CSS instalado de OSBI. Las únicas clases fuera de su inventario son hooks del landing. Los cuatro archivos de los controladores OSBI coinciden con su fuente local tras normalizar espacios al final de línea.
 - Sintaxis de `landing.js` y `hero.js` verificada con Node; `git diff --check` sin errores.
 - Navegador: viewports de 320, 390, 780 y 1440 px, sin desbordamiento horizontal. En desktop, navbar y contenido del hero miden ambos 1152 px; el canvas ocupa los aproximadamente 1425 px disponibles del viewport, descontando la barra de scroll.

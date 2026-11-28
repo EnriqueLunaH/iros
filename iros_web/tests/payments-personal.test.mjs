@@ -5,15 +5,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setImmediate as settle } from 'node:timers/promises';
 import vm from 'node:vm';
-import { parseHTML } from 'linkedom';
-import { paymentLink } from '../static/js/payment-link.mjs';
+import { Event, parseHTML } from 'linkedom';
 import { googleSignInError } from '../static/js/google-sign-in-error.mjs';
 import { language, locale, t } from '../static/js/i18n.mjs';
 
 const orderId = 'a'.repeat(32);
 const orderPath = '/orders/' + orderId;
 const origin = 'https://iros.example';
-const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', walletLinked: true, canPay: true };
+const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', canPay: true };
 const python = process.env.IROS_TEST_PYTHON || (process.platform === 'win32' ? resolve('.venv/Scripts/python.exe') : 'python3');
 const html = JSON.parse(execFileSync(python, ['-X', 'utf8', '-c', `
 import json
@@ -22,7 +21,7 @@ from flask import render_template
 app = create_app({'TESTING': True})
 with app.test_request_context():
     print(json.dumps({section: render_template('personal.html', section=section, order_id='${orderId}' if section == 'order' else '')
-                      for section in ('overview', 'scan', 'purchases', 'payment-methods', 'order')}))
+                      for section in ('overview', 'pay', 'purchases', 'order')}))
 `], { encoding: 'utf8' }));
 const source = ['signin-video.mjs', 'payments-personal.js'].map(file =>
   readFileSync(`static/js/${file}`, 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export function', 'function')
@@ -34,24 +33,11 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
   const navigations = [];
   const historyChanges = [];
   const timeouts = new Map();
-  const stopped = [];
-  let signIn, poll, scan;
-  const video = get('scan-video');
-  if (video) {
-    video.play = async () => {};
-    video.readyState = 2;
-  }
+  let signIn, poll;
   const welcomeVideo = document.querySelector('#personal-signin-media video');
   if (welcomeVideo) welcomeVideo.pause = () => {};
-  const createElement = document.createElement.bind(document);
-  document.createElement = (...args) => {
-    const element = createElement(...args);
-    if (args[0] === 'canvas') element.getContext = () => ({ drawImage() {}, getImageData: () => ({}) });
-    return element;
-  };
-
   vm.runInNewContext(source, {
-    window, document, AbortController, URLSearchParams, collectCheckoutMetadata: async () => 'a'.repeat(32), language, locale, t, paymentLink, paymentRequest,
+    window, document, AbortController, URLSearchParams, language, locale, t, paymentRequest,
     paymentMoney: cents => `$${cents / 100}`, renderPaymentHistory() {}, createRoniToast: () => () => {},
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
     onIdTokenChanged() {},
@@ -61,14 +47,11 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
     matchMedia: () => ({ matches: false, addEventListener() {} }), BREAKPOINTS: { lg: '64rem' },
     setTimeout(callback) { const key = Symbol(); timeouts.set(key, callback); return key; },
     clearTimeout: key => timeouts.delete(key), setInterval: callback => { poll = callback; }, clearInterval() {},
-    requestAnimationFrame: callback => { scan = callback; }, cancelAnimationFrame() {},
-    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => stopped.push(true) }] }) } },
-    jsQR: () => ({ data: origin + '/pay/' + orderId }),
   });
   await settle();
   await signIn(signedIn ? { uid: 'test-buyer' } : null);
   await settle();
-  return { get, navigations, historyChanges, stopped, signIn, scan: () => scan(250), poll, expireReads: () => timeouts.forEach(callback => callback()) };
+  return { get, navigations, historyChanges, signIn, poll, expireReads: () => timeouts.forEach(callback => callback()) };
 }
 
 test('Personal explains when Firebase rejects the host or the Google window closes', async () => {
@@ -89,22 +72,38 @@ test('Personal explains when Firebase rejects the host or the Google window clos
   assert.equal(login.disabled, false);
 });
 
-test('a recognized QR stops the camera and opens the order; checkout waits for a click', async () => {
-  const scanner = await personalPage(async () => assert.fail('The scanner does not need payment data'), { section: 'scan' });
-  scanner.get('scan-start').click();
+test('a five-digit code opens the order for review without starting checkout', async () => {
+  const requests = [];
+  const { get, navigations } = await personalPage(async (path, body) => {
+    requests.push([path, body.code]);
+    if (body.code === '00000') throw new Error('El código no está disponible.');
+    return { id: orderId };
+  }, { section: 'pay' });
+  const submit = () => get('order-code-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  get('order-code').value = '1234';
+  submit();
+  assert.deepEqual(requests, []);
+  assert.match(get('order-code-status').textContent, /cinco dígitos/);
+  get('order-code').value = '00000';
+  submit();
   await settle();
-  scanner.scan();
-  assert.equal(scanner.stopped.length, 1);
-  assert.equal(scanner.get('scan-video').hidden, true);
-  assert.match(scanner.get('scan-status').textContent, /QR reconocido/);
-  assert.deepEqual(scanner.navigations, ['/pay/' + orderId]);
+  assert.match(get('order-code-status').textContent, /no está disponible/);
+  assert.deepEqual(navigations, []);
+  assert.equal(get('order-code-submit').disabled, false);
+  get('order-code').value = '01234';
+  submit();
+  await settle();
+  assert.deepEqual(requests, [['/orders/redeem-code', '00000'], ['/orders/redeem-code', '01234']]);
+  assert.deepEqual(navigations, ['/pay/' + orderId]);
+});
 
+test('checkout waits for the buyer to review and click', async () => {
   const requests = [];
   let paid = false;
   const buyer = await personalPage(async (path, body) => {
     requests.push(path);
     if (body) {
-      assert.deepEqual(JSON.parse(JSON.stringify(body)), { clientMetadataId: 'a'.repeat(32) });
+      assert.deepEqual(JSON.parse(JSON.stringify(body)), {});
       paid = true;
       return { status: 'paid' };
     }
@@ -120,28 +119,6 @@ test('a recognized QR stops the camera and opens the order; checkout waits for a
   assert.deepEqual(requests, [orderPath, orderPath + '/checkout', orderPath]);
   assert.equal(buyer.get('payment-pay').textContent, 'Pago confirmado');
   assert.deepEqual(buyer.navigations, []);
-});
-
-test('a Wallet return links the current account without submitting the purchase', async () => {
-  const requests = [];
-  let linked = false;
-  const page = await personalPage(async (path, body) => {
-    requests.push(path);
-    if (path === orderPath) return { ...order, walletLinked: linked };
-    assert.equal(path, '/wallet/complete');
-    assert.deepEqual(JSON.parse(JSON.stringify(body)), { state: 'application-state' });
-    linked = true;
-    return { linked };
-  }, { search: '?wallet_link=application-state&token=DEMO', signedIn: false });
-
-  assert.deepEqual(requests, []);
-  await page.signIn({ uid: 'test-buyer' });
-  await settle();
-  assert.ok(linked);
-  assert.ok(requests.includes('/wallet/complete'));
-  assert.ok(!requests.includes(orderPath + '/checkout'));
-  assert.deepEqual(page.historyChanges, ['/pay/' + orderId + '?wallet_link=application-state', '/pay/' + orderId]);
-  assert.equal(page.get('payment-pay').disabled, false);
 });
 
 test('a pending PayPal capture can be checked within the order', async () => {
@@ -212,31 +189,12 @@ test('a direct purchase-history visit waits for Firebase and clears data when th
   assert.equal(buyer.get('personal-history-badge').textContent, '');
 });
 
-test('an unlinked buyer can still choose to link a Wallet from the QR', async () => {
-  const requests = [];
-  const url = 'https://www.sandbox.paypal.com/agreements/approve?ba_token=wallet';
-  const buyer = await personalPage(async (path, body) => {
-    requests.push(path);
-    if (path === orderPath) return { ...order, walletLinked: false };
-    assert.equal(path, '/wallet/link');
-    assert.equal(body.orderId, orderId);
-    return { url };
-  }, { search: '?wallet_link=application-state&cancelled=1' });
-  assert.deepEqual(requests, [orderPath]);
-  assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
-  assert.equal(buyer.get('payment-pay').disabled, false);
-  assert.equal(buyer.get('order-wallet-link').hidden, false);
-  buyer.get('order-wallet-link').click();
-  await settle();
-  assert.deepEqual(buyer.navigations, [url]);
-});
-
 test('an unlinked buyer can approve the order in Sandbox, including after cancellation', async () => {
   const approval = 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPALORDER';
   const requests = [];
   const buyer = await personalPage(async (path, body) => {
     requests.push(path);
-    if (path === orderPath) return { ...order, walletLinked: false, status: 'awaiting_approval' };
+    if (path === orderPath) return { ...order, status: 'awaiting_approval' };
     assert.equal(path, orderPath + '/checkout');
     assert.deepEqual(JSON.parse(JSON.stringify(body)), {});
     return { status: 'awaiting_approval', url: approval };
@@ -255,7 +213,7 @@ test('returning from PayPal waits for the signed-in buyer to confirm the payment
   let paid = false;
   const buyer = await personalPage(async (path, body) => {
     requests.push(path);
-    if (path === orderPath) return { ...order, walletLinked: false, status: paid ? 'paid' : ready ? 'ready_to_confirm' : 'awaiting_approval' };
+    if (path === orderPath) return { ...order, status: paid ? 'paid' : ready ? 'ready_to_confirm' : 'awaiting_approval' };
     if (path === orderPath + '/checkout') {
       assert.deepEqual(JSON.parse(JSON.stringify(body)), { paypalOrder: 'PAYPALORDER' });
       ready = true;
@@ -279,14 +237,4 @@ test('returning from PayPal waits for the signed-in buyer to confirm the payment
   assert.equal(buyer.get('personal-page-title').textContent, 'Pago confirmado');
   assert.equal(buyer.get('payment-success').hidden, false);
   assert.equal(buyer.get('payment-pay').hidden, true);
-});
-
-test('the payment method view shows the linkage for the signed-in buyer', async () => {
-  const page = await personalPage(async path => {
-    assert.equal(path, '/wallet');
-    return { linked: true, canLink: true };
-  }, { section: 'payment-methods' });
-  assert.match(page.get('buyer-payment-title').textContent, /PayPal Sandbox/);
-  assert.match(page.get('paypal-wallet-status').textContent, /Wallet de PayPal está vinculada/);
-  assert.equal(page.get('paypal-wallet-link').hidden, true);
 });

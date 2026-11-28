@@ -4,32 +4,30 @@ Investigación: 14 de noviembre de 2026. Las decisiones técnicas de este docume
 
 ## Experiencia definida por el usuario
 
-- **Iros Business:** el vendedor administra productos con Roni, prepara la venta y genera el QR de pago.
-- **Iros:** el cliente abre el lector dentro de la app, escanea el QR del vendedor, revisa la orden y paga. Eliot consulta las compras registradas en Iros y ayuda a preparar acciones.
+- **Iros Business:** el vendedor administra productos con Roni, prepara la venta y genera un código de cinco dígitos.
+- **Iros:** el cliente ingresa el código del vendedor, revisa la orden y paga. Eliot consulta las compras registradas en Iros y ayuda a preparar acciones.
 - **Web y escritorio:** dashboards según permisos de administrador, comercio y cliente.
 - Los productos se guardan primero localmente mediante la persistencia del SDK de Cloud Firestore y se sincronizan con Firebase al recuperar conexión. Todo pago del prototipo opera en sandbox.
 
 ## Resultado de la investigación
 
-Es viable construir el flujo solicitado con **un QR de Iros que identifica una orden y Google Pay como método de pago de esa orden**. Esta es una propuesta de integración que combina el lector de Iros con el checkout documentado por Google; Google Pay no genera la orden ni el QR de Iros.
+La versión web de IROS identifica la orden con un código temporal de cinco dígitos y usa PayPal Sandbox para procesar el pago. Google Pay queda como una opción de investigación para futuras integraciones.
 
 En Android, Google Pay muestra una hoja de pago sobre la app, devuelve un token y el backend lo procesa mediante un proveedor de pagos. No es necesario abrir Google Wallet como aplicación separada durante el checkout habitual. La hoja de Google y las verificaciones que correspondan siguen formando parte del flujo. [Flujo oficial de Google Pay para Android](https://developers.google.com/pay/api/android/overview).
 
 Google Pay facilita el intercambio de información de pago y no recibe ni liquida el dinero del comercio. Iros necesita un procesador. Aunque el comprador esté en la tienda, esta propuesta usa checkout dentro de la app; no convierte el teléfono del vendedor en un lector NFC. [FAQ de Google Pay](https://developers.google.com/pay/api/web/support/faq).
 
-Los flujos QR/UPI de Google Pay para India constituyen otra integración y no son la base de esta propuesta. [Google Pay India: pagos en aplicaciones](https://developers.google.com/pay/india/api/android/in-app-payments).
-
 ## Flujo propuesto de una venta
 
 1. Roni ayuda al vendedor a seleccionar productos y cantidades en Iros Business.
 2. El vendedor pulsa **Cobrar**. Una Cloud Function verifica el comercio y el catálogo confirmado en Cloud Firestore, calcula el total y crea una orden con sus precios congelados y vencimiento. Los cambios locales pendientes deben sincronizarse antes de incluirlos en una orden cobrable.
-3. Iros Business muestra un QR con una referencia opaca a esa orden. Ejemplo conceptual: `https://<dominio-iros>/pay/<token-opaco>`.
-4. El cliente lo escanea **dentro de Iros**. El lector reconoce el formato permitido y consulta la orden al backend, sin abrir un navegador.
-5. Iros presenta comercio, artículos, moneda y total. El cliente pulsa el botón oficial de Google Pay y autoriza en su hoja de pago.
+3. IROS Business muestra un código de cinco dígitos que vence en cinco minutos.
+4. El cliente inicia sesión e ingresa el código en IROS. El servidor limita los intentos y asocia la orden con el primer comprador que la abre.
+5. IROS muestra artículos, moneda y total. El cliente pulsa **Pagar con PayPal**, autoriza en Sandbox y vuelve a IROS para confirmar.
 6. La integración con el procesador confirma el intento en sandbox. El backend recibe y verifica el resultado del proveedor, usando webhooks y consultas de conciliación cuando sea necesario.
 7. El backend registra la venta una sola vez y actualiza orden, inventario e historial mediante una transacción en Cloud Firestore. Ambos dispositivos reciben el estado mediante sus listeners autorizados.
 
-El QR no contiene tarjetas, claves, credenciales de Google ni una autorización para cobrar. El backend controla vencimiento, estado, importe e idempotencia. Un QR ya pagado no inicia otro cobro; un intento fallido admite reintento controlado. Escanear dos veces o recibir dos webhooks no debe duplicar ventas ni movimientos de inventario. Las llamadas al procesador se realizan fuera del callback de la transacción, porque Firestore puede reintentarlo; la idempotencia del proveedor y el registro de eventos procesados evitan repetir el cobro o sus efectos. [Transacciones de Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions).
+El código permite abrir la orden. El backend controla vencimiento, autorización, estado, importe e idempotencia. Los reintentos de pago y los webhooks duplicados conservan un solo registro de venta. Las llamadas al procesador se realizan fuera del callback de la transacción, porque Firestore puede reintentarlo; la idempotencia del proveedor y el registro de eventos procesados evitan repetir el cobro o sus efectos. [Transacciones de Firestore](https://firebase.google.com/docs/firestore/manage-data/transactions).
 
 ## Cuenta de Google y pagos automáticos
 
@@ -48,7 +46,7 @@ El historial del MVP se construye con las ventas de Iros y sus resultados del pr
 | Android | Google Pay API para Android, con hoja de pago | Gemini Nano en dispositivos compatibles; nube cuando corresponda |
 | iOS | Google Pay Web dentro de WKWebView tiene una receta oficial; requiere una prueba específica del flujo y sus ventanas | Apple Foundation Models en equipos con Apple Intelligence habilitado; respaldo en nube |
 | Web | Google Pay Web en navegadores compatibles | Gemini Nano mediante Chrome de escritorio compatible |
-| Escritorio Python/Tkinter | Dashboard y generación de QR; no asumir soporte de Google Pay o Nano dentro de Tkinter | No aparece una ruta de SDK híbrido para Python/Tkinter en las guías verificadas |
+| Escritorio Python/Tkinter | Dashboard y generación de códigos como propuesta | No aparece una ruta de SDK híbrido para Python/Tkinter en las guías verificadas |
 
 Referencias: [Google Pay con WKWebView](https://developers.google.com/pay/api/web/guides/recipes/using-ios-wkwebview), [IA híbrida Android](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started), [IA híbrida Apple](https://firebase.google.com/docs/ai-logic/hybrid/ios/get-started), [IA híbrida Web](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started).
 
@@ -62,8 +60,8 @@ flowchart TB
     L <-->|Sincronización| D[Cloud Firestore]
     B -->|Crear orden| A[Cloud Functions para Firebase / Python]
     A <--> D
-    B --> Q[QR de una orden]
-    Q --> C[Lector dentro de Iros]
+    B --> Q[Código de cinco dígitos]
+    Q --> C[Cliente autenticado en IROS]
     C --> A
     C -->|Historial y estado autorizado| D
     C -->|Solicita autorización| G[Hoja de Google Pay]
@@ -101,7 +99,7 @@ Las compras se consultan por comprador y las ventas por comercio, con índices y
 
 Para el dashboard en Python/Tkinter, la biblioteca de servidor de Firestore no ofrece la persistencia offline del SDK móvil/web. Si se mantiene ese cliente, necesitará caché propia y acceso mediante el backend; no se distribuirán credenciales de Admin SDK en la aplicación. La PWA en Chrome sigue siendo la ruta inicial propuesta para escritorio.
 
-El catálogo y la IA local pueden seguir disponibles sin conexión una vez preparados los recursos del dispositivo. Esta propuesta exige conexión para publicar la orden de cobro, recuperar su estado y confirmar el pago. Una venta pendiente nunca se muestra como pagada porque exista un QR.
+El catálogo y la IA local pueden seguir disponibles sin conexión una vez preparados los recursos del dispositivo. Esta propuesta exige conexión para publicar la orden de cobro, recuperar su estado y confirmar el pago. Una venta pendiente nunca se muestra como pagada por el mero hecho de generar un código.
 
 ## Cómo ejecutar acciones con Roni y Eliot
 
@@ -113,9 +111,9 @@ En Android, la documentación verificada admite salida JSON local, pero no ofrec
 
 ## Sandbox de pagos
 
-La versión web implementa cobros por QR con PayPal Sandbox. Firebase valida la identidad y aporta los datos del catálogo. Flask crea y captura la orden con PayPal Orders v2 y guarda el resultado después de verificarlo. Cada vendedor vincula su cuenta de PayPal Sandbox y cada comprador puede vincular su Wallet a IROS. PayPal Multiparty dirige cada pago al comercio asociado al QR. [PayPal Orders v2](https://developer.paypal.com/api/orders/v2) · [Alta de vendedores](https://developer.paypal.com/platforms/seller-onboarding)
+La versión web implementa cobros por código con PayPal Sandbox. Firebase valida la identidad y aporta los datos del catálogo. Flask crea y captura la orden con PayPal Orders v2 y guarda el resultado verificado. Cada vendedor vincula su cuenta de PayPal Sandbox. PayPal Multiparty dirige el pago al comercio asociado con la orden. [PayPal Orders v2](https://developer.paypal.com/api/orders/v2) · [Alta de vendedores](https://developer.paypal.com/platforms/seller-onboarding)
 
-Pruebas de aceptación propuestas: pago exitoso, rechazo, cancelación, QR vencido, orden modificada, doble escaneo, webhook duplicado y pérdida de conexión antes/después de la confirmación. Probar además que un cliente o vendedor de otra tienda no acceda a datos ajenos.
+Pruebas de aceptación propuestas: pago exitoso, rechazo, cancelación, código vencido, orden modificada, canje duplicado, webhook duplicado y pérdida de conexión antes/después de la confirmación. Probar además que un cliente o vendedor de otra tienda no acceda a datos ajenos.
 
 Para autenticación, Firestore, reglas y funciones se propone Firebase Local Emulator Suite. Las pruebas completas de cobro usan PayPal Sandbox y un proyecto Firebase de desarrollo cuando requieran servicios desplegados. Desplegar Cloud Functions requiere el plan Blaze, aunque los cobros sigan siendo de prueba. [Emulator Suite](https://firebase.google.com/docs/emulator-suite), [despliegue de funciones](https://firebase.google.com/docs/functions/get-started?gen=2nd#deploy_functions).
 
@@ -141,8 +139,8 @@ La entrega requiere repositorio público con licencia abierta, instrucciones y v
 
 1. Un comercio sandbox con Firebase Authentication, catálogo local y sincronización con Cloud Firestore.
 2. Roni crea y actualiza un producto mediante una propuesta validada.
-3. El vendedor arma una venta y genera su QR.
-4. Otro dispositivo abre Iros, escanea desde su lector y paga mediante Google Pay en sandbox.
+3. El vendedor arma una venta y genera el código.
+4. El comprador ingresa el código en IROS desde otro dispositivo y autoriza el pago en PayPal Sandbox.
 5. Ambos dispositivos reciben el resultado; el cliente consulta su historial con Eliot.
 6. La demostración muestra una acción local sin conexión y el respaldo en nube para una solicitud que lo necesite.
 7. Un dashboard web permite revisar catálogo y ventas; una exportación a Sheets demuestra la integración de negocio.

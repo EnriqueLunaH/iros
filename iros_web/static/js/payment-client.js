@@ -3,7 +3,6 @@ import { getAuth } from '@firebase/auth';
 import { getToken } from '@firebase/app-check';
 import { getFirebaseContext } from './firebase-client.js';
 import { showDebugRegistration } from './app-check-debug.mjs';
-import QRCode from 'qrcode';
 
 export async function paymentRequest(path, body, signal) {
   const { app, appCheck, config } = await getFirebaseContext();
@@ -58,7 +57,7 @@ export function initBusinessPayments({ showFeedback }) {
     if (notified.has(id)) return;
     notified.add(id); showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
   };
-  window.irosPayments = { request: paymentRequest, qr: url => QRCode.toDataURL(url, { width: 300, margin: 3, errorCorrectionLevel: 'M' }), showFeedback, confirmPayment };
+  window.irosPayments = { request: paymentRequest, showFeedback, confirmPayment };
   const status = document.querySelector('#paypal-account-status');
   const chargeStatus = document.querySelector('#charge-paypal-status');
   const shell = document.querySelector('#business-shell');

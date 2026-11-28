@@ -131,7 +131,7 @@ def create_app(test_config=None):
 
     @app.get("/personal/<section>")
     def personal_section(section):
-        if section not in {"scan", "purchases", "payment-methods", "settings"}:
+        if section not in {"pay", "purchases", "settings"}:
             abort(404)
         return render_template("personal.html", section=section)
 

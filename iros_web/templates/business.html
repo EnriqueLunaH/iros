@@ -4,7 +4,7 @@
 {% set titles = {'overview':t('Inicio'), 'store':t('Mi tienda'), 'history':t('Ventas'), 'charge':t('Cobrar'), 'privacy':t('Privacidad'), 'settings':t('Ajustes')} %}
 {% set routes = [
   ('overview', url_for('business_overview'), 'home'),
-  ('charge', url_for('business_extra', page='charge'), 'qr'),
+  ('charge', url_for('business_extra', page='charge'), 'keypad'),
   ('store', url_for('business_store'), 'box'),
   ('history', url_for('business_history'), 'receipt'),
   ('privacy', url_for('business_extra', page='privacy'), 'shield'),

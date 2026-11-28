@@ -1,4 +1,4 @@
-"""Exercise QR orders with the PayPal and Firebase HTTP boundaries substituted."""
+"""Exercise code-based orders with the PayPal and Firebase HTTP boundaries substituted."""
 
 import json
 import tempfile
@@ -8,7 +8,7 @@ from base64 import urlsafe_b64decode
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from app import create_app
 from payments import PaymentStore, SALES_TIME_ZONE
@@ -20,10 +20,8 @@ PAYPAL_ORDER = 'PPLORD12345678900'
 CAPTURE = 'CAPTURE1234567890'
 PLATFORM = 'PLATFORM12345'
 WALLET = 'VAULT-test_wallet'
-SETUP = 'WALLET_SETUP'
 CMID = 'a' * 32
 REFERRAL = 'https://api-m.sandbox.paypal.com/bizsignup/partner/entry?referralToken=demo'
-WALLET_APPROVAL = 'https://www.sandbox.paypal.com/agreements/approve?ba_token=demo'
 ORDER_APPROVAL = f'https://www.sandbox.paypal.com/checkoutnow?token={PAYPAL_ORDER}'
 
 
@@ -55,8 +53,6 @@ class PaymentsTests(unittest.TestCase):
         self.capture_result = 'COMPLETED'
         self.order_status = 'APPROVED'
         self.signature_valid = True
-        self.wallet_approved = False
-        self.wallet_vault_disabled = False
         self.seller_tracking = None
         self.seller_ready = True
         self.app.extensions['payment_store'] = PaymentStore(self.app.config['PAYMENT_DB'])
@@ -88,17 +84,6 @@ class PaymentsTests(unittest.TestCase):
                     'scopes': ['https://uri.paypal.com/services/payments/payment/authcapture'],
                 }]}],
             })
-        if path == '/v3/vault/setup-tokens':
-            self.assertIn('PayPal-Auth-Assertion', options['headers'])
-            if self.wallet_vault_disabled:
-                return Reply({'details': [{'issue': 'NOT_ENABLED_TO_VAULT_PAYMENT_SOURCE'}]},
-                             403, {'PayPal-Debug-Id': 'sandbox-reference'})
-            return Reply({'id': SETUP, 'links': [{'href': WALLET_APPROVAL, 'method': 'GET', 'rel': 'approve'}]}, 201)
-        if path == '/v3/vault/payment-tokens':
-            self.assertEqual(options['json']['payment_source']['token']['id'], SETUP)
-            if not self.wallet_approved:
-                return Reply({}, 422)
-            return Reply({'id': 'another-vault-token', 'payment_source': {'paypal': {}}}, 201)
         if path == ORDER_API:
             if self.create_error:
                 return Reply({}, 422, {'PayPal-Debug-Id': 'fixture-reference'})
@@ -132,11 +117,20 @@ class PaymentsTests(unittest.TestCase):
         return self.client.open('/api/payments' + path, method='GET' if body is None else 'POST', json=body,
                                 headers={'Authorization': 'Bearer ' + uid, 'X-Firebase-AppCheck': 'fixture'})
 
-    def order(self):
-        result = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2}]})
+    def order(self, *, seller='seller', buyer='buyer'):
+        result = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2}]}, seller)
         self.assertEqual(result.status_code, 201, result.json)
-        self.assertEqual(result.json['url'], 'https://iros.example:8443/pay/' + result.json['id'])
-        return '/orders/' + result.json['id']
+        self.assertNotIn('url', result.json)
+        order_id = result.json['id']
+        self.assertEqual(self.request('/orders/redeem-code', {'code': result.json['code']}, buyer).json, {'id': order_id})
+        return '/orders/' + order_id
+
+    def legacy_checkout(self):
+        path = self.order()
+        with self.app.extensions['payment_store'].db() as db:
+            db.execute("UPDATE orders SET status='checkout', checkout_wallet=?, checkout_cmid=? WHERE id=?",
+                       (WALLET, CMID, path.split('/')[-1]))
+        return path
 
     def calls_to(self, path):
         return [call.kwargs for call in self.api.call_args_list if call.args[1] == SANDBOX_API + path]
@@ -168,6 +162,51 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.request(self.order(), uid='buyer').json['total'], 9000)
         self.assertEqual(self.calls_to(ORDER_API), [])
 
+    def test_code_claim_preserves_leading_zeros_and_reuses_sandbox_checkout(self):
+        with patch('payments.secrets.randbelow', return_value=72):
+            order = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2}]}).json
+        self.assertEqual(order['code'], '00072')
+        claim = '/orders/redeem-code'
+        body = {'code': order['code']}
+        self.assertEqual(self.client.post('/api/payments' + claim, json=body).status_code, 401)
+        self.assertEqual(self.request(claim, {'code': 72}, 'unlinked').status_code, 400)
+        self.assertEqual(self.request(claim, body, 'seller').status_code, 404)
+        page = '/pay/' + order['id']
+        path = '/orders/' + order['id']
+        self.assertEqual(self.client.get(page).status_code, 404)
+        self.assertEqual(self.request(path, uid='unlinked').status_code, 403)
+        self.assertEqual(self.request(path + '/checkout', {}, 'unlinked').status_code, 403)
+        for _ in range(2):
+            self.assertEqual(self.request(claim, body, 'unlinked').json, {'id': order['id']})
+        self.assertEqual(self.request(claim, body, 'other').status_code, 404)
+        self.assertEqual(self.client.get(page).status_code, 200)
+        self.assertEqual(self.request(path + '/checkout', {}, 'other').status_code, 403)
+        self.assertEqual(self.request(path, uid='unlinked').json['total'], 9000)
+        self.assertFalse(self.calls_to(ORDER_API))
+        self.assertEqual(self.request(path + '/checkout', {}, 'unlinked').json['url'], ORDER_APPROVAL)
+        self.remote['status'] = 'APPROVED'
+        self.assertEqual(self.request(path + '/checkout', {'paypalOrder': PAYPAL_ORDER}, 'unlinked').json['status'], 'ready_to_confirm')
+        self.assertEqual(self.request(path + '/capture', {}, 'unlinked').json['status'], 'paid')
+        self.assertEqual(self.request(path).json['status'], 'paid')
+
+    def test_code_collision_expiry_and_attempt_limit_block_unclaimed_orders(self):
+        payload = {'items': [{'sku': 'COFFEE', 'quantity': 2}]}
+        with patch('payments.secrets.randbelow', side_effect=[1, 1, 2]):
+            first = self.request('/orders', payload).json
+            second = self.request('/orders', payload).json
+        self.assertEqual((first['code'], second['code']), ('00001', '00002'))
+        first_path = '/orders/' + first['id']
+        self.assertEqual(first['codeExpiresAt'] - self.request(first_path).json['created'], 300)
+        self.assertEqual(self.request(f"/orders/{second['id']}/cancel", {}).status_code, 200)
+        with self.app.extensions['payment_store'].db() as db:
+            db.execute('UPDATE order_codes SET expires=? WHERE order_id=?', (int(time.time()), first['id']))
+        claim = '/orders/redeem-code'
+        for code in (first['code'], second['code'], '00003', '00004', '00005'):
+            self.assertEqual(self.request(claim, {'code': code}, 'unlinked').status_code, 404)
+        self.assertEqual(self.request(claim, {'code': '00006'}, 'unlinked').status_code, 429)
+        self.assertEqual(self.request(first_path).json['status'], 'open')
+        self.assertEqual(self.request(first_path + '/checkout', {}, 'unlinked').status_code, 403)
+
     def test_account_links_are_verified_and_belong_to_the_initiating_uid(self):
         seller_id = 'SELLERSECOND123'
         self.assertEqual(self.request('/account/link', {}, 'second-seller').json, {'url': REFERRAL})
@@ -180,27 +219,10 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.request('/account/complete', callback, 'second-seller').json['merchantId'], seller_id)
         self.assertEqual(self.request('/account/complete', callback, 'second-seller').status_code, 409)
 
-        order_id = self.order().split('/')[-1]
-        self.assertEqual(self.request('/wallet/link', {'orderId': order_id}, 'second-buyer').json, {'url': WALLET_APPROVAL})
-        (call,) = self.calls_to('/v3/vault/setup-tokens')
-        wallet = call['json']['payment_source']['paypal']
-        self.assertEqual(wallet['usage_type'], 'PLATFORM')
-        return_url = urlsplit(wallet['experience_context']['return_url'])
-        self.assertEqual(return_url.path, '/pay/' + order_id)
-        state = parse_qs(return_url.query)['wallet_link'][0]
-        callback = {'state': state, 'token': WALLET}
-        self.assertEqual(self.request('/wallet/complete', callback, 'intruder').status_code, 409)
-        self.assertEqual(self.request('/wallet/complete', callback, 'second-buyer').status_code, 502)
-        self.wallet_approved = True
-        self.assertEqual(self.request('/wallet/complete', callback, 'second-buyer').json, {'linked': True})
-        self.assertEqual(self.request('/wallet', uid='second-buyer').json, {'linked': True, 'canLink': True})
-        self.assertEqual(self.request('/wallet/link', {}, 'second-buyer').status_code, 409)
-
-    def test_checkout_uses_wallet_and_verified_seller_without_a_redirect(self):
-        path = self.order()
+    def test_existing_checkout_can_resume_with_its_persisted_payment_source(self):
+        path = self.legacy_checkout()
         self.assertEqual(self.request(path + '/checkout', {}, 'seller').status_code, 403)
-        self.assertEqual(self.request(path + '/checkout', {}, 'buyer').status_code, 409)
-        self.assertEqual(self.request(path, uid='buyer').json['status'], 'open')
+        self.assertEqual(self.request(path, uid='buyer').json['status'], 'checkout')
         attempt = self.request(path + '/checkout', {'clientMetadataId': CMID, 'total': 1, 'vault_id': 'other'}, 'buyer')
         self.assertEqual(attempt.json['status'], 'paid')
         self.assertNotIn('url', attempt.json)
@@ -224,8 +246,8 @@ class PaymentsTests(unittest.TestCase):
             self.assertEqual([entry['id'] for entry in orders], [path.rsplit('/', 1)[-1]])
         self.assertEqual(self.request('/history/purchases', uid='other').json['orders'], [])
 
-    def test_qr_without_wallet_resumes_approval_and_captures_only_the_verified_order(self):
-        path = self.order()
+    def test_code_checkout_resumes_approval_and_captures_only_the_verified_order(self):
+        path = self.order(buyer='unlinked')
         checkout, capture = path + '/checkout', path + '/capture'
         self.assertFalse(self.request(path).json['canPay'])
         self.assertTrue(self.request(path, uid='unlinked').json['canPay'])
@@ -266,49 +288,38 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(len(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture')), 1)
         self.assertEqual(self.request('/history/purchases', uid='unlinked').json['orders'][0]['id'], order_id)
 
-    def test_wallet_link_reports_missing_sandbox_vault_entitlement(self):
-        self.wallet_vault_disabled = True
-        self.client.set_cookie('iros_language', 'en')
-        response = self.request('/wallet/link', {}, 'unlinked')
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json, {
-            'error': 'PayPal Sandbox has not enabled Wallet Vault for IROS yet.',
-            'paymentReference': 'sandbox-reference',
-        })
-        self.assertFalse(self.request('/wallet', uid='unlinked').json['linked'])
-
     def test_provider_requiring_more_verification_does_not_redirect_or_capture(self):
-        path = self.order()
+        path = self.legacy_checkout()
         self.order_status = 'PAYER_ACTION_REQUIRED'
         response = self.request(path + '/checkout', {'clientMetadataId': CMID}, 'buyer')
         self.assertEqual(response.json['status'], 'verification_required')
         self.assertNotIn('url', response.json)
         self.assertEqual(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture'), [])
 
-    def test_saved_wallet_can_pay_a_second_linked_business(self):
+    def test_code_checkout_pays_the_linked_seller(self):
         merchant = 'SELLERSECOND123'
         self.request('/account/link', {}, 'second-seller')
         completed = self.request('/account/complete', {'state': self.seller_tracking, 'merchantId': merchant}, 'second-seller')
         self.assertEqual(completed.status_code, 200)
-        qr = self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 2}]}, 'second-seller')
-        self.assertEqual(qr.status_code, 201)
-        path = '/orders/' + qr.json['id']
-        self.assertTrue(self.request(path, uid='buyer').json['walletLinked'])
-        payment = self.request(path + '/checkout', {'clientMetadataId': CMID}, 'buyer')
-        self.assertEqual(payment.json['status'], 'paid')
+        path = self.order(seller='second-seller')
+        self.assertEqual(self.request(path + '/checkout', {}, 'buyer').json['url'], ORDER_APPROVAL)
         (call,) = self.calls_to(ORDER_API)
         claims = call['headers']['PayPal-Auth-Assertion'].split('.')[1]
         claims = json.loads(urlsafe_b64decode(claims + '=' * (-len(claims) % 4)))
         self.assertEqual(claims['payer_id'], merchant)
-        self.assertEqual(call['json']['payment_source']['paypal']['vault_id'], WALLET)
+        self.assertNotIn('vault_id', call['json']['payment_source']['paypal'])
+        self.remote['status'] = 'APPROVED'
+        self.request(path + '/checkout', {'paypalOrder': PAYPAL_ORDER}, 'buyer')
+        self.assertEqual(self.request(path + '/capture', {}, 'buyer').json['status'], 'paid')
         self.assertEqual(self.request('/history/sales').json['orders'], [])
         self.assertEqual(len(self.request('/history/sales', uid='second-seller').json['orders']), 1)
 
     def test_remote_merchant_currency_reference_and_amount_must_match(self):
         path = self.order()
         self.order_status = 'CREATED'
-        self.request(path + '/checkout', {'clientMetadataId': CMID}, 'buyer')
+        self.request(path + '/checkout', {}, 'buyer')
         self.remote['status'] = 'APPROVED'
+        self.assertEqual(self.request(path + '/checkout', {'paypalOrder': PAYPAL_ORDER}, 'buyer').json['status'], 'ready_to_confirm')
         unit = self.remote['purchase_units'][0]
         for section, key, value in [
             (unit, 'reference_id', 'different-order'), (unit, 'custom_id', 'different-order'),
@@ -325,7 +336,10 @@ class PaymentsTests(unittest.TestCase):
     def test_pending_capture_and_signed_webhook_reconcile_once(self):
         path = self.order()
         self.capture_result = 'PENDING'
-        self.assertEqual(self.request(path + '/checkout', {'clientMetadataId': CMID}, 'buyer').json['status'], 'processing')
+        self.request(path + '/checkout', {}, 'buyer')
+        self.remote['status'] = 'APPROVED'
+        self.request(path + '/checkout', {'paypalOrder': PAYPAL_ORDER}, 'buyer')
+        self.assertEqual(self.request(path + '/capture', {}, 'buyer').json['status'], 'processing')
         self.assertEqual(self.request(path + '/capture', {}, 'buyer').json['status'], 'processing')
         self.assertEqual(self.request(path + '/capture', {}, 'buyer').json['status'], 'processing')
         self.assertEqual(len(self.calls_to(f'{ORDER_API}/{PAYPAL_ORDER}/capture')), 1)
@@ -343,8 +357,8 @@ class PaymentsTests(unittest.TestCase):
             self.assertEqual(self.event().status_code, 200)
         self.assertEqual(len(self.request('/history/sales').json['orders']), 1)
 
-    def test_signed_approval_can_reconcile_an_interrupted_checkout(self):
-        path = self.order()
+    def test_signed_approval_can_reconcile_an_interrupted_legacy_checkout(self):
+        path = self.legacy_checkout()
         self.order_status = 'CREATED'
         self.request(path + '/checkout', {'clientMetadataId': CMID}, 'buyer')
         self.remote['status'] = 'APPROVED'
@@ -433,9 +447,8 @@ class PaymentsTests(unittest.TestCase):
     def test_personal_routes_select_their_panel_behind_the_sign_in_gate(self):
         sections = {
             '/personal': 'personal-purchase-count',
-            '/personal/scan': 'scan-form',
+            '/personal/pay': 'order-code-form',
             '/personal/purchases': 'purchase-history',
-            '/personal/payment-methods': 'buyer-payment-title',
         }
         for path in sections:
             with self.subTest(path=path):

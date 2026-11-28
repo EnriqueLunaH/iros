@@ -114,7 +114,6 @@ body { transition: none; }
   stroke: rgb(var(--iros-cream));
 }
 
-.qr-surface { background-color: #fff; }
 
 .theme-picker {
   display: grid;

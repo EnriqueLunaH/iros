@@ -16,8 +16,8 @@ from business_demo import dashboard_data
 app = create_app({'TESTING': True})
 with app.test_request_context('/business'):
     business = render_template('business.html', section='overview', **dashboard_data())
-with app.test_request_context('/personal/scan'):
-    personal = render_template('personal.html', section='scan')
+with app.test_request_context('/personal/pay'):
+    personal = render_template('personal.html', section='pay')
 print(json.dumps({'business': business, 'personal': personal}))
 `], { encoding: 'utf8' }));
 const router = readFileSync(new URL('../static/js/spa-router.mjs', import.meta.url), 'utf8');
@@ -99,15 +99,15 @@ test('Business navigation keeps the mounted voice controls and drafts across sec
 });
 
 test('Personal switches the active panel and updates the language form return URL', () => {
-  const page = open('personal', '/personal/scan');
+  const page = open('personal', '/personal/pay');
   const { document } = page;
   document.getElementById('personal-dashboard').hidden = false;
   assert.equal(page.click('/personal/purchases'), true);
-  assert.equal(document.querySelector('[data-route-section="scan"]').hidden, true);
+  assert.equal(document.querySelector('[data-route-section="pay"]').hidden, true);
   assert.equal(document.querySelector('[data-route-section="purchases"]').hidden, false);
   const form = document.querySelector('.personal-sidebar form');
   form.dispatchEvent(new document.defaultView.Event('submit', { bubbles: true, cancelable: true }));
   assert.equal(form.querySelector('[name="next"]').value, '/personal/purchases');
-  page.traverse('/personal/scan');
-  assert.equal(document.querySelector('[data-route-section="scan"]').hidden, false);
+  page.traverse('/personal/pay');
+  assert.equal(document.querySelector('[data-route-section="pay"]').hidden, false);
 });
