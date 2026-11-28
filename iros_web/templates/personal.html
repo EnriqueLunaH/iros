@@ -58,44 +58,57 @@
   </div>
   {% include '_app_check_debug.html' %}
 
-  <div id="personal-dashboard" hidden class="personal-workspace">
-    <a href="#{{ 'personal-content' if is_workspace else 'personal-page-title' }}" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
-    <aside class="personal-sidebar bg-base border-subtle">
-      <div class="personal-sidebar-brand">{{ personal_brand() }}</div>
-      <nav class="personal-nav" aria-label="{{ t('Secciones de Personal') }}">
-        <ul class="list-none m-0 p-0">
-          {% for key, symbol, href in sections %}
-          <li><a data-spa-link href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} class="personal-action seller-nav d-flex ai-center gap-sm px-md py-sm rounded-lg border-2 border-solid fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol) }}{{ titles[key] }}</a></li>
-          {% endfor %}
-        </ul>
-      </nav>
-      <div class="personal-sidebar-actions">
-        {% include '_language_switch.html' %}
-        <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Business {{ icon('north-east') }}</a>
-        <button id="buyer-logout" type="button" aria-label="{{ t('Cerrar sesión') }}" class="personal-action d-inline-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white hover-bg-surface text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}<span class="personal-logout-label">{{ t('Cerrar sesión') }}</span></button>
+  <div id="personal-dashboard" hidden class="h-100dvh overflow-hidden xl-d-flex">
+    <aside class="personal-sidebar seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Personal') }}">
+      <div id="personal-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
+        <header class="px-lg py-lg reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between gap-sm fsh-0">
+          {{ personal_brand() }}
+          <button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="personal-action xl-d-none p-sm border-0 bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
+        </header>
+        <nav aria-label="{{ t('Secciones de Personal') }}" class="fg-1 px-lg py-lg">
+          <ul class="list-none m-0 p-0 d-flex fd-col gap-md">
+            {% for key, symbol, href in sections %}
+            <li><a data-spa-link href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} class="personal-action seller-nav d-flex ai-center gap-lg px-lg py-md rounded-xl reference-border border-solid fs-xl fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol, 'w-1-5 h-1-5') }}{{ titles[key] }}</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+        <div class="d-grid gap-md px-lg pb-lg fsh-0">
+          <div class="d-flex fwx-wrap ai-center jc-between gap-sm">
+            <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Business {{ icon('north-east') }}</a>
+            {% include '_language_switch.html' %}
+          </div>
+          <button id="buyer-logout" type="button" class="personal-action w-p100 px-lg py-md d-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}{{ t('Cerrar sesión') }}</button>
+        </div>
       </div>
     </aside>
-    <div id="personal-content" tabindex="-1" class="personal-content iros-dot-grid bg-surface min-w-0">
-      <div class="personal-content-inner mx-auto">
-        {% if is_workspace %}
-        {% for key, symbol, href in sections %}
-        <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Personal" {% if key != section %}hidden{% endif %}>
-        {% if key == 'overview' %}{% include '_personal_overview.html' %}
-        {% elif key == 'pay' %}{% include '_personal_pay.html' %}
-        {% elif key == 'purchases' %}{% include '_personal_purchases.html' %}
-        {% elif key == 'settings' %}
-        <header class="personal-page-header">
-          <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>
-        </header>
-        <section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-appearance-title">
-          <h2 id="personal-appearance-title" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
-          {{ theme_picker('personal-theme') }}
-        </section>
-        {% endif %}
+    <div id="personal-main" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
+      <a href="#{{ 'personal-content' if is_workspace else 'personal-page-title' }}" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
+      <header class="personal-topbar xl-d-none d-flex ai-center gap-lg px-lg py-sm reference-divider-bottom border-b-solid border-subtle bg-base fsh-0">
+        <button id="personal-open" type="button" data-drawer-trigger aria-controls="personal-panel" aria-expanded="false" aria-label="{{ t('Abrir menú') }}" class="personal-action d-inline-flex ai-center jc-center w-3 fsh-0 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('menu') }}</button>
+        {{ personal_brand() }}
+      </header>
+      <div id="personal-content" tabindex="-1" data-spa-scroll class="personal-content iros-dot-grid bg-surface fg-1 min-h-0 overflow-auto">
+        <div class="personal-content-inner mx-auto">
+          {% if is_workspace %}
+          {% for key, symbol, href in sections %}
+          <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Personal" {% if key != section %}hidden{% endif %}>
+            {% if key == 'overview' %}{% include '_personal_overview.html' %}
+            {% elif key == 'pay' %}{% include '_personal_pay.html' %}
+            {% elif key == 'purchases' %}{% include '_personal_purchases.html' %}
+            {% elif key == 'settings' %}
+            <header class="personal-page-header">
+              <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>
+            </header>
+            <section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-appearance-title">
+              <h2 id="personal-appearance-title" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
+              {{ theme_picker('personal-theme') }}
+            </section>
+            {% endif %}
+          </div>
+          {% endfor %}
+          {% else %}{% include '_personal_order.html' %}
+          {% endif %}
         </div>
-        {% endfor %}
-        {% else %}{% include '_personal_order.html' %}
-        {% endif %}
       </div>
     </div>
   </div>
@@ -103,6 +116,7 @@
 <aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="{{ t('Notificación de pago') }}" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="personal-action px-sm rounded-lg border-0 bg-transparent {{ focus }}">{{ t('Cerrar') }}</button></aside>
 {% endblock %}
 {% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/personal-navigation.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>
 {% if is_workspace %}<script type="module" src="{{ url_for('static', filename='js/spa-router.mjs') }}"></script>{% endif %}
 {% endblock %}
