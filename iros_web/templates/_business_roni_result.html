@@ -1,3 +1,20 @@
+<section id="roni-local-panel" hidden class="mb-2xl p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="roni-local-title">
+ <p class="business-mono m-0 fs-sm text-muted">{{ t('En este dispositivo') }}</p>
+ <h2 id="roni-local-title" class="m-0 mt-sm fs-xl fw-600">{{ t('Roni en modo local') }}</h2>
+ <p id="roni-local-notice" class="mt-sm mb-0 fs-sm text-muted"></p>
+ <ol id="roni-local-messages" class="roni-local-messages list-none p-0 m-0 mt-md" role="log" aria-label="{{ t('Conversación reciente con Roni') }}"></ol>
+ <p id="roni-local-status" class="mt-md mb-sm fs-sm" role="status"></p>
+ <form id="roni-local-form" class="d-flex fwx-wrap gap-sm">
+  <label for="roni-local-input" class="sr-only">{{ t('Mensaje para Roni en modo local') }}</label>
+  <input id="roni-local-input" maxlength="500" autocomplete="off" placeholder="{{ t('Escribe a Roni') }}" class="fg-1 min-w-0 px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main {{ focus }}">
+  <button id="roni-local-send" type="submit" class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}</button>
+ </form>
+ <div class="d-flex fwx-wrap gap-md mt-md">
+  <button id="roni-local-mic" type="button" aria-pressed="false" class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Activar dictado local') }}</button>
+  <button id="roni-local-reconnect" type="button" class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Volver a Gemini Live') }}</button>
+  <a href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="d-inline-flex ai-center text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ajustes de Roni') }}</a>
+ </div>
+</section>
 <section id="nano-result" hidden tabindex="-1" class="mb-2xl p-lg rounded-xl border-2 border-solid border-subtle bg-white {{ focus }}" aria-labelledby="nano-proposal-title">
  <div class="d-flex fwx-wrap ai-center jc-between gap-sm">
   <p id="nano-proposal-label" class="business-mono m-0 fs-sm">{{ t('PROPUESTA · SIN APLICAR') }}</p>

@@ -6,13 +6,13 @@ import { hybridInterpreter } from '../static/js/hybrid-inference.mjs';
 
 const proposal = { action:'create',product:{name:'Americano',price:45,stock:20},message:'Propuesta' };
 const demoCommand = 'Create a product named Americano, priced at 45 MXN, with 20 units in stock.';
-async function fixture(run, {available='available', offline=false, createFails=false, modelProposal=proposal}={}) {
+async function fixture(run, {available='available', offline=false, createFails=false, modelProposal=proposal, onPrompt}={}) {
   const original = {fetch:globalThis.fetch, LanguageModel:globalThis.LanguageModel};
   let requests=0, prompts=0;
   if (available === null) delete globalThis.LanguageModel;
   else globalThis.LanguageModel={availability:async()=>available,create:async()=>{
     if(createFails)throw Error('device failed');
-    return {prompt:async()=>{prompts++;return JSON.stringify(modelProposal);},destroy(){}};
+    return {prompt:async prompt=>{prompts++;onPrompt?.(prompt);return JSON.stringify(modelProposal);},destroy(){}};
   }};
   globalThis.fetch=async url=>{
     requests++; if(offline)throw Error('Network disabled');
@@ -33,6 +33,18 @@ test('real Firebase SDK produces a local proposal with network disabled',async()
     assert.deepEqual(result.proposal.product, proposal.product);
     assert.deepEqual(counts(),{requests:0,prompts:1});
   },{offline:true});
+});
+
+test('a voice follow-up passes the previous turn to the on-device model without a network request', async () => {
+  let received;
+  const context = JSON.stringify({ history: [{ role: 'user', text: 'Registra Americano.' }], pending: null });
+  await fixture(async (engine, counts) => {
+    const result = await engine.interpret('Cuesta 45 pesos y hay 20 en stock.', 'local', context);
+    assert.equal(result.source, InferenceSource.ON_DEVICE);
+    assert.deepEqual(result.proposal.product, proposal.product);
+    assert.ok(JSON.stringify(received).includes('Registra Americano.'));
+    assert.deepEqual(counts(), { requests: 0, prompts: 1 });
+  }, { offline: true, onPrompt: prompt => { received = prompt; } });
 });
 test('offline creation recovers the explicit Coca-Cola price and stock when Nano omits them', async () => {
   const name = 'Refresco de Coca-Cola de un litro';

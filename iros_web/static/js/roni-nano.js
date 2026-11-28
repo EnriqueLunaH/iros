@@ -4,7 +4,7 @@ import { getFirebaseContext } from './firebase-client.js';
 
 const fields = { name: t('Nombre'), newName: t('Nuevo nombre'), sku: 'SKU', category: t('Categoría'), price: t('Precio'), stock: t('Existencias') };
 const actions = { create: t('Crear producto'), read: t('Consultar producto'), update: t('Editar producto'), delete: t('Eliminar producto'), clarify: t('Necesito más información') };
-const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
+export const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
 const modeKey = 'iros.roni.text-mode';
 const modes = { auto: t('Automático'), local: t('Solo local'), cloud: t('Solo nube') };
 const connectivityUrl = 'https://connectivitycheck.gstatic.com/generate_204';
@@ -169,6 +169,19 @@ export function initNano({ showFeedback, catalog }) {
 
   return {
     get busy() { return interpreting; },
+    async localReady() { return await globalThis.LanguageModel?.availability?.(deviceOptions) === 'available'; },
+    async interpretLocal(text, context) {
+      if (busy) throw new Error(t('Espera a que Roni termine la instrucción pendiente.'));
+      busy = interpreting = true;
+      updateControls();
+      try {
+        const interpreter = await getInterpreter();
+        if (await interpreter.availability() !== 'available') {
+          throw new Error(t('Nano aún no está listo. Abre Ajustes de Roni y pulsa Preparar Nano con internet.'));
+        }
+        return (await interpreter.interpret(text, 'local', context)).proposal;
+      } finally { busy = interpreting = false; updateControls(); }
+    },
     async interpret(text) {
       if (busy) return;
       if (catalog.busy) { showFeedback(t('Hay un cambio pendiente de confirmar en Firestore. Espera antes de enviar otra instrucción.')); return; }

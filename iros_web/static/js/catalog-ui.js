@@ -4,6 +4,7 @@ import { catalogCategory, prepareOperation } from './catalog-domain.mjs';
 import { updateSidebarSession } from './sidebar-session.mjs';
 import { profileView } from './store-profile.mjs';
 import { initProductEditor } from './product-editor.mjs';
+import { parseProposal } from './product-proposal.mjs';
 
 export function initCatalog({ showFeedback }) {
   const logout = document.querySelector('#catalog-logout');
@@ -143,18 +144,34 @@ export function initCatalog({ showFeedback }) {
   });
   const api = {
     get busy() { return inFlight; },
+    get pendingProposal() {
+      if (!draft) return null;
+      try {
+        const { action, product, message } = draft.proposal;
+        const checked = parseProposal(JSON.stringify({ action, product, message }));
+        return { action: checked.action, product: checked.product };
+      } catch { return null; }
+    },
+    readLocal(proposal) {
+      const state = catalog.state;
+      if (!state.user || !state.ready || state.error) return t('El catálogo aún no está disponible en esta pestaña.');
+      const { products } = prepareOperation(proposal, state.records.filter(product => !product._pending));
+      const lines = [t('{0} producto(s) encontrados en tu catálogo.', products.length), ...products.slice(0, 5).map(describe)];
+      if (products.length > 5) lines.push(t('Se muestran los primeros 5 resultados.'));
+      if (!fresh(state)) lines.unshift(t('Última copia del catálogo en esta pestaña.'));
+      return lines.join('\n');
+    },
     clear,
-    cancelVoice() { if (completion) clear(); },
-    review(proposal, { onResult, resumed = false } = {}) {
+    review(proposal, { onResult, resumed = false, source = t('En la nube') } = {}) {
       if (inFlight) { report(onResult, { status: 'rejected', message: t('Espera a que Firestore confirme el cambio pendiente.') }); return; }
       clear(!resumed);
-      draft = { proposal: structuredClone(proposal), options: { onResult } };
+      draft = { proposal: structuredClone(proposal), options: { onResult, source } };
       completion = onResult || null;
       if (onResult && !resumed) {
         document.querySelector('#nano-proposal-title').textContent = t('Propuesta por voz');
         document.querySelector('#nano-proposal-fields').replaceChildren();
         document.querySelector('#nano-proposal-request').textContent = t('Solicitud de voz · revisa antes de confirmar');
-        document.querySelector('#nano-source').textContent = t('En la nube');
+        document.querySelector('#nano-source').textContent = source;
         result.hidden = false;
         result.scrollIntoView?.({ block: 'nearest' });
       }
@@ -188,7 +205,7 @@ export function initCatalog({ showFeedback }) {
         note.textContent = t('Revisa los datos y confirma para guardar. Puedes descartar la propuesta.');
         report(completion, { status: 'awaiting_confirmation', message: line.textContent + t(' Revisa y pulsa confirmar en pantalla; todavía no se guardó.') });
       } catch (error) {
-        operation = null; note.textContent = error.message;
+        operation = draft = null; note.textContent = error.message;
         report(completion, { status: 'rejected', message: error.message }); completion = null;
       }
     },

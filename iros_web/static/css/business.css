@@ -100,6 +100,8 @@
 .product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
 .charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 var(--iros-shadow);}
 @media(min-width:80rem) {.seller-sidebar {width:264px;}}
+.roni-local-messages {max-block-size:16rem;overflow:auto;}
+.roni-local-message {white-space:pre-wrap;overflow-wrap:anywhere;}
 
 /* Viewport toast: safe-area gap and entrance/exit motion have no OSBI component. */
 .roni-toast {

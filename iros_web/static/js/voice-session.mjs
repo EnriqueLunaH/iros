@@ -1,8 +1,9 @@
 import { t } from './i18n.mjs';
+const greeting = () => t('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business. Puedes consultar mi catálogo y preparar propuestas para crear, editar o archivar productos. Los cambios requieren mi confirmación en pantalla. Pregunta en qué puedes ayudar.');
 // Owns session lifetime independently of the dashboard and Firebase transport.
 export class VoiceSession {
-  constructor({ connect, startAudio, onChange }) {
-    Object.assign(this, { connectModel: connect, startAudio, onChange });
+  constructor({ connect, startAudio, onChange, opening = greeting }) {
+    Object.assign(this, { connectModel: connect, startAudio, onChange, opening });
     this.state = 'idle';
     this.version = 0;
   }
@@ -19,8 +20,9 @@ export class VoiceSession {
 
   async fail(error, version) {
     if (version !== this.version) return;
+    const stoppedVersion = this.version + 1;
     await this.stop();
-    this.update('error', error);
+    if (this.version === stoppedVersion) this.update('error', error);
   }
 
   async connect() {
@@ -49,7 +51,7 @@ export class VoiceSession {
       }
       this.controller = controller;
       this.update('active');
-      await session.send(t('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business. Puedes consultar mi catálogo y preparar propuestas para crear, editar o archivar productos. Los cambios requieren mi confirmación en pantalla. Pregunta en qué puedes ayudar.'), true);
+      await session.send(this.opening() || greeting(), true);
     } catch (error) { await this.fail(error, version); }
   }
 
@@ -63,12 +65,12 @@ export class VoiceSession {
   }
 
   async stop() {
-    ++this.version;
+    const version = ++this.version;
     const { session, controller } = this;
     this.session = this.controller = null;
     this.update('stopping');
     try { await this.release(session, controller); }
     catch { /* Cleanup still closes the socket when audio shutdown fails. */ }
-    this.update('idle');
+    if (version === this.version) this.update('idle');
   }
 }

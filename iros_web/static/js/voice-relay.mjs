@@ -16,7 +16,7 @@ function relayError(code) {
   return { code: `voice/${code}`, userMessage: messages[code] || t('No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.') };
 }
 
-export function connectVoiceRelay({ authToken, appCheckToken, onProposal, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
+export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onContent, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
   const url = new URL('/business/voice/live', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return new Promise((resolve, reject) => {
@@ -57,6 +57,7 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, locati
           onProposal?.(data, session, id);
         } else if (message.serverContent) {
           const content = message.serverContent;
+          onContent?.(content, session);
           const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || []).map(part => ({
             ...part, type: part.inlineData ? 'inlineData' : 'text',
           })) };
@@ -65,7 +66,7 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, locati
       }).catch(() => session.finish(relayError('invalid-response')));
       return incoming;
     };
-    socket.onerror = () => session.finish(relayError('connection-failed'));
+    socket.onerror = () => { void incoming.then(() => session.finish(relayError('connection-failed'))); };
     socket.onclose = () => { void incoming.then(() => session.finish(relayError('upstream-closed'))); };
   });
 }

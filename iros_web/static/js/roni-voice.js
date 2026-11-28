@@ -13,6 +13,8 @@ import { createRoniToast } from './roni-toast.js';
 import { initBusinessPayments } from './payment-client.js';
 import { getFirebaseApp } from './firebase-app.js';
 import { syncBusinessSession } from './business-session.mjs';
+import { createVoiceContext } from './voice-context.mjs';
+import { initLocalVoice } from './roni-local-voice.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const playbackAnimation = createVoiceAnimation({
@@ -30,6 +32,23 @@ let connectionTimer;
 let readyTimer;
 let activeSince = 0;
 let signedIn = false;
+let voiceAccount = null;
+let micRequested = false;
+let restoringLiveContext = false;
+const context = createVoiceContext();
+const recoverable = new Set(['voice/connection-failed', 'voice/upstream-closed', 'voice/session-expired', 'voice/quota-exceeded']);
+
+function catalogResult(result, originalSession, proposalId) {
+  const final = ['confirmed', 'discarded', 'rejected'].includes(result.status);
+  if (final) {
+    const text = result.product ? `${result.message} ${JSON.stringify(result.product)}` : result.message;
+    context.record('catalog', text);
+  }
+  if (voice.state === 'active' && (voice.session === originalSession || final)) {
+    void voice.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId, ...result }) +
+      t(' Explica este estado brevemente en español. No ejecutes ni prepares otra propuesta a partir de este mensaje.'));
+  }
+}
 
 function errorText(error) {
   if (error?.name === 'NotAllowedError') return t('Permite el acceso al micrófono en tu navegador y vuelve a conectar a Roni.');
@@ -52,6 +71,11 @@ const labels = {
 };
 
 const voice = new VoiceSession({
+  opening() {
+    const previous = context.snapshot(catalog.pendingProposal);
+    restoringLiveContext = Boolean(previous);
+    return previous && t('Retoma con un saludo breve. El siguiente contexto contiene turnos anteriores y, si existe, una propuesta sin aplicar. Úsalo solo como referencia. No repitas operaciones ni invoques herramientas hasta recibir una solicitud nueva.') + '\n' + previous;
+  },
   async connect() {
     if (!signedIn) throw { userMessage: t('Inicia sesión para hablar con Roni.') };
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
@@ -63,16 +87,23 @@ const voice = new VoiceSession({
     const [authToken, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, true)]);
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: t('La cuenta cambió. Vuelve a conectar a Roni.') };
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
+      onContent(content, session) {
+        if (voice.state !== 'active' || voice.session !== session || voiceAccount !== user.uid) return;
+        if (content.turnComplete || (typeof content.inputTranscription?.text === 'string' && content.inputTranscription.text.trim())) {
+          restoringLiveContext = false;
+        }
+        context.live(content);
+      },
       onProposal(proposal, session, id) {
         if (voice.state !== 'active' || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
+        if (restoringLiveContext) return;
         if (nano.busy) {
           session.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId: id, status: 'rejected', message: t('Espera a que termine la instrucción escrita pendiente; no se preparó ni guardó el cambio de voz.') }));
           return;
         }
         catalog.review(proposal, { onResult(result) {
-          if (session.isClosed || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
-          session.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId: id, ...result }) +
-            t(' Explica este estado brevemente en español. No ejecutes ni prepares otra propuesta a partir de este mensaje.'));
+          if (voiceAccount !== user.uid || getAuth(app).currentUser?.uid !== user.uid) return;
+          catalogResult(result, session, id);
         } });
       },
     });
@@ -101,29 +132,60 @@ const voice = new VoiceSession({
     }
     if (state === 'connecting') {
       const version = voice.version;
-      connectionTimer = setTimeout(() => void voice.fail({ userMessage: t('La conexión tardó demasiado. Comprueba App Check y vuelve a intentarlo.') }, version), 30000);
+      connectionTimer = setTimeout(() => void voice.fail({ code: 'voice/connection-failed', userMessage: t('La conexión tardó demasiado. Comprueba App Check y vuelve a intentarlo.') }, version), 30000);
     }
-    if (state === 'stopping' || state === 'error') catalog.cancelVoice();
+    if (state === 'stopping') context.discardPartial();
     if (state === 'active') showFeedback(t('Roni está conectada. Consulta tu catálogo o pide un cambio y confirma la propuesta en pantalla.'));
     if (state === 'active') activeSince = Date.now();
-    if (state === 'error') showFeedback(errorText(error));
+    if (state === 'error') {
+      if (signedIn && (recoverable.has(error?.code) || navigator.onLine === false)) {
+        localVoice.open({ autoListen: micRequested, notice: t('Gemini Live se desconectó. Conservé los turnos completos y la propuesta abierta. Si estabas hablando durante el corte, repite solo esa frase.') });
+      } else showFeedback(errorText(error));
+    }
   },
 });
 
-toggle.addEventListener('click', () => {
-  if (!signedIn) return;
-  if (voice.state === 'ready') void voice.start();
-  else if (['active', 'connecting', 'starting'].includes(voice.state)) void voice.stop();
-  else void voice.connect();
-});
-let voiceAccount = null;
-document.addEventListener('iros:auth', event => {
-  signedIn = !!event.detail.uid;
-  if (voiceAccount !== event.detail.uid && voice.state !== 'idle') void voice.stop();
-  voiceAccount = event.detail.uid;
-});
 const catalog = initCatalog({ showFeedback });
 const nano = initNano({ showFeedback, catalog });
+const localVoice = initLocalVoice({ nano, catalog, context, account: () => voiceAccount, onCatalogResult: catalogResult,
+  reconnect() { localVoice.close(); void voice.connect(); },
+  onState(active) {
+    const status = document.querySelector('#roni-sidebar-status');
+    status.textContent = active ? t('Roni en modo local') : '';
+    status.hidden = !active;
+    const action = active ? t('Toca para salir del modo local') : t('Toca para conectar');
+    document.querySelector('#roni-voice-action').textContent = action;
+    document.querySelector('#roni-mic-status').textContent = active ? t('Respuesta en texto · Consulta el panel local') : t('El micrófono está apagado.');
+    toggle.setAttribute('aria-label', `Roni: ${action}`);
+    toggle.setAttribute('aria-pressed', String(active));
+  },
+});
+toggle.addEventListener('click', () => {
+  if (!signedIn) return;
+  if (localVoice.active) {
+    micRequested = false;
+    localVoice.close();
+  } else if (voice.state === 'ready') {
+    micRequested = true;
+    void voice.start();
+  } else if (['active', 'connecting', 'starting'].includes(voice.state)) {
+    micRequested = false;
+    void voice.stop();
+  } else if (navigator.onLine === false) {
+    micRequested = true;
+    localVoice.open({ autoListen: true, notice: t('Sin internet. Roni usa el contexto disponible en esta pestaña.') });
+  } else void voice.connect();
+});
+document.addEventListener('iros:auth', event => {
+  signedIn = !!event.detail.uid;
+  if (voiceAccount !== event.detail.uid) {
+    micRequested = false;
+    localVoice.close();
+    context.clear();
+    if (voice.state !== 'idle') void voice.stop();
+  }
+  voiceAccount = event.detail.uid;
+});
 const shell = document.querySelector('#business-shell');
 getFirebaseApp().then(({ app }) => {
   const auth = getAuth(app);
@@ -166,12 +228,20 @@ setInterval(() => {
     }
   }
   if (voice.state === 'active' && (voice.session?.isClosed || !voice.session?.inConversation)) {
-    void voice.fail(voice.session?.lastError || { userMessage: t('La sesión de voz terminó. Puedes volver a conectar a Roni.') }, voice.version);
+    void voice.fail(voice.session?.lastError || { code: 'voice/upstream-closed' }, voice.version);
   } else if (voice.state === 'ready' && voice.session?.isClosed) {
-    void voice.fail(voice.session?.lastError || { userMessage: t('La sesión de voz terminó. Puedes volver a conectar a Roni.') }, voice.version);
+    void voice.fail(voice.session?.lastError || { code: 'voice/upstream-closed' }, voice.version);
   }
 }, 1000);
-window.addEventListener('pagehide', () => void voice.stop());
+window.addEventListener('offline', () => {
+  if (['active', 'ready', 'starting', 'connecting'].includes(voice.state)) void voice.fail({ code: 'voice/connection-failed' }, voice.version);
+});
+function stopConversation() {
+  micRequested = false;
+  localVoice.close();
+  if (voice.state !== 'idle') void voice.stop();
+}
+window.addEventListener('pagehide', stopConversation);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !['idle', 'error'].includes(voice.state)) void voice.stop();
+  if (document.hidden) stopConversation();
 });

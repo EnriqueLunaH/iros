@@ -18,8 +18,8 @@ export function hybridInterpreter(ai, textModel, { languageModel = () => globalT
   return {
     availability,
     prepare(progress) { return modelFor('local').initializeDeviceModel(progress); },
-    async interpret(text, selection) {
-      const prompt = proposalPrompt(text);
+    async interpret(text, selection, context) {
+      const prompt = proposalPrompt(text, context);
       if (!Object.hasOwn(modes, selection)) throw Error(t('Selecciona un modo de procesamiento válido.'));
       const connected = online();
       if (!connected && selection === 'cloud') throw Error(t('Sin conexión: elige Solo local o Automático con Nano preparado.'));

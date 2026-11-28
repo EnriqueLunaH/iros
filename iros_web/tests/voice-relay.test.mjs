@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { connectVoiceRelay } from '../static/js/voice-relay.mjs';
+import { createVoiceContext } from '../static/js/voice-context.mjs';
 import { startAudioConversation } from '@firebase/ai';
 
 class Socket {
@@ -19,6 +20,22 @@ function fixture(options = {}) {
   socket.open();
   return { pending, socket };
 }
+
+test('completed cloud turns survive a socket interruption in the shared context', async () => {
+  const context = createVoiceContext();
+  const { pending, socket } = fixture({ onContent: content => context.live(content) });
+  await socket.message({ ready: true });
+  const session = await pending;
+  await socket.binary({ serverContent: { inputTranscription: { text: 'Quiero preparar ' } } });
+  await socket.message({ serverContent: { inputTranscription: { text: 'un café.' }, outputTranscription: { text: '¿A qué precio?' }, turnComplete: true } });
+  await socket.message({ serverContent: { inputTranscription: { text: 'A cuaren' } } });
+  await socket.message({ error: { code: 'session-expired' } });
+  assert.equal(session.isClosed, true);
+  context.discardPartial();
+  assert.deepEqual(JSON.parse(context.snapshot(null)).history, [
+    { role: 'user', text: 'Quiero preparar un café.' }, { role: 'assistant', text: '¿A qué precio?' },
+  ]);
+});
 
 test('proposal events reach the review callback once and never write or acknowledge success', async () => {
   const received=[];

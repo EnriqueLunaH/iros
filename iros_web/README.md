@@ -173,6 +173,14 @@ Documentation: [Gemini Live with Firebase AI Logic](https://firebase.google.com/
 
 Live voice uses cloud inference. Product proposals now implement the separate hybrid inference path required by [#BuildHybridAI](https://firebasehybridaihackathon.devpost.com/); the user has verified a local response in Chrome, with the SDK source label and the extracted coffee product fields visible in screenshots. Voice alone does not complete that requirement.
 
+### Continue with local dictation after a Live disconnect
+
+In desktop Chrome, open **Business → Settings → Roni** while online. Prepare Nano if needed and click **Prepare local dictation** to install an available speech language pack. Start Live and leave the Business tab open. If the voice connection drops, Roni opens its local panel. When Nano and local recognition are ready, it can transcribe new utterances and respond in text. The panel also accepts typed messages. The browser performs speech recognition locally, and Firebase AI Logic uses `ONLY_ON_DEVICE` for the reply.
+
+Roni retains a bounded history of complete turns and the pending proposal for the current account in this tab. **Return to Gemini Live** carries that context into the next Live session. If a sentence was interrupted mid-turn, repeat that sentence. Reloading or changing accounts does not carry the conversation over.
+
+To test, start creating a product by voice, give its name, and let Roni ask for its price and initial stock. Disconnect after that turn and give those details in local mode. Review the proposal without saving. Restore connectivity, wait for the catalog to synchronize and verify that an explicit confirmation is required before submitting to Firestore. An already submitted write is never replayed by the voice handover.
+
 Rebuilding the voice bundle requires Node **24.12 or later**, as specified by the current Firebase modules:
 
 ```powershell

@@ -7,6 +7,7 @@ import { catalogCategory, prepareOperation, assertFresh } from '../static/js/cat
 import { locale, t } from '../static/js/i18n.mjs';
 import { profileView } from '../static/js/store-profile.mjs';
 import { initProductEditor } from '../static/js/product-editor.mjs';
+import { parseProposal } from '../static/js/product-proposal.mjs';
 import { updateSidebarSession } from '../static/js/sidebar-session.mjs';
 import { webcrypto } from 'node:crypto';
 
@@ -19,7 +20,7 @@ function fixture() {
     enqueue(op) { assertFresh(op, client.state.records); writes.push(op); return {
       ack: new Promise((yes, no) => { resolve = yes; reject = no; }), isCurrent: () => !!client.state.user,
     }; } };
-  const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, catalogCategory, prepareOperation, locale, t,
+  const context = vm.createContext({ document, CustomEvent: document.defaultView.CustomEvent, catalogCategory, prepareOperation, parseProposal, locale, t,
     updateSidebarSession, profileView, initProductEditor, structuredClone, crypto: webcrypto, queueMicrotask,
     catalogError: error => error.message, createCatalog(options) { handlers = options; return client; } });
   const code = readFileSync('static/js/catalog-ui.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');
@@ -84,14 +85,36 @@ test('voice edits and archives use the existing validated confirmation path', as
   }
 });
 
-test('discarding, disconnecting and changing accounts never write', () => {
-  for(const stop of ['discard','disconnect','account']) {
+test('discarding and changing accounts never write', () => {
+  for(const stop of ['discard','account']) {
     const f=fixture(); f.review({action:'delete',product:{sku:'CAFE'},message:'Propuesta'});
     if(stop==='discard') f.click('#nano-dismiss');
-    else if(stop==='disconnect') f.ui.cancelVoice();
     else { f.client.state.user=null; f.notify(); }
     f.click('#nano-apply'); assert.equal(f.writes.length,0); assert.equal(f.outcomes.at(-1).status,'discarded');
   }
+});
+
+test('a voice draft stays available during the handover and a cached read never replaces it', async () => {
+  const f = fixture();
+  f.review({ action: 'update', product: { sku: 'CAFE', price: 50 }, message: 'Propuesta' });
+  f.client.state.fromCache = true;
+  f.notify();
+  const pending = f.ui.pendingProposal;
+  assert.equal(pending.action, 'update');
+  assert.equal(pending.product.sku, 'CAFE');
+  assert.match(f.ui.readLocal({ action: 'read', product: { sku: 'CAFE' }, message: '' }), /Última copia[\s\S]*Americano/);
+  f.click('#nano-apply');
+  assert.equal(f.writes.length, 0);
+  f.client.state.fromCache = false;
+  f.client.state.records[0].revision = 2;
+  f.notify();
+  await flush();
+  assert.equal(f.writes.length, 0);
+  f.click('#nano-apply');
+  assert.equal(f.writes[0].before.revision, 2);
+  f.resolve();
+  await flush();
+  assert.equal(f.outcomes.at(-1).status, 'confirmed');
 });
 
 test('stale records, malformed proposals and denied writes cannot announce success', async () => {

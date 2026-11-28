@@ -317,6 +317,8 @@ class RelayIntegrationTests(unittest.TestCase):
             self.assertNotIn('fake-check', args[0])
             self.assertEqual(kwargs['additional_headers']['X-Firebase-AppCheck'], 'fake-check')
             self.assertEqual(remote.sent[0]['setup']['generationConfig']['responseModalities'], ['AUDIO'])
+            self.assertEqual(remote.sent[0]['setup']['inputAudioTranscription'], {})
+            self.assertEqual(remote.sent[0]['setup']['outputAudioTranscription'], {})
             self.assertEqual([f['name'] for f in remote.sent[0]['setup']['tools'][0]['functionDeclarations']], ['consultar_productos', 'preparar_cambio_producto'])
             self.assertTrue(remote.closed)
 

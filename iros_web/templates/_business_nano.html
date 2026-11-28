@@ -7,7 +7,7 @@
    <option value="local">{{ t('Solo local') }}</option>
    <option value="cloud">{{ t('Solo nube') }}</option>
   </select>
-  <p id="nano-mode-help" class="mt-md mb-0 fs-sm text-muted">{{ t('Automático puede enviar tu instrucción a Google si Nano no está disponible. Solo local mantiene esta interpretación en el dispositivo. La voz continúa usando la nube.') }}</p>
+  <p id="nano-mode-help" class="mt-md mb-0 fs-sm text-muted">{{ t('Automático puede enviar tu instrucción a Google si Nano no está disponible. Solo local mantiene esta interpretación en el dispositivo.') }}</p>
   <div class="mt-lg pt-lg border-t-1 border-t-solid border-subtle">
    <p id="nano-status" class="m-0 fs-sm" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
    <button id="nano-prepare" type="button" hidden disabled class="mt-md px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Preparar Nano') }}</button>
@@ -18,5 +18,12 @@
     <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noopener noreferrer" class="text-main underline-offset-4 {{ focus }}">{{ t('Guía de Firebase para configurar Chrome') }}</a>
    </details>
   </div>
+  <section class="mt-lg pt-lg border-t-1 border-t-solid border-subtle" aria-labelledby="roni-dictation-title">
+   <h3 id="roni-dictation-title" class="m-0 fs-lg fw-600">{{ t('Dictado sin conexión') }}</h3>
+   <p class="mt-sm mb-md fs-sm text-muted">{{ t('Prepara Nano y el dictado antes de perder internet. Si se corta Gemini Live, Roni podrá escuchar localmente y responder en texto.') }}</p>
+   <p class="mt-0 mb-md fs-sm text-muted">{{ t('La conversación reciente se conserva en esta pestaña. Al volver a Gemini Live se comparte el contexto para retomar el hilo.') }}</p>
+   <button id="roni-dictation-prepare" type="button" class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Preparar dictado local') }}</button>
+   <p id="roni-dictation-status" class="mt-sm mb-0 fs-sm" role="status"></p>
+  </section>
  </div>
 </section>

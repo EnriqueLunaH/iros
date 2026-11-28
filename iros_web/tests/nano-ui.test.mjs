@@ -35,7 +35,7 @@ async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', '
     hybridInterpreter:(_, __, { online })=>{ getConnectionState = online; return {interpret,prepare}; },
     catalog:{busy:false,clear(){},review:value=>reviews.push(value)},showFeedback:error=>errors.push(error)});
   Object.assign(context, vm.runInContext(`(() => { ${i18n}\nreturn { locale, t }; })()`, context));
-  const code=readFileSync('static/js/roni-nano.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');
+  const code=readFileSync('static/js/roni-nano.js','utf8').replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,'');
   vm.runInContext(code,context);const nano=vm.runInContext('initNano({catalog,showFeedback})',context);
   await new Promise(resolve=>setImmediate(resolve));
   const auth=uid=>document.dispatchEvent(new window.CustomEvent('iros:auth',{detail:{uid}}));auth('owner');
