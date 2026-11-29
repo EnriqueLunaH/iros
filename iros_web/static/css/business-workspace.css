@@ -15,7 +15,34 @@
   --text-inverse: 24 24 24;
 }
 .business-workspace-theme :focus-visible {outline: 2px solid rgb(var(--primary-base)); outline-offset: 3px;}
+:is(.charge-search-field, .catalog-search-field):focus-within {
+  outline: 2px solid rgb(var(--primary-base));
+  outline-offset: 2px;
+}
+:is(.charge-search-field, .catalog-search-field) > input:focus {outline: none;}
 .workspace-shell :is(button, input, textarea, select) {font-family: inherit;}
+
+.workspace-disclosure {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  inline-size: fit-content;
+  min-block-size: 2rem;
+  padding: .25rem .6rem;
+  border: 1px solid rgb(var(--border-subtle));
+  border-radius: .5rem;
+  color: var(--dashboard-accent-ink);
+  font-size: .85rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.workspace-disclosure::-webkit-details-marker {display: none;}
+.workspace-disclosure:hover {background: var(--iros-hover);}
+.workspace-disclosure .icon {inline-size: .95rem; block-size: .95rem;}
+.workspace-disclosure .disclosure-collapse,
+details[open] > .workspace-disclosure .disclosure-expand {display: none;}
+details[open] > .workspace-disclosure .disclosure-collapse {display: block;}
 
 .workspace-shell .business-workspace {
   display: grid;
@@ -547,8 +574,9 @@
 #overview-sales-retry {margin-block-start: .4rem;}
 .overview-sales-footer {display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: .35rem .8rem; font-size: .8rem;}
 .overview-sales-footer:has(details[open]) {display: block;}
+#business-shell .overview-sales-footer {display: grid; grid-template-columns: minmax(0, 1fr);}
 .overview-sales-footer p {margin: .2rem 0; font-weight: 600;}
-.overview-sales-footer summary, .overview-inventory summary {width: fit-content; color: var(--dashboard-accent-ink); font-weight: 600; cursor: pointer;}
+.overview-sales-footer summary:not(.workspace-disclosure) {width: fit-content; color: var(--dashboard-accent-ink); font-weight: 600; cursor: pointer;}
 .overview-chart-table-wrap {margin-block-start: .45rem; max-block-size: 15rem; overflow: auto;}
 .overview-chart-table :is(th, td):not(:first-child) {text-align: end; font-variant-numeric: tabular-nums;}
 

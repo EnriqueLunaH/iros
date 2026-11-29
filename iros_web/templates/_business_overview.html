@@ -32,7 +32,7 @@
     <footer class="overview-sales-footer">
       <p id="overview-sales-peak" hidden></p>
       <details id="overview-chart-details" hidden>
-        <summary class="{{ focus }}">{{ t('Ver datos de la gráfica') }}</summary>
+        {{ disclosure_summary(t('Ver datos de la gráfica')) }}
         <div class="overview-chart-table-wrap" tabindex="0" role="region" aria-label="{{ t('Datos de ventas por periodo') }}">
           <table class="overview-chart-table business-table">
             <thead><tr><th scope="col">{{ t('Periodo') }}</th><th scope="col">{{ t('Ventas en MXN') }}</th><th scope="col">{{ t('Órdenes') }}</th></tr></thead>
@@ -85,7 +85,7 @@
     <p class="overview-attention-label"><strong>{{ t('Productos con menos de 5 unidades') }}</strong><span id="metric-low" class="workspace-badge" data-tone="warning"></span></p>
     <ul id="overview-stock-alerts" class="overview-stock-list list-none m-0 p-0"></ul>
     <details id="overview-stock-more" hidden>
-      <summary class="{{ focus }}">{{ t('Ver más productos') }}</summary>
+      {{ disclosure_summary(t('Ver más productos')) }}
       <ul id="overview-stock-extra" class="overview-stock-list list-none m-0 p-0"></ul>
     </details>
     <template id="overview-stock-template">

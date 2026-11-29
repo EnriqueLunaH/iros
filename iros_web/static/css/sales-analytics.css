@@ -46,7 +46,6 @@
 .sales-chart-labels span:first-child {transform:none;}
 .sales-chart-labels span:last-child:not(:first-child) {transform:translateX(-100%);}
 .sales-analytics-details {margin-block-start:.85rem;border-block-start:1px solid rgb(var(--border-subtle));padding-block-start:.65rem;}
-.sales-analytics-details summary {cursor:pointer;font-size:.85rem;font-weight:600;color:var(--dashboard-accent-ink);}
 .sales-analytics-card .business-table :is(th,td):not(:first-child) {text-align:end;white-space:nowrap;}
 .sales-analytics-actions ul {margin:.25rem 0 .25rem 1.15rem;padding:0;}
 .sales-analytics-actions li + li {margin-block-start:.35rem;}

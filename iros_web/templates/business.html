@@ -1,5 +1,5 @@
 {% extends '_base.html' %}
-{% from '_ui.html' import focus %}
+{% from '_ui.html' import disclosure_summary, focus %}
 {% from '_workspace_island.html' import workspace_island %}
 {% from '_icons.html' import icon, mark %}
 {% set light_theme_color = '#fafafa' %}
@@ -59,7 +59,6 @@
    <p id="business-page-title" data-workspace-title aria-hidden="true">{{ titles[section] }}</p>
    <p data-store-name dir="auto" class="store-name-display" hidden></p>
   </div>
-  <a href="{{ url_for('business_store') }}#catalog-search" class="workspace-search {{ focus }}" aria-label="{{ t('Buscar productos') }}">{{ icon('search') }}<span>{{ t('Buscar productos') }}</span></a>
   <button id="roni-panel-open" data-open-roni type="button" aria-label="{{ t('Abrir Roni') }}" aria-controls="roni-sidebar" aria-expanded="false" class="workspace-icon workspace-roni-toggle {{ focus }}">{{ icon('spark') }}<span>Roni</span></button>
   <div data-sidebar-authenticated id="sidebar-account" hidden class="seller-identity">
    {% include '_workspace_account.html' %}

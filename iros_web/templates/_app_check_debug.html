@@ -1,6 +1,6 @@
-{% from '_ui.html' import focus %}
+{% from '_ui.html' import disclosure_summary, focus %}
 <details id="app-check-debug" hidden class="mb-xl px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white">
-  <summary class="fw-600 cursor-pointer {{ focus }}">{{ t('Firebase App Check · registrar este navegador') }}</summary>
+  {{ disclosure_summary(t('Firebase App Check · registrar este navegador')) }}
   <p data-app-check-local hidden class="mt-md mb-sm fs-sm text-muted">{{ t('Abre la consola del navegador (F12 → Consola), recarga esta página y copia el valor que aparece junto a «Firebase App Check debug token».') }}</p>
   <div data-app-check-lan>
     <label for="app-check-debug-token" class="d-block mt-md fs-sm fw-600">{{ t('Token de depuración') }}</label>

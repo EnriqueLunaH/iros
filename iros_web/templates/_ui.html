@@ -1,5 +1,11 @@
 {# Compositions of the Button, Card grid and Product card patterns in components-v1.md. #}
+{% from '_icons.html' import icon %}
 {% set focus = 'outline-2 outline-solid outline-transparent outline-offset-2 focus-visible-outline-primary' %}
+{% macro disclosure_summary(label) -%}
+<summary class="workspace-disclosure {{ focus }}">
+  <span>{{ label }}</span>{{ icon('plus', 'disclosure-expand') }}{{ icon('minus', 'disclosure-collapse') }}
+</summary>
+{%- endmacro %}
 {% macro link(href, label, primary=false, class_name='') -%}
 <a href="{{ href }}" class="d-inline-flex ai-center jc-center gap-sm px-lg py-md fw-600 fs-sm rounded-lg decoration-none transition-colors duration-150 {{ 'bg-primary text-inverse hover-bg-gray-900' if primary else 'text-main hover-bg-surface' }} {{ focus }} {{ class_name }}">{{ label }}<span aria-hidden="true">↗</span></a>
 {%- endmacro %}
