@@ -25,12 +25,14 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
   let draft = null, waiting = false;
   let editor;
   const online = () => globalThis.navigator?.onLine !== false && document.documentElement.dataset.internetState !== 'offline';
-  const fresh = state => state.user && state.ready && !state.error && !state.fromCache && online();
+  const available = state => state.user && state.ready && !state.error;
+  const fresh = state => available(state) && !state.fromCache && online();
+  const busy = state => inFlight && fresh(state);
   function updateStatus(state) {
     if (!status) return;
     const message = state.error ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
       state.pending ? t('Cambios pendientes de confirmar en la nube.') :
-      !online() ? t('Sin conexión. Vuelve a conectarte para sincronizar el catálogo.') :
+      !online() && state.ready ? t('Sin conexión. Puedes confirmar cambios con Nano y se sincronizarán al volver internet.') :
       !state.ready ? t('Cargando tu catálogo…') :
       state.fromCache ? t('Mostrando la copia en memoria. Sin confirmación reciente de la nube.') : '';
     status.hidden = !message;
@@ -42,9 +44,10 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
   const report = (callback, result) => { try { callback?.(result); } catch { /* Voice may have disconnected; catalog results still stand. */ } };
   const catalog = createCatalog({
     onError: error => showFeedback(catalogError(error)),
+    onSync: detail => document.dispatchEvent(new CustomEvent('iros:catalog-sync', { detail })),
     onChange(state) {
       editor?.update(state);
-      if (accountId !== state.user?.uid) clear();
+      if (accountId !== state.user?.uid) { inFlight = false; clear(); }
       accountId = state.user?.uid;
       profile.update(state);
       settingsProfile.update(state);
@@ -52,20 +55,16 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
       document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: state.user?.uid || null } }));
       updateLogout(state);
       updateStatus(state);
-      confirm.disabled = !operation || !fresh(state) || inFlight || waiting;
+      confirm.disabled = !operation || !available(state) || !!busy(state);
       const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
       document.querySelector('#business-products').textContent = JSON.stringify(products);
       document.querySelector('#business-products').dataset.ready = String(state.ready);
       document.dispatchEvent(new CustomEvent('iros:catalog', {
         detail: { products, ready: state.ready, pending: state.pending, fromCache: state.fromCache, error: state.error },
       }));
-      if (draft && !inFlight && !fresh(state)) {
-        waiting = true;
-        note.textContent = t('Espera a que el catálogo se sincronice para confirmar.');
-      }
-      if (draft && waiting && fresh(state)) {
+      if (draft && waiting && available(state)) {
         const held = draft; waiting = false;
-        queueMicrotask(() => { if (draft === held && fresh(catalog.state)) api.review(held.proposal, { ...held.options, resumed: true }); });
+        queueMicrotask(() => { if (draft === held) api.review(held.proposal, { ...held.options, resumed: true }); });
       }
     },
   });
@@ -102,17 +101,18 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
     onStatus(t('Descartaste la propuesta. No se guardó ningún cambio.'));
   });
   confirm.addEventListener('click', () => {
-    if (!operation || inFlight) return;
-    if (!fresh(catalog.state)) { waiting = true; confirm.disabled = true; note.textContent = t('Espera a recuperar conexión y sincronizar el catálogo. La propuesta sigue sin aplicar.'); return; }
+    if (!operation || !available(catalog.state) || busy(catalog.state)) return;
+    const offline = !fresh(catalog.state);
     const approved = operation;
     const callback = completion;
     const { onStatus } = draft.options;
     try {
-      const queued = catalog.enqueue(operation);
-      inFlight = true;
+      const queued = catalog.enqueue(operation, { allowPending: offline || catalog.state.pending, offline });
+      if (!offline) inFlight = true;
       clear(false);
       updateLogout(catalog.state);
-      onStatus(t('Cambio enviado. Esperando confirmación de Firestore…'));
+      onStatus(offline ? t('Cambio aplicado en esta pestaña. Se sincronizará cuando vuelva la conexión.') :
+        t('Cambio enviado. Esperando confirmación de Firestore…'));
       queued.ack.then(() => {
         if (!queued.isCurrent()) return;
         onStatus(t('Cambio guardado en tu catálogo.'));
@@ -124,7 +124,12 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
         if (!queued.isCurrent()) return;
         onStatus(t('No se guardó el cambio. {0}', catalogError(error)));
         report(callback, { status: 'rejected', message: t('Firestore rechazó el cambio. No se confirmó.') });
-      }).finally(() => { inFlight = false; updateLogout(catalog.state); });
+      }).finally(() => {
+        if (!queued.isCurrent()) return;
+        if (!offline) inFlight = false;
+        updateConnection();
+        updateLogout(catalog.state);
+      });
     } catch (error) {
       clear(false);
       report(callback, { status: 'rejected', message: catalogError(error) });
@@ -198,16 +203,15 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
     result.hidden = false;
     if (!resumed) document.dispatchEvent(new CustomEvent('iros:roni-proposal'));
   }
-  globalThis.window?.addEventListener('offline', () => {
+  function updateConnection() {
     updateStatus(catalog.state);
-    if (draft && !inFlight) { waiting = true; confirm.disabled = true; note.textContent = t('Espera a que el catálogo se sincronice para confirmar.'); }
-  });
-  globalThis.window?.addEventListener('online', () => {
-    updateStatus(catalog.state);
-    if (draft && waiting && fresh(catalog.state)) api.review(draft.proposal, { ...draft.options, resumed: true });
-  });
+    confirm.disabled = !operation || !available(catalog.state) || !!busy(catalog.state);
+  }
+  globalThis.window?.addEventListener('offline', updateConnection);
+  globalThis.window?.addEventListener('online', updateConnection);
+  document.addEventListener('iros:network', updateConnection);
   const api = {
-    get busy() { return inFlight; },
+    get busy() { return !!busy(catalog.state); },
     get pendingProposal() {
       if (!draft) return null;
       try {
@@ -228,7 +232,7 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
     readLocal(proposal) {
       const state = catalog.state;
       if (!state.user || !state.ready || state.error) return { text: t('El catálogo aún no está disponible en esta pestaña.') };
-      const { products } = prepareOperation(proposal, state.records.filter(product => !product._pending));
+      const { products } = prepareOperation(proposal, state.records);
       const entries = products.slice(0, proposal.product.limit ?? 5).map(({ name, sku, category, priceCents, stock }) => ({
         name, sku, category: catalogCategory(category), priceCents, stock,
       }));
@@ -236,14 +240,14 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
         products.length === 1 ? t('Encontré un producto en tu catálogo.') :
         products.length > entries.length ? t('Encontré {0} productos. Muestro los primeros {1}.', products.length, entries.length) :
         t('Encontré {0} productos en tu catálogo.', products.length);
-      return { text, catalog: { products: entries, cached: !fresh(state) } };
+      return { text, catalog: { products: entries, cached: !fresh(state) || state.pending } };
     },
     review(proposal, { onResult, onStatus = onProposalStatus, resumed = false, source = t('En la nube') } = {}) {
       const reply = (status, message, relayMessage = message) => {
         report(onResult, { status, message: relayMessage });
         return { status, message };
       };
-      if (inFlight) return reply('rejected', t('Espera a que Firestore confirme el cambio pendiente.'));
+      if (busy(catalog.state)) return reply('rejected', t('Espera a que Firestore confirme el cambio pendiente.'));
       if (!resumed) clear();
       try {
         if (!['create', 'update', 'delete'].includes(proposal?.action)) throw new Error(t('La solicitud debe indicar si quieres crear, editar o archivar un producto.'));
@@ -251,7 +255,7 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
         draft = { proposal: structuredClone(proposal), options: { onResult, onStatus, source } };
         completion = onResult || null;
         confirm.textContent = proposal.action === 'delete' ? t('Archivar producto') : proposal.action === 'create' ? t('Crear producto') : t('Guardar cambios');
-        if (!fresh(catalog.state)) {
+        if (!available(catalog.state)) {
           waiting = true;
           confirm.disabled = true;
           note.textContent = t('Espera a que el catálogo se sincronice para confirmar.');
@@ -267,7 +271,9 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
         changes.replaceChildren();
         note.textContent = operation.action === 'delete' ? t('Dejará de aparecer en el catálogo y en Cobrar.') : '';
         showProposal(proposal, source, resumed);
-        return reply('awaiting_confirmation', t('Preparé el cambio. Revísalo y confirma para guardarlo.'),
+        const instruction = fresh(catalog.state) ? t('Preparé el cambio. Revísalo y confirma para guardarlo.') :
+          t('Revisa y confirma el cambio local. Se sincronizará cuando vuelva la conexión.');
+        return reply('awaiting_confirmation', instruction,
           summary + t(' Revisa y pulsa confirmar en pantalla; todavía no se guardó.'));
       } catch (error) {
         clear(false);

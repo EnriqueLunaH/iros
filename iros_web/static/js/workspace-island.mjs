@@ -80,11 +80,17 @@ export function initWorkspaceIslands(groups) {
   document.addEventListener('iros:purchase-confirmed', ({ detail: { total } }) =>
     notifyPayment(total, '¡Pagaste {0}!', '¡Pago confirmado!'));
   document.addEventListener('iros:payment-issue', ({ detail: { message } }) => notify('payment', 'payment-warning', message));
+  document.addEventListener('iros:catalog-sync', ({ detail: { uid, success } }) => {
+    if (!uid || uid !== account) return;
+    notify('catalog', success ? 'catalog-synced' : 'catalog-sync-warning', success ?
+      t('Catálogo sincronizado. Tus cambios ya están en la nube.') :
+      t('Algunos cambios del catálogo no se sincronizaron. Revisa el chat de Roni.'));
+  });
   document.addEventListener('iros:auth', ({ detail: { uid } }) => {
     if (uid === account) return;
     account = uid;
-    queue = queue.filter(notice => notice.kind !== 'payment');
-    if (active?.kind === 'payment') {
+    queue = queue.filter(notice => notice.kind === 'connection');
+    if (active && active.kind !== 'connection') {
       timeline?.kill();
       clearTimeout(timer);
       finish();

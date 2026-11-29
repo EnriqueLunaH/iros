@@ -127,7 +127,7 @@ While online in compatible desktop Chrome, open **Settings → Roni** and select
 
 Follow the [Firebase Chrome setup instructions](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) for on-device inference. Availability depends on the device and the selected UI language.
 
-Keep the signed-in Business tab open after downloading Nano. Reconnect before confirming a proposal so Firestore can refresh the catalog and save the approved change. The connection indicator appears under IROS Business on desktop and in the top bar on smaller screens. It checks internet reachability separately from the browser's network status so Roni can detect when the local network has lost internet access.
+Load the catalog and download Nano while online, then keep the signed-in Business tab open. You can review and confirm product changes while offline. My Store shows those changes as pending until Firestore confirms them. The connection island checks internet reachability separately from the browser's network status so Roni can detect when the local network has lost internet access.
 
 Both routes use a constrained JSON response with the same schema. Application validation rejects unknown operations and fields, invalid numbers, negative or fractional stock, and prices with more than two decimal places. Missing fields remain missing. Treat the preview as model-generated data to review; schema validation does not establish that a product exists or that the model interpreted every instruction correctly. Written Nano proposals receive no inventory as model context and register no model execution tools; writes run only after the user confirms a validated proposal.
 
@@ -236,7 +236,7 @@ Use `npm run test:profile` for name validation/UI lifecycle tests, and the Fireb
 
 The browser Firebase AI Logic SDK uses `ONLY_IN_CLOUD` for online text inference and `ONLY_ON_DEVICE` for offline text inference. Offline inference requires an installed Nano model and an on-device source reported by the SDK. A local inference failure is reported in the chat.
 
-Open Business and prepare sign-in and Nano online before disconnecting. After a connected visit on HTTPS or localhost, opening IROS or Business offline shows a reconnect screen. The service worker serves a public offline notice, while account data, the dashboard and drafts stay out of its cache. Keep the original tab open to continue working with Nano and preserve pending proposals. Valid proposals are retained only in tab memory and bound to the current account. Confirmation is disabled until connectivity and a fresh Firestore snapshot return. Reconnection revalidates the proposal with current records/revisions and displays a fresh review; it never commits automatically. Click explicitly after reviewing. Account changes, discard, replacement or closing the page remove the held draft. Already submitted Firestore writes remain governed by their existing pending-write/acknowledgement flow.
+Open Business and load the catalog before disconnecting. The service worker still shows a reconnect screen when opening a new page offline. Keep the signed-in tab open to use Nano and retain approved writes in memory. Review and explicitly confirm each creation, edit or archive. Read requests include local changes, and subsequent edits to the same product sync in order. Firestore rejects stale revisions if another session changed the product. The island announces when Firestore has confirmed every change in the sync batch. If a write is rejected, Roni reports the error and dependent edits to that product are discarded.
 
 Use English and a fresh demo account. Send the same command in both cases.
 
@@ -244,7 +244,7 @@ Use English and a fresh demo account. Send the same command in both cases.
 Create a product named Americano, priced at 45 MXN, with 20 units in stock.
 ```
 
-1. In compatible desktop Chrome, download Nano while online. Disconnect the network with the signed-in Business tab open and send the command. Show **On this device**, the product fields and the unapplied proposal. Reconnect, wait for the catalog to sync and click **Create product**. Show the confirmation in the chat.
+1. In compatible desktop Chrome, download Nano and load the catalog while online. Disconnect the network with the signed-in Business tab open and send the command. Show **On this device** and the product proposal. Click **Create product** while offline and check the pending product in **My store**. Reconnect and watch for the catalog sync island after Firestore confirms the write.
 2. In an online browser, send the same command using an empty demo catalog. Show **In the cloud**, review the fields and click **Create product**. Show Firestore’s confirmation.
 3. Keep the public YouTube video under three minutes and use English narration or subtitles. Introduce Roni as a catalog assistant, then show the offline and cloud takes. If you show checkout, label it **PayPal Sandbox**. See the [Devpost rules](https://firebasehybridaihackathon.devpost.com/rules) and [PayPal Sandbox setup](PAYMENTS.md#test-paypal-sandbox-from-two-devices).
 

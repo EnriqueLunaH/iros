@@ -19,6 +19,7 @@ const islandMarkup = (id, kind) => `<div data-workspace-island="${kind}"><div id
   <div class="workspace-island-pill"><div class="workspace-island-content">
   <span data-island-icon="offline" hidden></span><span data-island-icon="online" hidden></span>
   <span data-island-icon="payment-received" hidden></span><span data-island-icon="payment-warning" hidden></span>
+  <span data-island-icon="catalog-synced" hidden></span><span data-island-icon="catalog-sync-warning" hidden></span>
   <span data-island-label></span></div></div></div><p id="${id}-announcement" data-island-announcement role="status"></p></div>`;
 
 function fixture({ online = true, fetch, island = false, personal = false } = {}) {
@@ -72,6 +73,24 @@ function fixture({ online = true, fetch, island = false, personal = false } = {}
     },
   };
 }
+
+test('catalog sync uses the Business island and is cleared when the owner changes', async () => {
+  const f = fixture({ island: true });
+  await settle();
+  const island = f.document.querySelector('#business-island');
+  f.emit('iros:auth', { uid: 'owner' });
+  f.emit('iros:catalog-sync', { uid: 'other', success: true });
+  assert.equal(island.hidden, true);
+  f.emit('iros:catalog-sync', { uid: 'owner', success: true });
+  assert.equal(island.hidden, false);
+  assert.equal(island.querySelector('[data-island-icon="catalog-synced"]').hidden, false);
+  assert.match(f.document.querySelector('#business-announcement').textContent, /ya están en la nube/);
+  f.emit('iros:auth', { uid: 'other' });
+  assert.equal(island.hidden, true);
+  f.emit('iros:catalog-sync', { uid: 'other', success: false });
+  assert.equal(island.querySelector('[data-island-icon="catalog-sync-warning"]').hidden, false);
+  assert.match(f.document.querySelector('#business-announcement').textContent, /no se sincronizaron/);
+});
 
 test('opening with no network immediately shows the offline icon, then verifies internet on reconnect', async () => {
   const f = fixture({ online: false });

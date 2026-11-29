@@ -13,6 +13,10 @@
         <span data-island-icon="payment-received" hidden>{{ icon('check') }}</span>
         <span data-island-icon="payment-warning" hidden>{{ icon('warning') }}</span>
         {% endif %}
+        {% if kind == 'combined' %}
+        <span data-island-icon="catalog-synced" hidden>{{ icon('check') }}</span>
+        <span data-island-icon="catalog-sync-warning" hidden>{{ icon('warning') }}</span>
+        {% endif %}
         <span data-island-label></span>
       </div>
     </div>

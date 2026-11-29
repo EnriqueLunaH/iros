@@ -112,8 +112,8 @@ details[open] > .workspace-disclosure .disclosure-collapse {display: block;}
 }
 [data-island-icon] .icon {inline-size: 1.05rem; block-size: 1.05rem;}
 [data-island-icon='offline'] {background: var(--dashboard-danger); color: var(--dashboard-danger-ink);}
-[data-island-icon='online'], [data-island-icon='payment-received'] {background: var(--dashboard-green); color: var(--dashboard-green-ink);}
-[data-island-icon='payment-warning'] {background: var(--dashboard-warning); color: var(--dashboard-warning-ink);}
+[data-island-icon='online'], [data-island-icon='payment-received'], [data-island-icon='catalog-synced'] {background: var(--dashboard-green); color: var(--dashboard-green-ink);}
+[data-island-icon='payment-warning'], [data-island-icon='catalog-sync-warning'] {background: var(--dashboard-warning); color: var(--dashboard-warning-ink);}
 :root[data-color-scheme='dark'] .workspace-island {filter: drop-shadow(0 .45rem .85rem rgb(0 0 0 / .45));}
 @media (max-width: 25rem) {
   .workspace-island-content {gap: .45rem; padding-inline-end: .75rem; font-size: .85rem;}
