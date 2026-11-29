@@ -22,24 +22,24 @@ async function fixture(run, {available='available', offline=false, createFails=f
   const app=initializeApp({apiKey:'fake-public-api-key',projectId:'demo-hybrid',appId:'1:123:web:test'},'hybrid-test-'+Math.random());
   try{
     const engine=hybridInterpreter(getAI(app,{backend:new GoogleAIBackend()}),'gemini-3.5-flash-lite',{online:()=>!offline});
-    await run(engine,()=>({requests,prompts}));
+    await run(engine, () => ({requests,prompts}), value => { offline = value; });
   }finally{await deleteApp(app);globalThis.fetch=original.fetch;if(original.LanguageModel)globalThis.LanguageModel=original.LanguageModel;else delete globalThis.LanguageModel;}
 }
 
 test('real Firebase SDK produces a local proposal with network disabled',async()=>{
   await fixture(async(engine,counts)=>{
-    const result=await engine.interpret(demoCommand,'local');
+    const result=await engine.interpret(demoCommand);
     assert.equal(result.source,InferenceSource.ON_DEVICE);
     assert.deepEqual(result.proposal.product, proposal.product);
     assert.deepEqual(counts(),{requests:0,prompts:1});
   },{offline:true});
 });
 
-test('a voice follow-up passes the previous turn to the on-device model without a network request', async () => {
+test('an offline written follow-up passes the previous turn to Nano without a network request', async () => {
   let received;
   const context = JSON.stringify({ history: [{ role: 'user', text: 'Registra Americano.' }], pending: null });
   await fixture(async (engine, counts) => {
-    const result = await engine.interpret('Cuesta 45 pesos y hay 20 en stock.', 'local', context);
+    const result = await engine.interpret('Cuesta 45 pesos y hay 20 en stock.', context);
     assert.equal(result.source, InferenceSource.ON_DEVICE);
     assert.deepEqual(result.proposal.product, proposal.product);
     assert.ok(JSON.stringify(received).includes('Registra Americano.'));
@@ -51,44 +51,49 @@ test('offline creation recovers the explicit Coca-Cola price and stock when Nano
   const modelProposal = { action: 'create', product: { name }, message: 'Propuesta' };
   await fixture(async (engine, counts) => {
     const instruction = 'agrega cuatro refrescos de un litro de cocacola, el precio es de 20 PESOS y hay 10 en existencía';
-    const result = await engine.interpret(instruction, 'auto');
+    const result = await engine.interpret(instruction);
     assert.equal(result.source, InferenceSource.ON_DEVICE);
     assert.deepEqual(result.proposal.product, { name, price: 20, stock: 10 });
     assert.deepEqual(result.proposal.missing, []);
     assert.deepEqual(counts(), { requests: 0, prompts: 1 });
   }, { offline: true, modelProposal });
 });
-test('automatic mode uses SDK cloud fallback with Nano unavailable or the Prompt API absent', async () => {
-  for (const available of ['unavailable', null]) await fixture(async (engine, counts) => {
+test('online requests use Gemini whether Nano is installed, unavailable, or unsupported', async () => {
+  for (const available of ['available', 'unavailable', null]) await fixture(async (engine, counts) => {
     const stages = [];
-    const result = await engine.interpret(demoCommand, 'auto', '', source => stages.push({ source, ...counts() }));
+    const result = await engine.interpret(demoCommand, '', source => stages.push({ source, ...counts() }));
     assert.deepEqual(stages, [{ source: InferenceSource.IN_CLOUD, requests: 0, prompts: 0 }]);
     assert.equal(result.source, InferenceSource.IN_CLOUD);
     assert.deepEqual(result.proposal.product, proposal.product);
     assert.deepEqual(counts(), { requests: 1, prompts: 0 });
   }, { available });
 });
-test('automatic mode prefers Nano and stays local offline',async()=>{
-  for(const offline of [false,true])await fixture(async(engine,counts)=>{
+test('the same chat switches from Gemini to Nano and back as connectivity changes', async () => {
+  await fixture(async (engine, counts, setOffline) => {
+    assert.equal((await engine.interpret(demoCommand)).source, InferenceSource.IN_CLOUD);
+    setOffline(true);
     const stages = [];
-    const result = await engine.interpret(demoCommand, 'auto', '', source => stages.push({ source, ...counts() }));
-    assert.deepEqual(stages, [{ source: InferenceSource.ON_DEVICE, requests: 0, prompts: 0 }]);
-    assert.equal(result.source,InferenceSource.ON_DEVICE);assert.equal(counts().requests,0);
-  },{offline});
+    const result = await engine.interpret(demoCommand, '', source => stages.push({ source, ...counts() }));
+    assert.deepEqual(stages, [{ source: InferenceSource.ON_DEVICE, requests: 1, prompts: 0 }]);
+    assert.equal(result.source, InferenceSource.ON_DEVICE);
+    setOffline(false);
+    assert.equal((await engine.interpret(demoCommand)).source, InferenceSource.IN_CLOUD);
+    assert.deepEqual(counts(), { requests: 2, prompts: 1 });
+  });
 });
 test('local failures never send prompts to the cloud',async()=>{
-  await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café','local'));assert.equal(counts().requests,0);},{createFails:true});
-  await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café','local'));assert.equal(counts().requests,0);},{available:'unavailable'});
+  await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café'));assert.equal(counts().requests,0);},{offline:true,createFails:true});
+  await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café'));assert.equal(counts().requests,0);},{offline:true,available:'unavailable'});
 });
 test('an absent Chrome API is rejected before strict-local generation can reach the network',async()=>{
   await fixture(async(engine,counts)=>{
     delete globalThis.LanguageModel;
-    await assert.rejects(engine.interpret('Crea un café','local'));
+    await assert.rejects(engine.interpret('Crea un café'));
     assert.equal(counts().requests,0);
-  });
+  }, { offline: true });
 });
-test('offline without a prepared model and cloud-only offline fail without network attempts',async()=>{
-  await fixture(async(engine,counts)=>{for(const mode of ['auto','local','cloud'])await assert.rejects(engine.interpret('Crea un café',mode));
+test('offline without an installed model prompts the seller to download Nano',async()=>{
+  await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café'), /descarga Nano/);
     assert.equal(counts().requests,0);
   },{offline:true,available:'downloadable'});
 });

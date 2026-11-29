@@ -119,19 +119,15 @@ firebase --project demo-iros-catalog emulators:exec --only auth,firestore ".venv
 
 The rule tests run exclusively against local Auth/Firestore emulators with a `demo-` project and fictitious accounts. They exercise ownership, rejected foreign/anonymous access, invalid values, stale revisions, archival, and rejected hard deletion. Use a Java version supported by your Firebase CLI. Node >=24.12 remains the supported build target for the AI SDK. A pinned gRPC override resolves a known transitive audit finding in Firestore's unused Node transport; the browser bundle does not use gRPC.
 
-## Product proposals with Gemini Nano and cloud fallback
+## Written chat with Gemini and Nano
 
-Enter an instruction in the Roni sidebar and select **Send**. The chat shows the reply, its source and a waiting indicator while the request is running. In automatic mode, an active Gemini Live voice session accepts written instructions and displays their replies as text. Otherwise, hybrid inference uses the preferences under **Settings → Roni** and labels each reply using the source reported by Firebase. The signed-in user reviews and confirms product proposals before Firestore applies them.
+Enter an instruction in the Roni sidebar and select **Send**. The chat shows written requests, replies and their sources. Roni uses the configured Gemini model with `ONLY_IN_CLOUD` while online, and Gemini Nano with `ONLY_ON_DEVICE` while offline. `FIREBASE_TEXT_MODEL` defaults to `gemini-3.5-flash-lite`. Product changes appear in a confirmation panel above the composer and require seller approval.
 
-**Text processing** offers three modes. The selection is saved in the current browser.
-
-- **Automatic** uses Firebase `PREFER_ON_DEVICE`. The SDK uses Nano when ready and eligible and falls back to the configured cloud model when unavailable.
-- **On-device only** uses Firebase `ONLY_ON_DEVICE`. Select **Set up Nano** while online if Chrome needs to download the model.
-- **Cloud only** uses Firebase `ONLY_IN_CLOUD`. `FIREBASE_TEXT_MODEL` defaults to `gemini-3.5-flash-lite` and is independent of the Live voice model.
+While online in compatible desktop Chrome, open **Settings → Roni** and select **Download Nano**. The panel shows **Nano is installed** once the download finishes.
 
 Follow the [Firebase Chrome setup instructions](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) for on-device inference. Availability depends on the device and the selected UI language.
 
-Keep Business open after setting up Nano while connected. Chrome can interpret a single complete product instruction offline. Reconnect before confirming the proposal so Firestore can refresh the catalog and save the approved change. The connection indicator appears under IROS Business in the desktop navigation and in the top bar on smaller screens. While the page is visible, it checks for uncached HTTPS responses from the Firebase CDN, with an independent fallback. Browser connection events trigger a new check. When the browser reports it is online, **Automatic** can still try Firebase if the probes fail.
+Keep the signed-in Business tab open after downloading Nano. Reconnect before confirming a proposal so Firestore can refresh the catalog and save the approved change. The connection indicator appears under IROS Business on desktop and in the top bar on smaller screens. It checks internet reachability separately from the browser's network status so Roni can detect when the local network has lost internet access.
 
 Both routes use a constrained JSON response with the same schema. Application validation rejects unknown operations and fields, invalid numbers, negative or fractional stock, and prices with more than two decimal places. Missing fields remain missing. Treat the preview as model-generated data to review; schema validation does not establish that a product exists or that the model interpreted every instruction correctly. Written Nano proposals receive no inventory as model context and register no model execution tools; writes run only after the user confirms a validated proposal.
 
@@ -171,19 +167,13 @@ For deployment, use HTTPS, register the app with **Fraud Defense (formerly reCAP
 
 Documentation: [Gemini Live with Firebase AI Logic](https://firebase.google.com/docs/ai-logic/live-api), [App Check development setup](https://firebase.google.com/docs/app-check/web/debug-provider), and [reCAPTCHA Enterprise](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider).
 
-Live voice uses cloud inference. Product proposals now implement the separate hybrid inference path required by [#BuildHybridAI](https://firebasehybridaihackathon.devpost.com/); the user has verified a local response in Chrome, with the SDK source label and the extracted coffee product fields visible in screenshots. Voice alone does not complete that requirement.
+Gemini Live handles voice separately from the written chat. When internet access is lost, Business closes the voice session and hides its controls. The seller can continue typing with Nano installed. Written history and pending proposals belong to the signed-in account and stay in the open tab.
 
-### Continue with local dictation after a Live disconnect
-
-In desktop Chrome, open **Business → Settings → Roni** while online. Prepare Nano if needed and click **Prepare local dictation** to install an available speech language pack. Start Live and leave the Business tab open. If the voice connection drops, Roni shows the local conversation in its sidebar and opens the panel automatically on smaller screens. When Nano and local recognition are ready, it can transcribe new utterances and respond in text. The panel also accepts typed messages. The browser performs speech recognition locally, and Firebase AI Logic uses `ONLY_ON_DEVICE` for the reply.
-
-Roni retains a bounded history of complete turns and the pending proposal for the current account in this tab. **Return to Gemini Live** carries that context into the next Live session. If a sentence was interrupted mid-turn, repeat that sentence. Reloading or changing accounts does not carry the conversation over.
-
-To test, start creating a product by voice, give its name, and let Roni ask for its price and initial stock. Disconnect after that turn and give those details in local mode. Review the proposal without saving. Restore connectivity, wait for the catalog to synchronize and verify that an explicit confirmation is required before submitting to Firestore. An already submitted write is never replayed by the voice handover.
+Roni’s playback animation is [Bar Loader by Lemon Studio on IconScout](https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588).
 
 ### Ask Roni about sales and appearance
 
-Try “How much did I sell today?”, “Show my latest sale”, or “Switch to dark mode”. These requests work in Live, the writing controls, and the local conversation. Sales figures include only PayPal Sandbox orders confirmed for the signed-in seller. Date boundaries use Mexico City time. Roni can report totals and counts for today, yesterday, the current week or month, or the last 7 or 30 days, and can summarize the latest confirmed order. Sales queries need a connection to IROS. Day, Night, and System use the same saved preference as the appearance selector and can be changed without an internet connection.
+Try “How much did I sell today?”, “Show my latest sale”, or “Switch to dark mode” by voice or in the written chat. Sales figures include only PayPal Sandbox orders confirmed for the signed-in seller. Date boundaries use Mexico City time. Roni can report totals and counts for today, yesterday, the current week or month, or the last 7 or 30 days, and can summarize the latest confirmed order. Sales queries need a connection to IROS. Day, Night, and System use the same saved preference as the appearance selector and can be changed without an internet connection.
 
 Rebuilding the voice bundle requires Node **24.12 or later**, as specified by the current Firebase modules:
 
@@ -244,7 +234,7 @@ Use `npm run test:profile` for name validation/UI lifecycle tests, and the Fireb
 
 ## Hybrid acceptance and disconnected proposals
 
-The writing controls use the browser Firebase AI Logic SDK for hybrid inference. Online **Automático** uses `PREFER_ON_DEVICE`; **Solo local** uses `ONLY_ON_DEVICE` and **Solo nube** uses `ONLY_IN_CLOUD`. With the browser reporting offline, automatic inference uses strict local mode to avoid attempting a cloud fallback. Nano must already be downloaded. Result labels come from the actual SDK `inferenceSource`; a local mode result without an on-device source is rejected. Runtime local failures are shown rather than silently resubmitting the instruction to the cloud.
+The browser Firebase AI Logic SDK uses `ONLY_IN_CLOUD` for online text inference and `ONLY_ON_DEVICE` for offline text inference. Offline inference requires an installed Nano model and an on-device source reported by the SDK. A local inference failure is reported in the chat.
 
 Open Business and prepare sign-in and Nano online before disconnecting. After a connected visit on HTTPS or localhost, opening IROS or Business offline shows a reconnect screen. The service worker serves a public offline notice, while account data, the dashboard and drafts stay out of its cache. Keep the original tab open to continue working with Nano and preserve pending proposals. Valid proposals are retained only in tab memory and bound to the current account. Confirmation is disabled until connectivity and a fresh Firestore snapshot return. Reconnection revalidates the proposal with current records/revisions and displays a fresh review; it never commits automatically. Click explicitly after reviewing. Account changes, discard, replacement or closing the page remove the held draft. Already submitted Firestore writes remain governed by their existing pending-write/acknowledgement flow.
 
@@ -254,8 +244,8 @@ Use English and a fresh demo account. Send the same command in both cases.
 Create a product named Americano, priced at 45 MXN, with 20 units in stock.
 ```
 
-1. In a compatible desktop Chrome, set up Nano while online. Select **On-device only**, disconnect the network with the signed-in Business tab open, and send the command. Show **On this device**, the product fields and the unapplied proposal. Reconnect, wait for the catalog to sync and click **Create product**. Show **CHANGE CONFIRMED**.
-2. In an online browser or profile where Roni reports Nano is unavailable, choose **Automatic** and send the same command. Use an empty demo catalog for this take. Show **In the cloud**, review the fields and click **Create product**. Show Firestore’s confirmation.
+1. In compatible desktop Chrome, download Nano while online. Disconnect the network with the signed-in Business tab open and send the command. Show **On this device**, the product fields and the unapplied proposal. Reconnect, wait for the catalog to sync and click **Create product**. Show the confirmation in the chat.
+2. In an online browser, send the same command using an empty demo catalog. Show **In the cloud**, review the fields and click **Create product**. Show Firestore’s confirmation.
 3. Keep the public YouTube video under three minutes and use English narration or subtitles. Introduce Roni as a catalog assistant, then show the offline and cloud takes. If you show checkout, label it **PayPal Sandbox** and mention that inventory adjustments are manual. See the [Devpost rules](https://firebasehybridaihackathon.devpost.com/rules) and [PayPal Sandbox setup](PAYMENTS.md#test-paypal-sandbox-from-two-devices).
 
-Run `npm run test:hybrid`. The tests bundle the real browser SDK because the Node artifact does not provide Chrome inference, and substitute only LanguageModel/HTTP boundaries. They prove routing, strict-local network isolation, offline cases and the reported inference source; they do not prove an actual Nano model ran. DOM tests cover offline result rendering and stale account results, and catalog confirmation tests cover reconnection/fresh revisions. A separate live probe verifies automatic fallback with Firebase AI Logic/App Check using an unavailable Nano API; physical Chrome/Nano offline acceptance is recorded separately.
+Run `npm run test:hybrid` to exercise online and offline routing through the browser Firebase SDK with simulated Chrome and HTTP endpoints. DOM tests cover the download state and suppression of results after a change of account. Catalog tests cover reconnection, current revisions and explicit confirmation.

@@ -13,7 +13,7 @@ import { webcrypto } from 'node:crypto';
 
 const product = { name: 'Americano', sku: 'CAFE', category: 'Bebidas', priceCents: 4500, stock: 20, deleted: false, revision: 1 };
 function fixture() {
-  const ids = ['catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','nano-proposal-label','business-products','store-name','nano-source','nano-result','nano-proposal-title','nano-proposal-fields','nano-proposal-request'];
+  const ids = ['catalog-logout','catalog-account-status','nano-apply','nano-dismiss','nano-changes','nano-proposal-note','business-products','store-name','nano-source','nano-result','nano-proposal-title','nano-proposal-product'];
   const { document } = parseHTML('<html><body>' + ids.map(id => `<div id="${id}"></div>`).join('') + '</body></html>');
   let handlers, resolve, reject, writes = [];
   const client = { state: { user: { uid: 'owner' }, records: [structuredClone(product)], ready: true, pending: false },
@@ -25,10 +25,12 @@ function fixture() {
     catalogError: error => error.message, createCatalog(options) { handlers = options; return client; } });
   const code = readFileSync('static/js/catalog-ui.js','utf8').replace(/^import .*;\r?\n/gm,'').replace('export function','function');
   vm.runInContext(code, context);
-  const ui = vm.runInContext('initCatalog({showFeedback(){}})', context);
+  const messages = [];
+  context.onProposalStatus = message => messages.push(message);
+  const ui = vm.runInContext('initCatalog({showFeedback(){}, onProposalStatus})', context);
   handlers.onChange(client.state);
   const outcomes = [];
-  return { ui, document, client, writes, outcomes, review: proposal => ui.review(proposal, { onResult: result => outcomes.push(result) }),
+  return { ui, document, client, writes, outcomes, messages, review: proposal => ui.review(proposal, { onResult: result => outcomes.push(result) }),
     click: id => document.querySelector(id).click(), resolve: () => resolve(), reject: () => reject(Error('permission-denied')),
     notify: () => handlers.onChange(client.state) };
 }
@@ -70,10 +72,13 @@ test('voice creation previews, waits for a click and speaks success only after F
   assert.equal(f.document.querySelector('#nano-source').textContent,'En la nube');
   f.click('#nano-apply'); f.click('#nano-apply');
   assert.equal(f.writes.length,1);
+  assert.equal(f.document.querySelector('#nano-result').hidden, true);
+  assert.match(f.messages.at(-1), /Esperando confirmación/);
   assert.ok(!f.outcomes.some(r => r.status==='confirmed'));
   f.resolve(); await flush();
   assert.equal(f.outcomes.at(-1).status,'confirmed');
   assert.equal(f.outcomes.at(-1).product.stock,20);
+  assert.match(f.messages.at(-1), /Cambio guardado/);
 });
 
 test('voice edits and archives use the existing validated confirmation path', async () => {
@@ -102,7 +107,12 @@ test('a voice draft stays available during the handover and a cached read never 
   const pending = f.ui.pendingProposal;
   assert.equal(pending.action, 'update');
   assert.equal(pending.product.sku, 'CAFE');
-  assert.match(f.ui.readLocal({ action: 'read', product: { sku: 'CAFE' }, message: '' }), /Última copia[\s\S]*Americano/);
+  const answer = f.ui.readLocal({ action: 'read', product: { sku: 'CAFE' }, message: '' });
+  assert.match(answer.text, /Encontré un producto/);
+  assert.equal(answer.catalog.cached, true);
+  assert.equal(answer.catalog.products[0].name, 'Americano');
+  assert.equal(answer.catalog.products[0].priceCents, 4500);
+  assert.equal(answer.catalog.products[0].stock, 20);
   f.click('#nano-apply');
   assert.equal(f.writes.length, 0);
   f.client.state.fromCache = false;

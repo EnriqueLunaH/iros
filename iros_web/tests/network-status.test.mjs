@@ -15,10 +15,11 @@ const indicator = `<div data-network-status="checking" role="status">
 function fixture({ online = true, fetch } = {}) {
   const { document, window } = parseHTML(`<html><body><header>${indicator}</header><aside>${indicator}</aside>
     <script id="iros-network" data-worker-url="/offline-worker.js?lang=es"></script></body></html>`);
-  const probes = [], registrations = [];
+  const probes = [], registrations = [], states = [];
+  document.addEventListener('iros:network', event => states.push(event.detail.state));
   let check;
   const navigator = { onLine: online, serviceWorker: { async register(url) { registrations.push(url); } } };
-  runInNewContext(source, { document, window, navigator, AbortController, AbortSignal, t: text => text,
+  runInNewContext(source, { document, window, navigator, CustomEvent: window.CustomEvent, AbortController, AbortSignal, t: text => text,
     async fetch(url, options) {
       probes.push(options.signal);
       if (fetch) return fetch(url, options);
@@ -28,7 +29,7 @@ function fixture({ online = true, fetch } = {}) {
     setInterval(callback) { check = callback; },
   });
   return {
-    probes, registrations, check,
+    probes, registrations, states, check,
     setOnline(connected) {
       navigator.onLine = connected;
       window.dispatchEvent(new window.Event(connected ? 'online' : 'offline'));
@@ -89,4 +90,5 @@ test('a later probe detects internet loss and recovery while the browser still r
   reachable = true;
   await f.check();
   f.expectStatus('online', 'online', 'Con conexión');
+  assert.deepEqual(f.states, ['checking', 'online', 'offline', 'online']);
 });

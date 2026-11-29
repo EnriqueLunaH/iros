@@ -1,35 +1,19 @@
-<section id="roni-chat" hidden class="mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="roni-chat-title">
- <h2 id="roni-chat-title" class="m-0 fs-lg fw-600">{{ t('Conversación con Roni') }}</h2>
- <ol id="roni-chat-messages" class="roni-chat-messages list-none p-0 m-0 mt-sm" role="log" aria-labelledby="roni-chat-title"></ol>
- <div id="roni-chat-pending" class="px-sm pt-sm" role="status" hidden>
-  <strong id="roni-chat-model"></strong>
-  <span class="sr-only">{{ t('Preparando respuesta…') }}</span>
+<div class="roni-sidebar-body p-lg overflow-y-auto overscroll-contain" role="region" aria-label="{{ t('Conversación con Roni') }}" tabindex="0">
+ <div id="roni-welcome">
+  <p class="m-0 fs-xl fw-600">{{ t('¿En qué te ayudo hoy?') }}</p>
+  <p class="mt-xs mb-md fs-sm text-muted">{{ t('Consulta productos y ventas o pide un cambio en tu catálogo.') }}</p>
+  <div class="d-grid gap-sm">
+   {% for prompt, symbol in [('¿Qué productos tengo?', 'box'), ('¿Cuánto vendí hoy?', 'receipt')] %}
+   <button type="button" data-roni-prompt class="roni-touch d-flex ai-center gap-sm px-sm py-xs rounded-lg border-2 border-solid border-subtle bg-white text-main text-start fs-sm fw-600 hover-bg-surface cursor-pointer {{ focus }}">{{ icon(symbol) }}<span>{{ t(prompt) }}</span></button>
+   {% endfor %}
+  </div>
+ </div>
+ <div id="roni-chat" class="roni-chat" role="log" aria-label="{{ t('Mensajes de Roni') }}" aria-relevant="additions">
+  <ol id="roni-chat-messages" class="roni-chat-messages list-none p-0 m-0"></ol>
+ </div>
+ <div id="roni-chat-pending" class="roni-chat-pending d-flex ai-center gap-sm mt-sm fs-sm text-muted" role="status" hidden>
   <span class="roni-chat-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+  <span>{{ t('Preparando respuesta…') }}</span>
+  <span id="roni-chat-model" class="sr-only"></span>
  </div>
-</section>
-<section id="roni-local-panel" hidden class="mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="roni-local-title">
- <p class="business-mono m-0 fs-sm text-muted">{{ t('En este dispositivo') }}</p>
- <h2 id="roni-local-title" class="m-0 mt-sm fs-xl fw-600">{{ t('Roni en modo local') }}</h2>
- <p id="roni-local-notice" class="mt-sm mb-0 fs-sm text-muted"></p>
- <p id="roni-local-status" class="mt-md mb-sm fs-sm" role="status"></p>
- <div class="d-flex fwx-wrap gap-md mt-md">
-  <button id="roni-local-mic" type="button" aria-pressed="false" class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Activar dictado local') }}</button>
-  <button id="roni-local-reconnect" type="button" class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Volver a Gemini Live') }}</button>
-  <a href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="d-inline-flex ai-center text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ajustes de Roni') }}</a>
- </div>
-</section>
-<section id="nano-result" hidden tabindex="-1" class="mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white {{ focus }}" aria-labelledby="nano-proposal-title">
- <div class="d-flex fwx-wrap ai-center jc-between gap-sm">
-  <p id="nano-proposal-label" class="business-mono m-0 fs-sm">{{ t('PROPUESTA · SIN APLICAR') }}</p>
-  <p id="nano-source" class="m-0 fs-sm text-muted"></p>
- </div>
- <h2 id="nano-proposal-title" class="m-0 mt-sm fs-xl fw-600"></h2>
- <p id="nano-proposal-request" class="m-0 mt-sm fs-sm text-muted"></p>
- <dl id="nano-proposal-fields"></dl>
- <p id="nano-proposal-note" role="status" class="m-0 fs-sm"></p>
- <div id="nano-changes" class="mt-md fs-sm"></div>
- <div class="d-flex fwx-wrap gap-md mt-md">
-  <button id="nano-apply" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ t('Confirmar cambio') }}</button>
-  <button id="nano-dismiss" type="button" hidden class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer {{ focus }}">{{ t('Descartar') }}</button>
- </div>
-</section>
+</div>

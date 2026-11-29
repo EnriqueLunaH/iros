@@ -7,16 +7,28 @@ const [navigation] = new Drawer('#admin-open', { unlockCondition: BREAKPOINTS.xl
 const trigger = document.querySelector('#admin-open');
 const panel = document.querySelector('#admin-panel');
 const content = document.querySelector('#business-content');
+const topbar = document.querySelector('#business-topbar');
 const assistant = document.querySelector('#roni-sidebar');
 const assistantTrigger = document.querySelector('#roni-panel-open');
+const assistantClose = document.querySelector('#roni-panel-close');
+const assistantTitle = document.querySelector('#roni-chat-title');
+const assistantDesktop = window.matchMedia('(min-width: 64rem)');
+const assistantFullscreen = window.matchMedia('(max-width: 30rem), (width < 64rem) and (max-height: 34rem)');
 const command = document.querySelector('#roni-command');
-const chatPending = document.querySelector('#roni-chat-pending');
-const localPanel = document.querySelector('#roni-local-panel');
-const proposal = document.querySelector('#nano-result');
+const chatScroller = document.querySelector('.roni-sidebar-body');
+const send = document.querySelector('#roni-command-send');
+const navigationOpen = () => trigger.getAttribute('aria-expanded') === 'true';
+
+function syncAssistantLayout() {
+  const open = assistant.classList.contains('is-open');
+  content.inert = navigationOpen() || (open && !assistantDesktop.matches);
+  topbar.inert = open && assistantFullscreen.matches;
+}
 
 function setAssistantOpen(open) {
   assistant.classList.toggle('is-open', open);
   assistantTrigger.setAttribute('aria-expanded', String(open));
+  syncAssistantLayout();
 }
 
 function openWriter() {
@@ -24,30 +36,42 @@ function openWriter() {
   command.focus();
 }
 
-assistantTrigger.addEventListener('click', () => setAssistantOpen(!assistant.classList.contains('is-open')));
-assistant.addEventListener('click', event => {
-  if (event.target.closest('a[href$="#roni-settings"]') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-    setAssistantOpen(false);
+function closeAssistant() {
+  setAssistantOpen(false);
+  assistantTrigger.focus({ preventScroll: true });
+}
+
+assistantTrigger.addEventListener('click', () => {
+  if (assistant.classList.contains('is-open')) closeAssistant();
+  else {
+    setAssistantOpen(true);
+    assistantTitle.focus();
   }
 });
+assistantClose.addEventListener('click', closeAssistant);
+assistantDesktop.addEventListener('change', syncAssistantLayout);
+assistantFullscreen.addEventListener('change', syncAssistantLayout);
 assistant.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || !assistantTrigger.getClientRects().length) return;
-  setAssistantOpen(false);
-  assistantTrigger.focus();
-});
-document.addEventListener('iros:roni-local', () => {
-  setAssistantOpen(true);
-  localPanel.scrollIntoView?.({ block: 'nearest' });
+  if (event.key !== 'Escape' || event.isComposing || assistantDesktop.matches) return;
+  closeAssistant();
 });
 document.addEventListener('iros:roni-proposal', () => {
-  if (!localPanel.hidden || !chatPending.hidden) return;
   setAssistantOpen(true);
-  proposal.scrollIntoView?.({ block: 'nearest' });
+  chatScroller.scrollTop = chatScroller.scrollHeight;
+});
+assistant.querySelectorAll('[data-roni-prompt]').forEach(button => button.addEventListener('click', () => {
+  command.value = button.textContent.trim();
+  command.focus();
+}));
+command.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  if (!send.disabled && command.value.trim()) command.form.requestSubmit(send);
 });
 
 new MutationObserver(() => {
-  const open = trigger.getAttribute('aria-expanded') === 'true';
-  content.inert = open;
+  const open = navigationOpen();
+  syncAssistantLayout();
   assistant.inert = open;
   assistantTrigger.inert = open;
   if (open) { panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',t('Navegación Business')); }
@@ -65,7 +89,7 @@ const pageTitle = document.querySelector('#business-page-title');
 const contentLayout = content.querySelector('.seller-content');
 document.addEventListener('iros:route', event => {
   navigation.close();
-  content.inert = false;
+  setAssistantOpen(false);
   if (event.detail.previous === 'store') document.querySelector('#product-edit-dialog[open]')?.close();
   const store = event.detail.section === 'store';
   pageTitle.textContent = content.querySelector('[data-route-path]:not([hidden]) h1').textContent;

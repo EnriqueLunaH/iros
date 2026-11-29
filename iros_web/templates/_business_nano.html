@@ -1,30 +1,7 @@
 <section id="roni-settings" aria-labelledby="roni-settings-title" class="mt-3xl">
  <h2 data-workspace-heading id="roni-settings-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">Roni</h2>
  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
-  <label for="nano-mode" class="d-block mb-sm fs-lg fw-600">{{ t('Procesamiento de texto') }}</label>
-  <select id="nano-mode" disabled aria-describedby="nano-mode-help" class="p-sm rounded-lg border-2 border-solid border-subtle bg-white text-main {{ focus }}">
-   <option value="auto">{{ t('Automático') }}</option>
-   <option value="local">{{ t('Solo local') }}</option>
-   <option value="cloud">{{ t('Solo nube') }}</option>
-  </select>
-  <p id="nano-mode-help" class="mt-md mb-0 fs-sm text-muted">{{ t('Automático puede enviar tu instrucción a Google si Nano no está disponible. Solo local mantiene esta interpretación en el dispositivo.') }}</p>
-  <div class="mt-lg pt-lg border-t-1 border-t-solid border-subtle">
-   <p id="nano-status" class="m-0 fs-sm" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
-   <button id="nano-prepare" type="button" hidden disabled class="mt-md px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Preparar Nano') }}</button>
-   <details class="mt-md fs-sm">
-    <summary class="cursor-pointer {{ focus }}">{{ t('Ayuda de compatibilidad') }}</summary>
-    <p>{{ t('La disponibilidad de Nano depende de Chrome de escritorio, del dispositivo y del idioma. La descarga inicial requiere internet y puede tardar varios minutos.') }}</p>
-    <p>{{ t('Para probar sin conexión, prepara Nano, elige Solo local y mantén esta pestaña abierta.') }}</p>
-    <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noopener noreferrer" class="text-main underline-offset-4 {{ focus }}">{{ t('Guía de Firebase para configurar Chrome') }}</a>
-   </details>
-  </div>
-  <section class="mt-lg pt-lg border-t-1 border-t-solid border-subtle" aria-labelledby="roni-dictation-title">
-   <h3 id="roni-dictation-title" class="m-0 fs-lg fw-600">{{ t('Dictado sin conexión') }}</h3>
-   <p class="mt-sm mb-md fs-sm text-muted">{{ t('Prepara Nano y el dictado antes de perder internet. Si se corta Gemini Live, Roni podrá escuchar localmente y responder en texto.') }}</p>
-   <p class="mt-0 mb-md fs-sm text-muted">{{ t('La conversación reciente se conserva en esta pestaña. Al volver a Gemini Live se comparte el contexto para retomar el hilo.') }}</p>
-   <button id="roni-dictation-prepare" type="button" class="px-lg py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Preparar dictado local') }}</button>
-   <p id="roni-dictation-status" class="mt-sm mb-0 fs-sm" role="status"></p>
-  </section>
-  <p class="mt-lg mb-0 fs-sm text-muted">{{ t('Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.') }}</p>
+  <p id="nano-status" class="m-0 fs-base" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
+  <button id="nano-prepare" type="button" hidden disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Descargar Nano') }}</button>
  </div>
 </section>

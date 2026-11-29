@@ -16,7 +16,7 @@ function relayError(code) {
   return { code: `voice/${code}`, userMessage: messages[code] || t('No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.') };
 }
 
-export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onTheme, onContent, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
+export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onTheme, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
   const url = new URL('/business/voice/live', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return new Promise((resolve, reject) => {
@@ -62,10 +62,10 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onThem
           try { applied = onTheme?.(theme, session) === true; } catch { /* Report an unsuccessful change. */ }
           socket.send(JSON.stringify({ themeResult: { id, applied } }));
         } else if (message.serverContent) {
-          const content = message.serverContent;
-          const suppressAudio = onContent?.(content, session)?.suppressAudio;
-          const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || [])
-            .filter(part => !suppressAudio || !part.inlineData).map(part => ({
+          const content = { ...message.serverContent };
+          delete content.inputTranscription;
+          delete content.outputTranscription;
+          const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || []).map(part => ({
             ...part, type: part.inlineData ? 'inlineData' : 'text',
           })) };
           session.enqueue({ ...content, ...(modelTurn && { modelTurn }), type: 'serverContent' });

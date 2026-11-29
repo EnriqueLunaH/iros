@@ -89,9 +89,13 @@ test('audio cleanup failure still closes the socket', async () => {
   assert.equal(voice.state, 'idle');
 });
 
-test('a new Live session uses the context supplied after local mode', async () => {
-  const { voice, calls } = fixture({ opening: () => 'Recent local context: Café, 45 MXN' });
+test('reconnecting voice starts with a fresh greeting', async () => {
+  const { voice, calls } = fixture();
   await voice.connect();
   await voice.start();
-  assert.ok(calls.some(call => Array.isArray(call) && call[1] === 'Recent local context: Café, 45 MXN'));
+  await voice.send('Previous voice status');
+  await voice.stop();
+  await voice.connect();
+  await voice.start();
+  assert.match(calls.at(-1)[1], /^Saluda brevemente/);
 });

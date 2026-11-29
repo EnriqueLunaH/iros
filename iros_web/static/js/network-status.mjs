@@ -11,8 +11,11 @@ const probeUrls = [
   'https://cdn.jsdelivr.net/npm/firebase@12.0.0/package.json',
 ];
 let pending;
+let displayed;
 
 function display(state) {
+  if (displayed === state) return;
+  displayed = state;
   for (const indicator of indicators) {
     if (indicator.dataset.networkStatus === state) continue;
     indicator.dataset.networkStatus = state;
@@ -22,6 +25,7 @@ function display(state) {
       icon.hidden = icon.dataset.networkIcon !== state;
     }
   }
+  document.dispatchEvent(new CustomEvent('iros:network', { detail: { state } }));
 }
 
 async function reachesInternet(signal) {
@@ -39,7 +43,7 @@ async function reachesInternet(signal) {
 }
 
 async function checkConnection() {
-  if (document.hidden || pending) return;
+  if (document.hidden || pending || navigator.onLine === false) return;
   const probe = new AbortController();
   pending = probe;
   const reachable = await reachesInternet(probe.signal);

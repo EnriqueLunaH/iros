@@ -69,27 +69,36 @@
  </div>
  {% endfor %}
  </div></div>
- <aside id="roni-sidebar" class="roni-sidebar bg-base reference-divider-start border-s-solid border-subtle" aria-label="Roni">
-  <div class="roni-sidebar-body p-lg overflow-y-auto overscroll-contain">
-  <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="{{ t('Roni: conectar') }}" aria-pressed="false" aria-describedby="roni-mic-status roni-output-status" class="w-p100 p-lg rounded-xl reference-border border-solid border-subtle tone-blue fsh-0 text-main text-start cursor-pointer {{ focus }}">
-   <span class="business-mono d-block fs-sm">RONI</span>
-   <span id="roni-sidebar-status" hidden class="d-block fs-3xl fw-600 lh-1-25"></span>
-   <span class="d-block w-3 h-3 mt-md mb-md" aria-hidden="true">
-    <span id="roni-voice-fallback" class="d-block w-p100 h-p100"><svg class="d-block w-p100 h-p100" viewBox="0 0 64 64" fill="none" focusable="false"><path d="M14 23v18" stroke="#4c86f9" stroke-width="5" stroke-linecap="round"/><path d="M26 17v30" stroke="#49a84c" stroke-width="5" stroke-linecap="round"/><path d="M38 17v30" stroke="#f6bc00" stroke-width="5" stroke-linecap="round"/><path d="M50 23v18" stroke="#e1432e" stroke-width="5" stroke-linecap="round"/></svg></span>
-    <span id="roni-voice-animation" hidden class="d-block w-p100 h-p100" data-animation="{{ url_for('static', filename='animations/bar-loader.json') }}"></span>
-   </span>
-   <span id="roni-output-status" class="d-block fs-sm">{{ t('Roni en silencio.') }}</span>
-   <span id="roni-mic-status" class="d-block fs-sm">{{ t('El micrófono está apagado.') }}</span>
-   <span id="roni-voice-action" class="d-block mt-sm fs-sm fw-600">{{ t('Toca para conectar') }}</span>
-  </button>
-  <p data-sidebar-authenticated hidden class="mt-sm mb-lg fs-xs text-muted">{{ t('Animación') }} <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">{{ t('Bar Loader de Lemon Studio · IconScout') }}</a></p>
+ <aside id="roni-sidebar" class="roni-sidebar bg-base reference-divider-start border-s-solid border-subtle" aria-labelledby="roni-chat-title">
+  <header class="roni-header bg-base px-lg py-md border-b-2 border-b-solid border-subtle">
+   <div class="d-flex ai-center gap-sm">
+    <span class="roni-mark d-flex ai-center jc-center fsh-0 rounded-lg border-2 border-solid border-subtle tone-blue text-main">{{ icon('spark') }}</span>
+    <div class="fg-1 min-w-0">
+     <h2 id="roni-chat-title" tabindex="-1" class="m-0 fs-2xl fw-800 lh-1">Roni</h2>
+     <p class="roni-header-description m-0 mt-xs fs-sm text-muted">{{ t('Asistente de IA de tu tienda') }}</p>
+    </div>
+   </div>
+   <button id="roni-voice-toggle" data-sidebar-authenticated hidden type="button" aria-label="{{ t('Roni: conectar') }}" aria-pressed="false" aria-describedby="roni-sidebar-status roni-mic-status roni-output-status" class="roni-touch d-flex ai-center gap-sm px-sm w-p100 rounded-lg border-2 border-solid border-subtle bg-white text-main text-start cursor-pointer {{ focus }}">
+    <span class="d-block w-1-5 h-1-5 fsh-0" aria-hidden="true">
+     <span id="roni-voice-fallback" class="d-flex ai-center jc-center w-p100 h-p100">{{ icon('mic') }}</span>
+     <span id="roni-voice-animation" hidden class="d-block w-p100 h-p100" data-animation="{{ url_for('static', filename='animations/bar-loader.json') }}"></span>
+    </span>
+    <span id="roni-voice-action" class="fs-sm fw-600">{{ t('Conectar voz') }}</span>
+   </button>
+   <button id="roni-panel-close" type="button" class="roni-touch lg-d-none d-flex ai-center jc-center fsh-0 rounded-lg border-2 border-solid border-subtle bg-white text-main cursor-pointer {{ focus }}" aria-label="{{ t('Cerrar chat de Roni') }}">{{ icon('close') }}</button>
+   <div id="roni-voice-status" data-sidebar-authenticated hidden class="roni-voice-status d-flex fwx-wrap gap-xs fs-xs text-muted">
+    <span id="roni-sidebar-status" hidden></span>
+    <span id="roni-mic-status">{{ t('El micrófono está apagado.') }}</span>
+    <span id="roni-output-status" class="sr-only">{{ t('Roni en silencio.') }}</span>
+   </div>
+  </header>
   {% include '_business_roni_result.html' %}
-  </div>
-  <div id="roni-writer" class="p-lg border-t-2 border-t-solid border-subtle">
-   <form id="roni-command-form" class="d-flex fd-col ai-end gap-sm">
+  <div id="roni-writer" class="roni-footer bg-base">
+   {% include '_business_roni_proposal.html' %}
+   <form id="roni-command-form" class="d-flex fd-col gap-sm px-lg py-md border-t-2 border-t-solid border-subtle">
     <label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Roni') }}</label>
-    <textarea id="roni-command" rows="3" autocomplete="off" class="d-block w-p100 border-2 border-solid border-subtle rounded-lg bg-white text-main px-md py-sm {{ focus }}" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
-    <button id="roni-command-send" type="submit" disabled class="px-md py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}</button>
+    <textarea id="roni-command" rows="2" required enterkeyhint="send" autocomplete="off" class="d-block w-p100 border-2 border-solid border-subtle rounded-lg bg-white text-main px-md py-sm {{ focus }}" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
+    <button id="roni-command-send" type="submit" disabled class="roni-send roni-touch w-p100 d-flex ai-center jc-center gap-sm px-md py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}{{ icon('arrow') }}</button>
    </form>
   </div>
  </aside>

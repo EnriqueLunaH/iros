@@ -180,8 +180,6 @@ def setup_message(config, sales_periods):
                 'theme': {'type': 'STRING', 'enum': list(THEME_CHOICES)},
             }},
         }]}],
-        'inputAudioTranscription': {},
-        'outputAudioTranscription': {},
         'generationConfig': {'responseModalities': ['AUDIO'], 'speechConfig': {
             'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': 'Kore'}}}},
     }}

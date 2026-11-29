@@ -25,10 +25,13 @@
 #business-content {grid-area:content;container-type:inline-size;}
 .roni-sidebar {
  grid-area:content;z-index:1;justify-self:end;inline-size:min(100%,26rem);
- box-sizing:border-box;display:none;grid-template-rows:minmax(0,1fr) auto;
+ box-sizing:border-box;display:none;grid-template-rows:auto minmax(0,1fr) auto;
 }
 .roni-sidebar.is-open {display:grid;}
 #roni-panel-open[aria-expanded='true'] {background-color:var(--iros-hover);}
+@media(max-width:30rem), (width < 64rem) and (max-height:34rem) {
+ .roni-sidebar {grid-area:1 / 1 / -1 / -1;inline-size:100%;border-inline-start:0;}
+}
 @media(min-width:64rem) {
  .business-workspace {
   grid-template:"topbar topbar" auto "content roni" minmax(0,1fr) / minmax(0,1fr) clamp(18rem,23vw,23rem);
@@ -39,7 +42,44 @@
  .seller-sidebar {width:264px;}
  .business-workspace {grid-template-rows:minmax(0,1fr);grid-template-areas:"content roni";}
 }
-#roni-command {box-sizing:border-box;font:inherit;resize:vertical;max-block-size:min(28dvh,10rem);}
+.roni-mark {inline-size:2.75rem;block-size:2.75rem;box-shadow:2px 2px 0 var(--iros-shadow);}
+.roni-touch {min-block-size:2.75rem;}
+.roni-header {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem;}
+#roni-panel-close {grid-area:1 / 2;inline-size:2.75rem;}
+#roni-voice-toggle,.roni-voice-status {grid-column:1 / -1;}
+#roni-voice-toggle[aria-pressed='true'] {background-color:color-mix(in srgb,var(--iros-blue) 24%,rgb(var(--iros-raised)));}
+.roni-voice-status {overflow-wrap:anywhere;}
+#roni-sidebar-status:not([hidden])::after {content:' ·';}
+.roni-sidebar-body {scroll-padding-block:.75rem;overflow-x:hidden;}
+.roni-sidebar-body:focus-visible {outline:2px solid rgb(var(--primary-base));outline-offset:-3px;}
+.roni-footer {padding-block-end:env(safe-area-inset-bottom,0px);}
+#roni-command {box-sizing:border-box;font:inherit;resize:vertical;max-block-size:min(22dvh,8rem);}
+.roni-send:not(:disabled):hover {box-shadow:2px 2px 0 var(--iros-shadow);}
+.roni-proposal {
+ display:grid;grid-template-rows:minmax(0,1fr) auto;
+ max-block-size:min(48dvh,23rem);margin:0 1rem .875rem;
+ box-shadow:4px 4px 0 var(--iros-shadow);overflow-wrap:anywhere;
+}
+.roni-proposal-body {padding:.75rem .75rem 0;overflow-y:auto;overscroll-behavior:contain;}
+.roni-proposal-actions {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:.5rem;padding:.5rem .75rem;}
+#nano-changes > div {display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:.5rem;margin-block-start:.375rem;}
+#nano-changes dd {margin:0;}
+#nano-proposal-note:empty {margin:0;}
+@media(max-height:34rem) {
+ .roni-header,#roni-command-form {padding-block:.375rem;}
+ .roni-header {grid-template-columns:minmax(0,1fr) auto auto;}
+ #roni-voice-toggle {grid-area:1 / 2;inline-size:2.75rem;justify-content:center;padding:0;}
+ #roni-panel-close {grid-column:3;}
+ #roni-voice-action,.roni-voice-status,.roni-header-description,.roni-proposal-meta {display:none;}
+ .roni-sidebar-body {padding-block:.5rem;}
+ #roni-command {max-block-size:3rem;}
+ .roni-proposal {max-block-size:clamp(6rem,calc(100dvh - 14rem),40dvh);margin-block-end:.5rem;}
+ .roni-proposal-body {padding-block-start:.375rem;}
+ .roni-proposal-actions {padding-block:.375rem;}
+ #nano-proposal-title {margin-block-start:0;font-size:1rem;line-height:1.25;}
+ #nano-proposal-product,#nano-changes {line-height:1.25;}
+ #nano-changes > div {margin-block-start:.25rem;}
+}
 .seller-content {max-width:1424px;}
 .seller-card {border-radius:28px;box-shadow:8px 8px 0 var(--iros-shadow);}
 .inventory-stat {border-radius:24px;box-shadow:6px 6px 0 var(--iros-shadow);}
@@ -115,8 +155,37 @@
 .product-edit-dialog::backdrop {background:#15151599;}
 .product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
 .charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 var(--iros-shadow);}
-.roni-chat-messages {max-block-size:16rem;overflow:auto;overscroll-behavior:contain;}
+.roni-chat-messages {
+ display:flex;flex-direction:column;gap:.75rem;
+}
+.roni-chat-bubble {
+ align-self:flex-start;box-sizing:border-box;inline-size:fit-content;max-inline-size:94%;
+ padding:.625rem .75rem;border:1px solid rgb(var(--border-subtle) / .5);
+ border-radius:.85rem .85rem .85rem .25rem;
+ background:rgb(var(--iros-raised));
+ overflow-wrap:anywhere;
+}
+.roni-chat-bubble[data-role='user'] {
+ align-self:flex-end;border-radius:.85rem .85rem .25rem .85rem;
+ background:color-mix(in srgb,var(--iros-lime) 30%,rgb(var(--bg-base)));
+}
+.roni-chat-bubble > strong {display:block;margin-block-end:.125rem;font-size:.8125rem;}
+.roni-chat-bubble > strong small {font-weight:400;color:rgb(var(--text-muted));}
 .roni-chat-message {white-space:pre-wrap;overflow-wrap:anywhere;}
+.roni-chat-bubble:has(.roni-chat-products) {inline-size:100%;max-inline-size:100%;}
+.roni-chat-products {display:grid;gap:.5rem;white-space:normal;}
+.roni-chat-product {
+ padding:.5rem .625rem;border:1px solid rgb(var(--border-subtle) / .35);
+ border-radius:.5rem;background:color-mix(in srgb,var(--iros-blue) 12%,rgb(var(--bg-base)));
+}
+.roni-chat-product h3 {margin:0;font-size:1rem;}
+.roni-chat-product dl {margin:.35rem 0 0;font-size:.875rem;}
+.roni-chat-product dl > div {
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.375rem;
+ padding-block:.25rem;border-block-start:1px solid rgb(var(--border-subtle) / .12);
+}
+.roni-chat-product dt {color:rgb(var(--text-muted));}
+.roni-chat-product dd {margin:0;font-weight:600;}
 .roni-chat-dots {display:flex;gap:.25rem;margin-block:.35rem;}
 .roni-chat-dots span {
  inline-size:.4rem;block-size:.4rem;border-radius:50%;background:currentColor;

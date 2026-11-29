@@ -9,37 +9,52 @@ import { InferenceSource } from '@firebase/ai';
 const browserMessages = JSON.parse(readFileSync('translations/en.json', 'utf8')).browser;
 const i18n = readFileSync('static/js/i18n.mjs', 'utf8').replace(/^export /gm, '');
 
-async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', 'local']]), settings = false, offline = true, availability = () => 'available', prepare = async () => {}, language = 'es' } = {}) {
-  const ids=['nano-source','nano-result','roni-command-send','nano-proposal-label','nano-proposal-request','nano-proposal-title','nano-proposal-fields','nano-proposal-note'];
-  if (settings) ids.push('nano-prepare', 'nano-mode', 'nano-status');
+async function fixture(interpret, { settings = false, offline = true, availability = () => 'available', download = async () => ({ destroy() {} }), language = 'es' } = {}) {
+  const ids=['roni-command-send'];
+  if (settings) ids.push('nano-status');
   const {document,window}=parseHTML(`<html lang="${language}"><body>${ids.map(id=>`<div id="${id}"></div>`).join('')}
+    ${settings ? '<button id="nano-prepare" hidden disabled>Download Nano</button>' : ''}
+    <div data-network-status="checking"></div>
     <script id="iros-translations" type="application/json">${JSON.stringify(language === 'en' ? browserMessages : {})}</script></body></html>`);
-  window.localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
-  window.isSecureContext=true;window.LanguageModel={availability:async()=> availability()};
-  let reviews=[], errors=[];
+  window.isSecureContext = true;
+  window.LanguageModel = { availability: async () => availability(), create: download };
+  const reviews = [], reads = [];
   const navigator = { onLine: !offline };
   const context=vm.createContext({document,window,navigator,deviceOptions,InferenceSource,Intl,CustomEvent:window.CustomEvent,
     getFirebaseContext:async()=>({ai:{},config:{textModel:'test'}}),
-    hybridInterpreter:()=>({interpret,prepare}),
-    catalog:{busy:false,clear(){},review:value=>reviews.push(value)},showFeedback:error=>errors.push(error)});
+    hybridInterpreter:(_, __, { online }) => ({ interpret: (...args) => interpret(...args, online()) }),
+    catalog:{busy:false,review(proposal, options) {
+        reviews.push({ proposal, options });
+        return { message: 'Revisa y confirma para guardar.' };
+      },
+      readLocal(value) {
+        reads.push(value);
+        return { text: 'Encontré un producto.', catalog: { cached: false, products: [{ name: 'Café' }] } };
+      }}});
   Object.assign(context, vm.runInContext(`(() => { ${i18n}\nreturn { locale, t }; })()`, context));
   const code=readFileSync('static/js/roni-nano.js','utf8').replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,'');
-  vm.runInContext(code,context);const nano=vm.runInContext('initNano({catalog,showFeedback})',context);
+  vm.runInContext(code,context);const nano=vm.runInContext('initNano({catalog})',context);
   await new Promise(resolve=>setImmediate(resolve));
   const auth=uid=>document.dispatchEvent(new window.CustomEvent('iros:auth',{detail:{uid}}));auth('owner');
   function setOnline(online) {
     navigator.onLine = online;
     window.dispatchEvent(new window.Event(online ? 'online' : 'offline'));
   }
-  return {nano,document,auth,reviews,errors,setOnline};
+  function verifyNetwork(state) {
+    document.querySelector('[data-network-status]').dataset.networkStatus = state;
+    document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state } }));
+  }
+  return {nano,document,auth,reviews,reads,setOnline,verifyNetwork};
 }
 const result={label:'En este dispositivo',source:InferenceSource.ON_DEVICE,proposal:{action:'create',product:{name:'Café',price:45,stock:20},message:'Propuesta',missing:[]}};
-test('offline local results render a preview with SDK-derived label and no implicit save',async()=>{
+test('offline interpretations use the shared proposal review with the SDK-derived label',async()=>{
   const f=await fixture(async()=>result);
   const answer = await f.nano.interpret('Crea un café a 45 pesos con 20 unidades');
   assert.equal(answer.source, 'Gemini Nano');
-  assert.equal(f.document.querySelector('#nano-source').textContent,'En este dispositivo');
-  assert.equal(f.document.querySelector('#nano-result').hidden,false);assert.equal(f.reviews.length,1);
+  assert.equal(answer.text, 'Revisa y confirma para guardar.');
+  assert.equal(f.reviews.length,1);
+  assert.equal(f.reviews[0].proposal, result.proposal);
+  assert.equal(f.reviews[0].options.source, 'En este dispositivo');
 });
 
 test('hybrid cloud responses are attributed to cloud Gemini instead of Gemini Live', async () => {
@@ -47,9 +62,27 @@ test('hybrid cloud responses are attributed to cloud Gemini instead of Gemini Li
   assert.equal((await f.nano.interpret('Crea un café')).source, 'Gemini en la nube');
 });
 
+test('catalog reads return structured chat data without clearing the previous proposal', async () => {
+  const proposal = { action: 'read', product: { sku: 'CAFE' }, missing: [] };
+  const f = await fixture(async () => ({ ...result, proposal }));
+  const answer = await f.nano.interpret('¿Hay café?');
+  assert.equal(answer.source, 'Gemini Nano');
+  assert.equal(answer.catalog.products[0].name, 'Café');
+  assert.equal(f.reads[0], proposal);
+  assert.equal(f.reviews.length, 0);
+});
+
+test('a missing price is handled as a chat reply without asking for confirmation', async () => {
+  const proposal = { action: 'create', product: { name: 'Café', stock: 20 }, missing: ['price'] };
+  const f = await fixture(async () => ({ ...result, proposal }));
+  const answer = await f.nano.interpret('Crea un café con 20 unidades');
+  assert.match(answer.text, /precio.*siguiente mensaje/);
+  assert.equal(f.reviews.length, 0);
+});
+
 test('Nano setup is disabled while the browser is offline and restored on reconnect', async () => {
   const f = await fixture(async () => result, {
-    offline: false, storage: new Map(), settings: true, availability: () => 'downloadable',
+    offline: false, settings: true, availability: () => 'downloadable',
   });
   const prepare = f.document.querySelector('#nano-prepare');
   assert.equal(prepare.disabled, false);
@@ -84,41 +117,40 @@ test('an account change while inference is running suppresses late proposals',as
   const pending=f.nano.interpret('Crea un café a 45 pesos con 20 unidades');
   await new Promise(resolve=>setImmediate(resolve));
   f.auth('other');complete(result);await pending;
-  assert.equal(f.reviews.length,0);assert.equal(f.document.querySelector('#nano-result').hidden,true);
-  assert.equal(f.document.querySelector('#nano-source').textContent,'');
+  assert.equal(f.reviews.length,0);
 });
 
-test('changing the mode in settings takes effect on a section without setup controls', async () => {
-  const storage = new Map();
-  const settings = await fixture(async () => result, { storage, settings: true });
-  const picker = settings.document.querySelector('#nano-mode');
-  assert.equal(picker.value, 'auto');
-  picker.value = 'local';
-  picker.dispatchEvent(new settings.document.defaultView.Event('change'));
-  assert.equal(settings.nano.mode, 'local');
-
-  const calls = [];
-  const section = await fixture(async (_, mode) => { calls.push(mode); return result; }, { storage });
-  await section.nano.interpret('Crea un café');
-  assert.equal(section.nano.mode, 'local');
-  assert.deepEqual(calls, ['local']);
+test('verified internet status controls inference even while the browser is connected to the LAN', async () => {
+  const connections = [];
+  const f = await fixture(async (_, __, ___, online) => { connections.push(online); return result; }, { offline: false });
+  f.verifyNetwork('online');
+  await f.nano.interpret('Crea un café');
+  f.verifyNetwork('offline');
+  await f.nano.interpret('Crea un té');
+  f.verifyNetwork('online');
+  await f.nano.interpret('Crea un pastel');
+  assert.deepEqual(connections, [true, false, true]);
 });
 
 test('Nano setup offers a download only when needed and reports completion', async () => {
-  let available = false;
+  let destroyed = false;
   const f = await fixture(async () => result, {
     settings: true,
     offline: false,
     language: 'en',
-    availability: () => available ? 'available' : 'downloadable',
-    prepare: async () => { available = true; },
+    availability: () => 'downloadable',
+    download: async ({ monitor, expectedInputs }) => {
+      assert.deepEqual(expectedInputs, deviceOptions.expectedInputs);
+      monitor({ addEventListener() {} });
+      return { destroy() { destroyed = true; } };
+    },
   });
   const button = f.document.querySelector('#nano-prepare');
   assert.equal(button.hidden, false);
-  assert.equal(button.textContent, 'Set up Nano');
-  assert.equal(f.nano.mode, 'local');
+  assert.equal(button.textContent, 'Download Nano');
   button.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(button.hidden, true);
-  assert.equal(f.document.querySelector('#nano-status').textContent, 'Nano is ready on this device.');
+  assert.equal(destroyed, true);
+  assert.equal(f.document.querySelector('#nano-status').textContent, 'Nano is installed.');
 });

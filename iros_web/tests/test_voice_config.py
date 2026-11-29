@@ -96,13 +96,13 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertEqual(response.text.count('id="roni-voice-toggle"'), 1)
             self.assertIn('id="roni-voice-animation"', response.text)
             self.assertIn('/static/animations/bar-loader.json', response.text)
-            self.assertIn('Bar Loader de Lemon Studio', response.text)
             self.assertNotIn('class="voice-bars', response.text)
             self.assertIn('vendor/roni-voice.js', response.text)
-            self.assertIn('/business/settings#roni-settings', response.text)
             self.assertIn('id="nano-result" hidden', response.text)
-            for control in ('nano-mode', 'nano-prepare'):
-                self.assertEqual(response.text.count(f'id="{control}"'), 1)
+            self.assertEqual(response.text.count('id="nano-prepare"'), 1)
+            self.assertIn('Descargar Nano', response.text)
+            self.assertNotIn('id="nano-mode"', response.text)
+            self.assertNotIn('id="roni-dictation-prepare"', response.text)
             self.assertEqual(response.text.count('id="catalog-account-status"'), 1)
             route = response.text.split(f'data-route-path="{path}"', 1)[1].split('>', 1)[0]
             self.assertFalse(route.endswith('hidden'))

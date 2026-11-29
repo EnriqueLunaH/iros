@@ -2,8 +2,8 @@ import { t } from './i18n.mjs';
 const greeting = () => t('Saluda brevemente en español: preséntate como Roni, asistente de IROS Business. Puedes consultar mi catálogo y preparar propuestas para crear, editar o archivar productos. Los cambios requieren mi confirmación en pantalla. Pregunta en qué puedes ayudar.');
 // Owns session lifetime independently of the dashboard and Firebase transport.
 export class VoiceSession {
-  constructor({ connect, startAudio, onChange, opening = greeting }) {
-    Object.assign(this, { connectModel: connect, startAudio, onChange, opening });
+  constructor({ connect, startAudio, onChange }) {
+    Object.assign(this, { connectModel: connect, startAudio, onChange });
     this.state = 'idle';
     this.version = 0;
   }
@@ -51,7 +51,7 @@ export class VoiceSession {
       }
       this.controller = controller;
       this.update('active');
-      await session.send(this.opening() || greeting(), true);
+      await session.send(greeting(), true);
     } catch (error) { await this.fail(error, version); }
   }
 

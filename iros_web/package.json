@@ -4,7 +4,7 @@
   "scripts": {
     "build:voice": "node scripts/build-voice.mjs",
     "build:overview": "esbuild static/js/business-overview.js --bundle --format=esm --target=es2022 --minify --outfile=static/vendor/business-overview.js --legal-comments=eof",
-    "test:voice": "node --test tests/voice-session.test.mjs tests/voice-relay.test.mjs tests/voice-confirmation.test.mjs tests/voice-audio.test.mjs tests/voice-animation.test.mjs tests/roni-local-voice.test.mjs tests/business-assistant.test.mjs",
+    "test:voice": "node --test tests/voice-session.test.mjs tests/voice-relay.test.mjs tests/voice-confirmation.test.mjs tests/voice-audio.test.mjs tests/voice-animation.test.mjs tests/roni-chat.test.mjs tests/business-assistant.test.mjs",
     "test:nano": "node --test tests/product-proposal.test.mjs",
     "test:catalog": "node --test tests/catalog-domain.test.mjs",
     "test:catalog-ui": "node --test tests/catalog-dom.test.mjs",

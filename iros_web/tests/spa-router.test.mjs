@@ -107,11 +107,12 @@ test('Business navigation keeps the mounted voice controls and drafts across sec
   assert.match(document.title, /^Mi tienda/);
   assert.equal(document.querySelector('[aria-current="page"]').getAttribute('href'), '/business/my-store');
   assert.equal(page.focus.id, 'catalog-title');
-  assert.equal(page.click('/business/settings#roni-settings'), true);
-  assert.equal(page.location.hash, '#roni-settings');
-  assert.equal(page.focus.id, 'roni-settings');
+  assert.equal(page.click('/business/settings'), true);
+  assert.equal(page.location.pathname, '/business/settings');
+  assert.equal(document.querySelector('[aria-current="page"]').getAttribute('href'), '/business/settings');
   command.focus();
-  assert.equal(page.click('/business/settings#roni-settings'), true);
+  page.traverse('/business/settings#roni-settings');
+  assert.equal(page.location.hash, '#roni-settings');
   assert.equal(page.focus.id, 'roni-settings');
   page.traverse('/business/my-store');
   page.traverse('/business/settings#roni-settings');
