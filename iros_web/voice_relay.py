@@ -32,7 +32,7 @@ SYSTEM_INSTRUCTION = (
     'Antes de responder sobre ventas, ingresos, productos más o menos vendidos, pronósticos, combos o '
     'recomendaciones comerciales, usa consultar_ventas. Si se pide consejo sin periodo, consulta month. '
     'Solo incluye ventas confirmadas en PayPal Sandbox. Usa totalMXN como el importe exacto en pesos, sin conversiones. '
-    'Explica el periodo y usa la zona America/Mexico_City. El informe estructurado se muestra también en el chat. '
+    'Explica el periodo y usa la zona America/Mexico_City. El informe se abre en la sección Análisis de Business. '
     'revenueCents describe ingresos brutos en centavos, nunca margen. mostQuantity y leastQuantity solo incluyen '
     'productos vendidos; no mezcles kilos, piezas u otras unidades ni supongas que conoces costos o inventario. '
     'ABC refleja aportación a ingresos y XYZ variabilidad semanal. Si XYZ, forecast o pair son null, no inventes resultados. '

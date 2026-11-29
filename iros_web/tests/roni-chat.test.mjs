@@ -32,24 +32,6 @@ test('a written catalog reply displays product details and keeps them in the cha
   assert.match(context.snapshot(null), /PRD-CAFE/);
 });
 
-test('the shared sales report shows period totals, product evidence and a history requirement', () => {
-  const { document } = parseHTML(chatHTML);
-  const context = createRoniContext({ onChange: () => chat.render() });
-  const chat = mountChat(document, context);
-  const product = { sku: 'PAN', name: 'Pan', revenueCents: 4500, revenueShare: 1, abc: 'A', xyz: null };
-  const report = {
-    from: '2026-11-27', through: '2026-11-28', partialToday: true, bucketKind: 'day', ticketCents: 4500,
-    series: [{ key: '2026-11-28', totalCents: 4500, orders: 1 }],
-    products: [product], mostQuantity: product, leastQuantity: product, pair: null, forecast: null,
-  };
-  context.record('assistant', 'Tu informe', 'Gemini Live', undefined, report);
-  const card = document.querySelector('.roni-sales-report');
-  assert.equal(card.querySelector('h3').textContent, 'Informe de ventas');
-  assert.equal(card.querySelector('table tbody tr td:last-child').textContent, '1');
-  assert.match(card.textContent, /Revisa la disponibilidad de Pan/);
-  assert.match(card.textContent, /56 días completos/);
-});
-
 test('voice stays separate from written messages and hides when internet is unavailable', async () => {
   const ids = ['roni-voice-toggle', 'roni-voice-status', 'roni-voice-animation', 'roni-voice-fallback',
     'roni-output-status', 'roni-toast', 'command-feedback', 'roni-toast-close', 'roni-command-form',

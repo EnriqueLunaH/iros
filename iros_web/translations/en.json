@@ -1,5 +1,12 @@
 {
   "templates": {
+    "Análisis": "Analytics",
+    "Análisis de ventas": "Sales analytics",
+    "Actualizar": "Refresh",
+    "Ingresos brutos": "Gross revenue",
+    "Productos por ingresos": "Products by revenue",
+    "Pronóstico de ingresos · 7 días": "Revenue forecast · 7 days",
+    "Qué puedes probar": "What to try",
     "¿Qué me recomiendas para vender más?": "What do you recommend to increase sales?",
     "¿Cómo vinculo PayPal?": "How do I link PayPal?",
     "Periodo de compras": "Purchase period",
@@ -499,6 +506,19 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "Abrí el informe en Análisis.": "I opened the report in Analytics.",
+    "Copia guardada el {0}. Los datos podrían haber cambiado.": "Copy saved on {0}. The data may have changed.",
+    "Ventas por hora": "Hourly sales",
+    "Ventas por día": "Daily sales",
+    "Ventas por mes": "Monthly sales",
+    "Gráfica de ingresos": "Revenue chart",
+    "Todavía no hay ingresos en este periodo.": "There’s no revenue in this period yet.",
+    "Todavía no hay productos vendidos en este periodo.": "No products have sold in this period yet.",
+    "Producto": "Product",
+    "Aporte": "Share",
+    "Fecha": "Date",
+    "Ingresos estimados": "Estimated revenue",
+    "Cargando análisis…": "Loading analytics…",
     "Puedo consultar hoy, ayer, esta semana, este mes, este año, los últimos 7 o 30 días, o la última venta.": "I can check today, yesterday, this week, this month, this year, the last 7 or 30 days, or the latest sale.",
     "Este año": "This year",
     "Periodo": "Period",

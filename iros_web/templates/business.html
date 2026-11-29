@@ -4,12 +4,13 @@
 {% from '_icons.html' import icon, mark %}
 {% set light_theme_color = '#fafafa' %}
 {% set dark_theme_color = '#101010' %}
-{% set titles = {'overview':t('Resumen'), 'store':t('Mi tienda'), 'history':t('Ventas'), 'charge':t('Cobrar'), 'privacy':t('Privacidad'), 'settings':t('Ajustes')} %}
+{% set titles = {'overview':t('Resumen'), 'store':t('Mi tienda'), 'history':t('Ventas'), 'analytics':t('Análisis'), 'charge':t('Cobrar'), 'privacy':t('Privacidad'), 'settings':t('Ajustes')} %}
 {% set routes = [
   ('overview', url_for('business_overview'), 'overview'),
   ('charge', url_for('business_extra', page='charge'), 'keypad'),
   ('store', url_for('business_store'), 'box'),
   ('history', url_for('business_history'), 'receipt'),
+  ('analytics', url_for('business_extra', page='analytics'), 'chart'),
   ('privacy', url_for('business_extra', page='privacy'), 'shield'),
   ('settings', url_for('business_extra', page='settings'), 'sliders'),
 ] %}
@@ -19,6 +20,7 @@
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business-workspace.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sales-analytics.css') }}">
 <script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
 {% endblock %}
 {% block body %}
@@ -70,6 +72,7 @@
  {% include '_business_overview.html' %}
  {% elif key == 'store' %}{% include '_business_store.html' %}
  {% elif key == 'history' %}<section aria-labelledby="sales-history-title"><header class="workspace-page-heading"><h1 id="sales-history-title" tabindex="-1">{{ t('Ventas de prueba confirmadas') }}</h1><p>{{ t('MXN · Hora de Ciudad de México') }}</p></header><div id="sales-history" class="seller-card business-data-card" data-business-sales>{{ t('Cargando ventas…') }}</div></section>
+ {% elif key == 'analytics' %}{% include '_business_analytics.html' %}
  {% elif key == 'settings' %}<header class="workspace-page-heading"><h1 tabindex="-1">{{ titles[key] }}</h1></header>{% include '_business_settings.html' %}
  {% elif key == 'charge' %}{% include '_business_charge.html' %}
  {% else %}<section><header class="workspace-page-heading"><h1 tabindex="-1">{{ titles[key] }}</h1></header><p class="seller-card p-xl m-0">{{ t('Los controles de privacidad están en desarrollo.') }}</p></section>{% endif %}

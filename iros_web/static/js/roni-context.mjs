@@ -2,10 +2,10 @@
 export function createRoniContext({ onChange = () => {} } = {}) {
   const messages = [];
 
-  function record(role, value, source, catalog, salesReport) {
+  function record(role, value, source, catalog) {
     const text = typeof value === 'string' ? value.trim().slice(0, role === 'assistant' ? 2000 : 500) : '';
     if (!text) return;
-    messages.push({ role, text, ...(source && { source }), ...(catalog && { catalog }), ...(salesReport && { salesReport }) });
+    messages.push({ role, text, ...(source && { source }), ...(catalog && { catalog }) });
     if (messages.length > 12) messages.shift();
     onChange();
   }

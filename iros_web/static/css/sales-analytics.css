@@ -1,0 +1,61 @@
+#sales-analytics {color:rgb(var(--text-main));}
+#sales-analytics :is(h1,h2,.business-table tbody) {color:rgb(var(--text-main));}
+.sales-analytics-controls {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;}
+.sales-analytics-controls label {font-size:.85rem;color:rgb(var(--text-muted));}
+.sales-analytics-controls select {min-block-size:2.65rem;border-radius:.55rem;}
+#sales-analytics-status {margin-block:0 .85rem;}
+#sales-analytics-status[data-tone='cache'] {background:var(--dashboard-warning);color:var(--dashboard-warning-ink);}
+#sales-analytics-status[data-tone='error'] {color:var(--dashboard-danger-ink);}
+.sales-analytics-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--dashboard-gap);align-items:start;}
+.sales-analytics-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--dashboard-gap);margin:0;}
+.sales-analytics-kpis > div,.sales-analytics-card {padding:var(--dashboard-card-padding);}
+.sales-analytics-kpis dt {font-size:.85rem;color:rgb(var(--text-muted));}
+.sales-analytics-kpis dd {
+  margin:.25rem 0 0;font-size:clamp(1.25rem,4cqw,2rem);font-weight:800;line-height:1.15;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.sales-card-heading {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:.65rem;margin-block-end:.8rem;}
+.sales-card-heading h2 {font-size:1.05rem;margin:0;}
+.sales-analytics-card p {color:rgb(var(--text-muted));font-size:.85rem;margin:.25rem 0 0;}
+.sales-analytics-card [data-sales-selection]:not(:empty) {
+  margin:0;background:var(--dashboard-tint);color:var(--dashboard-accent-ink);border-radius:.5rem;padding:.35rem .6rem;
+  font-variant-numeric:tabular-nums;
+}
+.sales-analytics-chart {--chart-height:clamp(10rem,25cqw,16rem);display:flex;align-items:start;gap:.55rem;}
+.sales-axis {
+  display:flex;flex-direction:column;justify-content:space-between;align-items:end;block-size:var(--chart-height);
+  padding-block:.12rem;font-size:.72rem;color:rgb(var(--text-muted));line-height:1;white-space:nowrap;
+}
+.sales-chart-figure {flex:1;min-inline-size:0;}
+.sales-bars {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(2px,1cqw,8px);align-items:end;
+  block-size:var(--chart-height);
+  background:repeating-linear-gradient(to top,rgb(var(--border-subtle)) 0 1px,transparent 1px 25%);
+}
+.sales-chart-bar {
+  align-self:stretch;position:relative;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;
+}
+.sales-chart-bar::after {
+  content:'';position:absolute;inset-inline:12%;inset-block-end:0;block-size:max(2px,var(--height));
+  background:var(--dashboard-chart);border-radius:3px 3px 0 0;
+}
+.sales-chart-bar:hover::after,.sales-chart-bar[aria-pressed='true']::after {background:var(--dashboard-chart-line);}
+.sales-chart-bar:focus-visible {outline-offset:-1px;}
+.sales-chart-labels {position:relative;min-block-size:1.15rem;margin-block-start:.4rem;color:rgb(var(--text-muted));font-size:.72rem;}
+.sales-chart-labels span {position:absolute;inset-inline-start:var(--position);transform:translateX(-50%);white-space:nowrap;}
+.sales-chart-labels span:first-child {transform:none;}
+.sales-chart-labels span:last-child:not(:first-child) {transform:translateX(-100%);}
+.sales-analytics-details {margin-block-start:.85rem;border-block-start:1px solid rgb(var(--border-subtle));padding-block-start:.65rem;}
+.sales-analytics-details summary {cursor:pointer;font-size:.85rem;font-weight:600;color:var(--dashboard-accent-ink);}
+.sales-analytics-card .business-table :is(th,td):not(:first-child) {text-align:end;white-space:nowrap;}
+.sales-analytics-actions ul {margin:.25rem 0 .25rem 1.15rem;padding:0;}
+.sales-analytics-actions li + li {margin-block-start:.35rem;}
+@container (min-width: 45rem) {
+  .sales-analytics-layout {grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);}
+  .sales-analytics-kpis,.sales-analytics-trend,.sales-analytics-actions {grid-column:1 / -1;}
+}
+@container (max-width: 30rem) {
+  .sales-analytics-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .sales-analytics-kpis > :first-child {grid-column:1 / -1;}
+  .sales-chart-labels span:nth-child(even):not(:last-child) {display:none;}
+}

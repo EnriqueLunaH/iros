@@ -12,7 +12,7 @@ from itsdangerous import BadSignature, URLSafeSerializer
 from voice_relay import TokenVerifier
 
 
-BUSINESS_EXTRA_PAGES = {'charge', 'privacy', 'settings'}
+BUSINESS_EXTRA_PAGES = {'analytics', 'charge', 'privacy', 'settings'}
 COOKIE = 'iros_business_session'
 PUBLIC_ENDPOINTS = {'business_access', 'business_session', 'business_voice_config', 'voice_live'}
 

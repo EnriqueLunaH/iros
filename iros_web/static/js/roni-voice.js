@@ -16,6 +16,7 @@ import { syncBusinessSession } from './business-session.mjs';
 import { createRoniContext } from './roni-context.mjs';
 import { initRoniChat } from './roni-chat.mjs';
 import { businessIntent, changeBusinessTheme, describeSales, rememberBusinessSales, runBusinessIntent, saveBusinessName, setBusinessOwner } from './business-assistant.mjs';
+import { initBusinessAnalytics } from './business-analytics.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const voiceStatus = document.querySelector('#roni-voice-status');
@@ -76,8 +77,8 @@ const voice = new VoiceSession({
         if (voice.session !== session || voiceAccount !== user.uid) return;
         rememberBusinessSales(sales.period, sales);
         if (Number.isSafeInteger(sales.count) && Number.isSafeInteger(sales.totalCents)) {
-          context.record('assistant', describeSales(sales.period, sales), 'Gemini Live', undefined, sales.report);
-          if (sales.report) document.dispatchEvent(new CustomEvent('iros:roni-sales-report'));
+          const opened = analytics?.open({ sales });
+          context.record('assistant', opened ? t('Abrí el informe en Análisis.') : describeSales(sales.period, sales), 'Gemini Live');
         }
       },
       async onAction(name, args, session, isPending) {
@@ -173,6 +174,8 @@ document.addEventListener('iros:auth', event => {
   voiceAccount = event.detail.uid;
   syncVoiceAvailability();
 });
+const analyticsRoot = document.getElementById('sales-analytics');
+const analytics = analyticsRoot && initBusinessAnalytics(analyticsRoot);
 document.addEventListener('iros:receipt-visible', ({ detail: { total } }) => {
   if (voice.state !== 'active' || !voiceAccount || !Number.isSafeInteger(total)) return;
   void voice.send('AVISO_PAGO_IROS ' + JSON.stringify({ totalMXN: (total / 100).toFixed(2), currency: 'MXN' }));
@@ -214,7 +217,10 @@ form.addEventListener('submit', async event => {
     const answer = action ? {
       text: await runBusinessIntent(action, { ...businessActions, onReport: data => { report = data; } }), source: 'IROS',
     } : await nano.interpret(text, previous, chat.setPending);
-    if (generation === writtenGeneration && answer) context.record('assistant', answer.text, answer.source, answer.catalog, report);
+    if (generation === writtenGeneration && answer) {
+      const opened = report && analytics?.open(report);
+      context.record('assistant', opened ? t('Abrí el informe en Análisis.') : answer.text, answer.source, answer.catalog);
+    }
   } catch (error) {
     if (generation === writtenGeneration) context.record('assistant', errorText(error), 'IROS');
   } finally {

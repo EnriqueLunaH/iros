@@ -30,7 +30,8 @@ function fixture() {
       assert.equal(body, undefined);
       assert.ok(signal);
       requests.push(path);
-      return { period: 'today', timezone: 'America/Mexico_City', count: 2, totalCents: 5550, latest: {
+      return { period: path.split('=').at(-1), timezone: 'America/Mexico_City', count: 2, totalCents: 5550,
+        report: path.endsWith('latest') ? undefined : { series: [{ totalCents: 5550 }] }, latest: {
         totalCents: 4500, items: [{ name: 'Café', quantity: 1 }], paidAt: '2026-11-28T11:00:00-06:00',
       } };
     },
@@ -94,7 +95,12 @@ test('offline reads use only a labeled snapshot for the current account and peri
   f.setBusinessOwner('a');
   await f.runBusinessIntent({ kind: 'sales', period: 'today' });
   f.document.documentElement.dataset.internetState = 'offline';
-  assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'today' }), /Copia.*sin actualizar.*55\.50/);
+  let snapshot;
+  assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'today' }, { onReport: report => { snapshot = report; } }),
+    /Copia.*sin actualizar.*55\.50/);
+  assert.equal(snapshot.sales.period, 'today');
+  assert.equal(snapshot.sales.report.series[0].totalCents, 5550);
+  assert.ok(snapshot.cachedAt);
   assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'week' }), /Conéctate/);
   f.setBusinessOwner('b');
   assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'today' }), /Conéctate/);

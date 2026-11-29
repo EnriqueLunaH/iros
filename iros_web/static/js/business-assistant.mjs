@@ -78,8 +78,33 @@ export async function saveBusinessName(name, { online, saveStoreName }) {
   } catch (error) { return { status: 'error', message: error.message }; }
 }
 
-export async function runBusinessIntent(action, { onReport = () => {}, saveStoreName, online = () => navigator.onLine !== false &&
-  document.documentElement.dataset.internetState !== 'offline' } = {}) {
+const isOnline = () => navigator.onLine !== false && document.documentElement.dataset.internetState !== 'offline';
+
+export async function loadBusinessSales(period, { online = isOnline } = {}) {
+  if (!Object.hasOwn(salesPeriods, period)) return { message: t('Esa acción no está disponible.') };
+  const owner = salesOwner;
+  const cached = () => {
+    const entry = salesCache.get(period);
+    return entry && { sales: entry.sales, cachedAt: entry.savedAt };
+  };
+  if (!online()) return cached() ?? { message: t('Conéctate para consultar las ventas confirmadas de tu cuenta.') };
+  let sales;
+  try {
+    sales = await paymentRequest('/sales-insights?period=' + encodeURIComponent(period), undefined, AbortSignal.timeout(8000));
+  } catch {
+    if (owner !== salesOwner) return { message: t('La cuenta cambió.') };
+    return cached() ?? { message: t('No pude consultar tus ventas confirmadas. Comprueba la conexión e inténtalo nuevamente.') };
+  }
+  if (owner !== salesOwner) return { message: t('La cuenta cambió.') };
+  rememberBusinessSales(period, sales);
+  return { sales };
+}
+
+export function formatSalesSnapshot(cachedAt) {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(cachedAt);
+}
+
+export async function runBusinessIntent(action, { onReport = () => {}, saveStoreName, online = isOnline } = {}) {
   if (action.kind === 'paypal-help') return t('Para vincular PayPal, abre Business → Ajustes → Cobros y pulsa Vincular PayPal Business. En PayPal inicia sesión con tu cuenta Business de Sandbox. Si no tienes una, créala en PayPal Developer → Testing Tools → Sandbox Accounts. Autoriza a IROS y vuelve a Ajustes para verificar el vínculo. IROS usa las credenciales de su propia app REST. Mantén tu Client Secret y tu contraseña fuera del chat. Así podrás hacer cobros de prueba.');
   if (action.kind === 'store-name-help') return t('¿Qué nombre quieres ponerle a tu tienda?');
   if (action.kind === 'store-name') return (await saveBusinessName(action.name, { online, saveStoreName })).message;
@@ -90,27 +115,12 @@ export async function runBusinessIntent(action, { onReport = () => {}, saveStore
     const labels = { day: t('Día'), night: t('Noche'), device: t('Sistema') };
     return t('El tema ahora es {0}.', labels[action.theme]);
   }
-  if (action.kind !== 'sales' || !Object.hasOwn(salesPeriods, action.period)) return t('Esa acción no está disponible.');
-  function cachedReport() {
-    const cached = salesCache.get(action.period);
-    if (!cached) return null;
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(cached.savedAt);
-    onReport(cached.sales.report);
-    return t('Copia de la consulta del {0}, sin actualizar: {1}', date, describeSales(action.period, cached.sales));
-  }
-  if (!online()) return cachedReport() ?? t('Conéctate para consultar las ventas confirmadas de tu cuenta.');
-  const owner = salesOwner;
-  let sales;
-  try {
-    sales = await paymentRequest('/sales-insights?period=' + encodeURIComponent(action.period), undefined, AbortSignal.timeout(8000));
-  } catch {
-    if (owner !== salesOwner) return t('La cuenta cambió.');
-    return cachedReport() ?? t('No pude consultar tus ventas confirmadas. Comprueba la conexión e inténtalo nuevamente.');
-  }
-  if (owner !== salesOwner) return t('La cuenta cambió.');
-  rememberBusinessSales(action.period, sales);
-  onReport(sales.report);
-  return describeSales(action.period, sales);
+  if (action.kind !== 'sales') return t('Esa acción no está disponible.');
+  const result = await loadBusinessSales(action.period, { online });
+  if (!result.sales) return result.message;
+  if (result.sales.report) onReport(result);
+  const summary = describeSales(action.period, result.sales);
+  return result.cachedAt ? t('Copia de la consulta del {0}, sin actualizar: {1}', formatSalesSnapshot(result.cachedAt), summary) : summary;
 }
 
 export function describeSales(period, sales) {

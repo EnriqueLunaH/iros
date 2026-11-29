@@ -1,0 +1,48 @@
+<section id="sales-analytics" aria-labelledby="sales-analytics-title">
+  <header class="workspace-page-heading">
+    <div>
+      <h1 id="sales-analytics-title" tabindex="-1">{{ t('Análisis de ventas') }}</h1>
+      <p>{{ t('Ventas de prueba confirmadas · MXN · Hora de Ciudad de México') }}</p>
+    </div>
+    <div class="sales-analytics-controls">
+      <label for="sales-analytics-period">{{ t('Periodo') }}</label>
+      <select id="sales-analytics-period" class="theme-select {{ focus }}">
+        {% for key, label in [('today', 'Hoy'), ('yesterday', 'Ayer'), ('week', 'Esta semana'), ('month', 'Este mes'), ('year', 'Este año'), ('last7', 'Últimos 7 días'), ('last30', 'Últimos 30 días')] %}
+        <option value="{{ key }}"{% if key == 'month' %} selected{% endif %}>{{ t(label) }}</option>
+        {% endfor %}
+      </select>
+      <button id="sales-analytics-refresh" type="button" class="workspace-secondary {{ focus }}">{{ t('Actualizar') }}</button>
+    </div>
+  </header>
+  <p id="sales-analytics-status" role="status" class="business-table-status" hidden></p>
+  <div id="sales-analytics-report" class="sales-analytics-layout" hidden>
+    <dl class="sales-analytics-kpis">
+      <div class="seller-card"><dt>{{ t('Ingresos brutos') }}</dt><dd data-sales-total></dd></div>
+      <div class="seller-card"><dt>{{ t('Ventas confirmadas') }}</dt><dd data-sales-count></dd></div>
+      <div class="seller-card"><dt>{{ t('Ticket promedio') }}</dt><dd data-sales-ticket></dd></div>
+    </dl>
+    <section class="seller-card sales-analytics-card sales-analytics-trend" aria-labelledby="sales-trend-title">
+      <header class="sales-card-heading">
+        <div><h2 id="sales-trend-title" data-sales-trend-title></h2><p data-sales-range></p></div>
+        <p data-sales-selection></p>
+      </header>
+      <div data-sales-chart class="sales-analytics-chart"></div>
+      <details class="sales-analytics-details">
+        <summary>{{ t('Ver datos de la gráfica') }}</summary>
+        <div data-sales-series class="business-table-scroll"></div>
+      </details>
+    </section>
+    <section class="seller-card sales-analytics-card" aria-labelledby="sales-products-title">
+      <header class="sales-card-heading"><h2 id="sales-products-title">{{ t('Productos por ingresos') }}</h2><span class="workspace-badge">ABC‑XYZ</span></header>
+      <div data-sales-products></div>
+    </section>
+    <section class="seller-card sales-analytics-card" aria-labelledby="sales-forecast-title">
+      <header class="sales-card-heading"><h2 id="sales-forecast-title">{{ t('Pronóstico de ingresos · 7 días') }}</h2></header>
+      <div data-sales-forecast></div>
+    </section>
+    <section class="seller-card sales-analytics-card sales-analytics-actions" aria-labelledby="sales-actions-title" hidden>
+      <header class="sales-card-heading"><h2 id="sales-actions-title">{{ t('Qué puedes probar') }}</h2></header>
+      <ul data-sales-actions></ul>
+    </section>
+  </div>
+</section>

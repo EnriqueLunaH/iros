@@ -15,7 +15,7 @@ from business_auth import COOKIE
 
 PROJECT = 'demo-business'
 ORIGIN = 'https://iros.example'
-DASHBOARD = ('/business', '/business/my-store', '/business/history',
+DASHBOARD = ('/business', '/business/my-store', '/business/history', '/business/analytics',
              '/business/charge', '/business/privacy', '/business/settings')
 
 
