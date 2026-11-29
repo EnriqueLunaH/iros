@@ -3,7 +3,10 @@ import { getAuth, onAuthStateChanged, onIdTokenChanged, GoogleAuthProvider, sign
 import { getFirebaseContext } from './firebase-client.js';
 import { googleSignInError } from './google-sign-in-error.mjs';
 import { syncBusinessSession } from './business-session.mjs';
-import { paymentRequest, paymentMoney, renderPaymentHistory } from './payment-client.js';
+import { paymentRequest, paymentMoney } from './payment-client.js';
+import { renderPaymentTable } from './payment-history.mjs';
+import { createPurchaseOverview } from './personal-overview.mjs';
+import { updateSidebarSession } from './sidebar-session.mjs';
 import { createRoniToast } from './roni-toast.js';
 import { initSignInVideo } from './signin-video.mjs';
 
@@ -24,9 +27,9 @@ let auth, account = null, timer, lastPaid = false, refreshing = false;
 let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
 let checkoutInFlight = false, orderAction;
-let historySnapshot;
+let historySnapshot, historyData;
 const loginButton = $('#buyer-login');
-const logoutButton = $('#buyer-logout');
+const logoutButtons = document.querySelectorAll('#buyer-logout, [data-personal-logout]');
 const payButton = $('#payment-pay');
 const checkoutStatus = $('#payment-checkout-status');
 const status = $('#payment-status');
@@ -35,7 +38,10 @@ const orderCodeInput = $('#order-code');
 const orderCodeSubmit = $('#order-code-submit');
 const orderCodeStatus = $('#order-code-status');
 const purchaseHistory = $('#purchase-history');
-const historyStatuses = document.querySelectorAll('#purchase-history-status, #purchase-overview-status');
+const recentPurchases = $('#purchase-recent');
+const historyStatus = $('#purchase-history-status');
+const overview = $('[data-route-section="overview"]');
+const updateOverview = overview && createPurchaseOverview(overview);
 const historyBadge = $('#personal-history-badge');
 const signInPrompt = orderId ? t('Accede a tu cuenta Personal para revisar y pagar la orden.')
   : t('Accede a tu perfil Personal para consultar tus compras y pagar con código.');
@@ -74,8 +80,17 @@ async function refreshOrder(version) {
     $('#payment-summary').hidden = false;
     $('#payment-items').replaceChildren();
     for (const line of order.items) {
-      const item = document.createElement('li'); item.className = 'py-md border-b-1 border-b-solid border-subtle';
-      item.textContent = `${line.quantity} × ${line.name} · ${t('{0} c/u', paymentMoney(line.unitAmount))} · ${paymentMoney(line.unitAmount * line.quantity)}`;
+      const item = document.createElement('li');
+      item.className = 'charge-line';
+      const description = document.createElement('div');
+      description.textContent = `${line.quantity} × ${line.name}`;
+      const unit = document.createElement('small');
+      unit.textContent = t('{0} c/u', paymentMoney(line.unitAmount));
+      description.append(unit);
+      const total = document.createElement('strong');
+      total.dataset.lineTotal = '';
+      total.textContent = paymentMoney(line.unitAmount * line.quantity);
+      item.append(description, total);
       $('#payment-items').append(item);
     }
     $('#payment-total').textContent = paymentMoney(order.total);
@@ -89,7 +104,8 @@ async function refreshOrder(version) {
     payButton.textContent = paid ? t('Pago confirmado') : pending ? t('Verificar pago en PayPal') :
       readyToConfirm ? t('Confirmar pago en IROS') : awaitingApproval ? t('Continuar en PayPal') : t('Pagar con PayPal');
     payButton.hidden = paid;
-    $('#personal-page-title').textContent = paid ? t('Pago confirmado') : t('Revisa tu compra');
+    $('#personal-page-title').textContent = $('[data-workspace-title]').textContent =
+      paid ? t('Pago confirmado') : t('Revisa tu compra');
     $('#payment-total-label').textContent = paid ? t('Total pagado (MXN)') : t('Total a pagar (MXN)');
     $('#payment-success').hidden = !paid;
     $('#payment-method-note').hidden = paid;
@@ -123,30 +139,29 @@ async function refreshOrder(version) {
 
 async function refreshHistory(version) {
   try {
-    const { orders } = await requestWithTimeout('/history/purchases');
+    const result = await requestWithTimeout('/history/purchases');
     if (version !== sessionVersion) return;
-    for (const status of historyStatuses) if (status.textContent) status.textContent = '';
-    const snapshot = JSON.stringify(orders);
-    if (snapshot === historySnapshot) return;
-    if (purchaseHistory) {
-      renderPaymentHistory(purchaseHistory, orders);
+    const snapshot = JSON.stringify(result);
+    const hadError = !!historyStatus.textContent;
+    if (hadError) historyStatus.textContent = '';
+    if (snapshot === historySnapshot && !hadError) return;
+    const { orders, summary } = result;
+    updateOverview(summary, orders[0]);
+    if (snapshot !== historySnapshot) {
+      renderPaymentTable(recentPurchases, orders.slice(0, 5), '', true);
+      renderPaymentTable(purchaseHistory, orders);
       historyBadge.textContent = `${orders.length.toLocaleString(locale)} ${orders.length === 1 ? t('pago') : t('pagos')}`;
       historyBadge.hidden = false;
     }
-    if ($('#personal-purchase-count')) {
-      $('#personal-purchase-count').textContent = orders.length.toLocaleString(locale);
-      $('#personal-purchase-total').textContent = paymentMoney(orders.reduce((total, order) => total + order.total, 0));
-      const latest = orders[0];
-      $('#personal-last-purchase').textContent = latest ? new Date(latest.paid * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : t('Aún no tienes compras');
-      $('#personal-last-detail').textContent = latest ? `${latest.items.length} ${latest.items.length === 1 ? t('producto') : t('productos')} · ${paymentMoney(latest.total)}` : t('Usa un código para comenzar');
-    }
+    historyData = result;
     historySnapshot = snapshot;
   } catch (exception) {
-    if (version !== sessionVersion) return;
-    for (const status of historyStatuses) if (status.textContent !== exception.message) status.textContent = exception.message;
-    if (historySnapshot === undefined) {
-      if (purchaseHistory) purchaseHistory.replaceChildren();
-      $('#personal-last-purchase').textContent = t('Historial no disponible');
+    if (version !== sessionVersion || historyStatus.textContent === exception.message) return;
+    historyStatus.textContent = exception.message;
+    updateOverview(historyData?.summary, historyData?.orders[0], exception.message);
+    if (!historyData) {
+      recentPurchases.replaceChildren();
+      purchaseHistory.replaceChildren();
     }
   }
 }
@@ -173,6 +188,7 @@ function syncSectionRequests() {
 }
 document.addEventListener('iros:route', event => {
   section = event.detail.section;
+  $('[data-workspace-title]').textContent = $('[data-route-section]:not([hidden])').dataset.routeLabel;
   const settings = section === 'settings';
   $('#personal-signin-title').textContent = settings ? t('Ajustes') : t('Inicia sesión');
   $('#personal-signin-settings').hidden = !settings;
@@ -195,14 +211,17 @@ loginButton.addEventListener('click', async () => {
     loginButton.disabled = !!account;
   }
 });
-logoutButton?.addEventListener('click', async () => {
-  if (!account || logoutButton.disabled) return;
-  logoutButton.disabled = true;
+async function logout(event) {
+  if (!account || event.currentTarget.disabled) return;
+  for (const button of logoutButtons) button.disabled = true;
   focusSignIn = true;
   try { await signOut(auth); }
   catch (exception) { focusSignIn = false; toast(exception.message); }
-  finally { logoutButton.disabled = false; }
-});
+  finally { for (const button of logoutButtons) button.disabled = false; }
+}
+for (const button of logoutButtons) button.addEventListener('click', logout);
+$('#overview-sales-retry')?.addEventListener('click', refresh);
+
 async function submitOrder(action, paypalOrder) {
   if (!account || !action || checkoutInFlight) return;
   const version = sessionVersion;
@@ -282,31 +301,26 @@ getFirebaseContext().then(({ app }) => {
     sessionVersion++;
     clearInterval(timer); account = user?.uid || null; lastPaid = false;
     refreshing = false;
-    historySnapshot = undefined;
+    historyData = historySnapshot = undefined;
     checkoutInFlight = false;
     orderAction = undefined;
     updatePaymentControls();
+    updateSidebarSession(document, user);
+    if (purchaseHistory) $('#personal-account-email').textContent = $('#sidebar-account-email').textContent;
     if (orderId) {
       checkoutStatus.textContent = paypalCancelled ? t('Cancelaste el pago en PayPal. Puedes volver a intentarlo.') : '';
-      $('#personal-page-title').textContent = t('Revisa tu compra');
+      $('#personal-page-title').textContent = $('[data-workspace-title]').textContent = t('Revisa tu compra');
       orderStatus.textContent = t('Cargando la orden…');
       $('#payment-summary').hidden = true;
       $('#payment-items').replaceChildren();
       $('#payment-total').textContent = '';
     }
     if (purchaseHistory) {
-      purchaseHistory.textContent = t('Cargando tus compras…');
+      purchaseHistory.textContent = recentPurchases.textContent = t('Cargando tus compras…');
       historyBadge.hidden = true;
-      historyBadge.textContent = '';
+      historyBadge.textContent = historyStatus.textContent = '';
+      updateOverview();
     }
-    if ($('#personal-user-name')) {
-      $('#personal-user-name').textContent = user?.displayName?.trim().split(/\s+/)[0] || t('bienvenido');
-      $('#personal-purchase-count').textContent = '—';
-      $('#personal-purchase-total').textContent = '—';
-      $('#personal-last-purchase').textContent = t('Cargando…');
-      $('#personal-last-detail').textContent = '';
-    }
-    for (const status of historyStatuses) status.textContent = '';
     if (orderCodeInput) {
       orderCodeInput.value = '';
       orderCodeStatus.textContent = '';

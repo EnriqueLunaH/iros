@@ -12,7 +12,7 @@ import { language, locale, t } from '../static/js/i18n.mjs';
 const orderId = 'a'.repeat(32);
 const orderPath = '/orders/' + orderId;
 const origin = 'https://iros.example';
-const order = { items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', canPay: true };
+const order = { id: orderId, items: [{ name: 'Café', quantity: 2, unitAmount: 4500 }], total: 9000, status: 'open', canPay: true };
 const python = process.env.IROS_TEST_PYTHON || (process.platform === 'win32' ? resolve('.venv/Scripts/python.exe') : 'python3');
 const html = JSON.parse(execFileSync(python, ['-X', 'utf8', '-c', `
 import json
@@ -23,7 +23,7 @@ with app.test_request_context():
     print(json.dumps({section: render_template('personal.html', section=section, order_id='${orderId}' if section == 'order' else '')
                       for section in ('overview', 'pay', 'purchases', 'order')}))
 `], { encoding: 'utf8' }));
-const source = ['signin-video.mjs', 'payments-personal.js'].map(file =>
+const source = ['signin-video.mjs', 'sidebar-session.mjs', 'payment-history.mjs', 'personal-overview.mjs', 'payments-personal.js'].map(file =>
   readFileSync(`static/js/${file}`, 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export function', 'function')
 ).join('\n');
 
@@ -38,7 +38,11 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
   if (welcomeVideo) welcomeVideo.pause = () => {};
   vm.runInNewContext(source, {
     window, document, AbortController, URLSearchParams, language, locale, t, paymentRequest,
-    paymentMoney: cents => `$${cents / 100}`, renderPaymentHistory() {}, createRoniToast: () => () => {},
+    paymentMoney: cents => `$${cents / 100}`, amount: cents => `$${cents / 100}`, createRoniToast: () => () => {},
+    ResizeObserver: class { observe() {} }, drawOverviewChart() {}, renderOverviewRows() {},
+    date: key => new Date(key + 'T00:00:00Z'), countFormat: new Intl.NumberFormat(locale),
+    dateFormat: new Intl.DateTimeFormat(locale, { timeZone: 'UTC' }), percent: new Intl.NumberFormat(locale, { style: 'percent' }),
+    timeLabel: String,
     getFirebaseContext: async () => ({}), getAuth: () => ({}), onAuthStateChanged: (_, callback) => { signIn = callback; },
     onIdTokenChanged() {},
     GoogleAuthProvider: class {}, googleSignInError, signInWithPopup,
@@ -70,6 +74,29 @@ test('Personal explains when Firebase rejects the host or the Google window clos
   await settle();
   assert.match(get('payment-status').textContent, /La ventana de Google se cerró/);
   assert.equal(login.disabled, false);
+});
+
+test('Personal selects purchase periods and clears dashboard and table data on sign-out', async () => {
+  const today = { key: 9, orders: 2, total: 12000, largest: 9000 };
+  const week = { ...today, key: '2026-11-29', orders: 3, total: 18500 };
+  const result = {
+    orders: [{ ...order, paid: 1795964400 }],
+    summary: { date: week.key, periods: { today: [today], week: [week] }, comparison: { today: 10000, week: 0 } },
+  };
+  const { get, signIn } = await personalPage(async () => result, { section: 'overview' });
+  assert.equal(get('personal-purchase-total').textContent, '$120');
+  assert.equal(get('personal-purchase-count').textContent, '2');
+  assert.equal(get('personal-purchase-average').textContent, '$60');
+  assert.equal(get('personal-purchase-maximum').textContent, '$90');
+  assert.match(get('purchase-recent').textContent, /2 × Café/);
+  const period = get('personal-dashboard').querySelector('[data-overview-period="week"]');
+  period.click();
+  assert.equal(period.getAttribute('aria-pressed'), 'true');
+  assert.equal(get('personal-purchase-total').textContent, '$185');
+  assert.equal(get('personal-purchase-count').textContent, '3');
+  await signIn(null);
+  assert.equal(get('personal-purchase-total').textContent, '—');
+  assert.doesNotMatch(get('purchase-history').textContent, /Café/);
 });
 
 test('a five-digit code opens the order for review without starting checkout', async () => {
@@ -172,7 +199,7 @@ test('a direct purchase-history visit waits for Firebase and clears data when th
   const requests = [];
   const buyer = await personalPage(async path => {
     requests.push(path);
-    return { orders: [order] };
+    return { orders: [{ ...order, paid: 1795964400 }] };
   }, { section: 'purchases', signedIn: false });
   assert.equal(buyer.get('personal-dashboard').hidden, true);
   assert.equal(buyer.get('buyer-login').disabled, false);

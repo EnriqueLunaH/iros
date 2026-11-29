@@ -1,13 +1,20 @@
-<header class="personal-page-header">
-  <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Pagar un pedido') }}</h1>
-  <p class="mt-md mb-0 text-muted">{{ t('Ingresa el código que te dio la tienda para abrir tu pedido.') }}</p>
+<header class="workspace-page-heading">
+  <div>
+    <h1 tabindex="-1">{{ t('Pagar un pedido') }}</h1>
+    <p>{{ t('Ingresa el código que te dio la tienda para abrir tu pedido.') }}</p>
+  </div>
 </header>
-<section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="order-code-title">
-  <h2 id="order-code-title" class="fs-2xl m-0 mb-md">{{ t('Pagar con código') }}</h2>
-  <form id="order-code-form" class="d-grid gap-md">
+<section class="seller-card charge-stage charge-review" aria-labelledby="order-code-title">
+  <header class="charge-review-heading">
+    <h2 id="order-code-title">{{ t('Pagar con código') }}</h2>
+    <span class="workspace-badge" data-tone="warning">{{ t('Modo de prueba') }}</span>
+  </header>
+  <form id="order-code-form" class="d-grid gap-sm">
     <label for="order-code" class="fw-600">{{ t('Código de cinco dígitos') }}</label>
-    <input id="order-code" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}" maxlength="5" required aria-describedby="order-code-status" class="personal-action business-mono min-w-0 w-p100 px-md py-sm rounded-lg border-2 border-solid border-subtle {{ focus }}">
-    <div><button id="order-code-submit" type="submit" class="personal-action px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Revisar pedido') }}</button></div>
+    <input id="order-code" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}" maxlength="5" required aria-describedby="order-code-status" class="personal-code-input {{ focus }}">
+    <p id="order-code-status" class="charge-status" role="status"></p>
+    <div class="charge-actions">
+      <button id="order-code-submit" type="submit" class="workspace-primary {{ focus }}">{{ t('Revisar pedido') }} {{ icon('arrow') }}</button>
+    </div>
   </form>
-  <p id="order-code-status" class="personal-feedback text-main m-0" role="status"></p>
 </section>

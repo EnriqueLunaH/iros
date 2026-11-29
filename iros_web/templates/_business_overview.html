@@ -101,19 +101,4 @@
   </div>
 </div>
 
-<template id="business-sales-template">
-  <div class="business-table-scroll" tabindex="0" role="region" aria-label="{{ t('Pagos confirmados') }}">
-    <table class="business-table">
-      <thead><tr><th scope="col">{{ t('Orden') }}</th><th scope="col">{{ t('Fecha') }}</th><th scope="col">{{ t('Estado') }}</th><th scope="col">{{ t('Importe') }}</th></tr></thead>
-      <tbody></tbody>
-    </table>
-  </div>
-</template>
-<template id="business-sale-row-template">
-  <tr>
-    <th scope="row"><span data-sale-name></span><small data-sale-detail></small></th>
-    <td><time data-sale-date></time></td>
-    <td><span class="workspace-badge" data-tone="success">{{ t('Confirmado') }}</span></td>
-    <td data-sale-total></td>
-  </tr>
-</template>
+{% include '_payment_history_table.html' %}

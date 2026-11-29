@@ -1,33 +1,78 @@
-<header class="personal-panel personal-welcome seller-card reference-border border-solid border-subtle d-flex fwx-wrap ai-center jc-between gap-xl">
-  <div class="min-w-0">
-    <p class="business-mono m-0 mb-sm fs-sm">{{ t('TU ESPACIO PERSONAL') }}</p>
-    <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Hola,') }} <span id="personal-user-name">bienvenido</span></h1>
-    <p class="mt-md mb-0 text-muted">{{ t('Consulta tus compras y paga con el código de tu tienda.') }}</p>
+<header class="workspace-page-heading">
+  <div>
+    <h1 tabindex="-1">{{ t('Resumen de compras') }}</h1>
+    <p>{{ t('Pagos de prueba confirmados · MXN · Hora de Ciudad de México') }}</p>
   </div>
-  <a href="{{ url_for('personal_section', section='pay') }}" class="personal-action store-action d-inline-flex ai-center gap-sm px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 decoration-none {{ focus }}">{{ icon('keypad') }}{{ t('Pagar un pedido') }}</a>
+  <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-primary {{ focus }}">{{ icon('keypad') }}{{ t('Pagar un pedido') }}</a>
 </header>
 
-<section class="personal-section-space" aria-labelledby="personal-summary-title">
-  <header class="d-flex fwx-wrap ai-center jc-between gap-sm mb-lg">
-    <h2 id="personal-summary-title" class="m-0 fs-2xl fw-800">{{ t('Resumen de compras') }}</h2>
-    <a href="{{ url_for('personal_section', section='purchases') }}" class="personal-action d-inline-flex ai-center gap-sm px-md rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 decoration-none {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
-  </header>
-  <p id="purchase-overview-status" class="text-main" role="status"></p>
-  <div class="personal-metrics">
-    <article class="inventory-stat personal-stat reference-border border-solid border-subtle">
-      <h3 class="business-mono m-0 fs-sm fw-600">{{ t('Compras') }}</h3>
-      <p id="personal-purchase-count" class="personal-metric-value m-0 mt-sm fw-800 lh-1 fv-tabular-nums">—</p>
-      <p class="m-0 mt-sm fs-sm">{{ t('Pagos confirmados') }}</p>
-    </article>
-    <article class="inventory-stat personal-stat reference-border border-solid border-subtle">
-      <h3 class="business-mono m-0 fs-sm fw-600">{{ t('Gasto total') }}</h3>
-      <p id="personal-purchase-total" class="personal-metric-value m-0 mt-sm fw-800 lh-1 fv-tabular-nums">—</p>
-      <p class="m-0 mt-sm fs-sm">{{ t('En el historial de prueba · MXN') }}</p>
-    </article>
-    <article class="inventory-stat personal-stat reference-border border-solid border-subtle">
-      <h3 class="business-mono m-0 fs-sm fw-600">{{ t('Última compra') }}</h3>
-      <p id="personal-last-purchase" class="personal-last-date m-0 mt-sm fw-800 lh-1-25">{{ t('Cargando…') }}</p>
-      <p id="personal-last-detail" class="m-0 mt-sm fs-sm"></p>
-    </article>
+<div class="business-dashboard">
+  <section class="seller-card overview-sales" aria-labelledby="chart-title">
+    <header class="dashboard-card-heading">
+      <h2 id="chart-title">{{ icon('card') }}{{ t('Gasto en compras') }}</h2>
+      <div class="overview-periods" role="group" aria-label="{{ t('Periodo de compras') }}">
+        {% for key, label, short in [('today', t('Hoy'), t('Hoy')), ('week', t('Últimos 7 días'), t('7 días')), ('month', t('Últimos 30 días'), t('30 días'))] %}
+        <button type="button" data-overview-period="{{ key }}" aria-label="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" class="overview-period-button {{ focus }}">{{ short }}</button>
+        {% endfor %}
+      </div>
+    </header>
+    <div class="overview-sales-body">
+      <div class="overview-revenue">
+        <p id="personal-purchase-total" class="overview-sales-value">—</p>
+        <p id="overview-sales-comparison" class="overview-comparison" hidden></p>
+        <p id="overview-date-range" class="overview-range"></p>
+      </div>
+      <div class="overview-plot">
+        <p id="overview-chart-unit" class="overview-chart-unit">{{ t('Gasto por hora · MXN') }}</p>
+        <div id="overview-chart" class="overview-chart" hidden aria-hidden="true"></div>
+        <div id="overview-chart-status" class="overview-chart-status" role="status">{{ t('Cargando tus compras…') }}</div>
+        <button id="overview-sales-retry" type="button" hidden class="workspace-secondary {{ focus }}">{{ t('Volver a intentar') }}</button>
+      </div>
+    </div>
+    <footer class="overview-sales-footer">
+      <p id="overview-sales-peak" hidden></p>
+      <details id="overview-chart-details" hidden>
+        <summary class="{{ focus }}">{{ t('Ver datos de la gráfica') }}</summary>
+        <div class="overview-chart-table-wrap" tabindex="0" role="region" aria-label="{{ t('Datos de compras por periodo') }}">
+          <table class="overview-chart-table business-table">
+            <thead><tr><th scope="col">{{ t('Periodo') }}</th><th scope="col">{{ t('Gasto en MXN') }}</th><th scope="col">{{ t('Compras') }}</th></tr></thead>
+            <tbody id="overview-chart-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </footer>
+  </section>
+
+  <dl class="overview-kpis">
+    {% for label, id, description, symbol, tone in [
+      ('Compras pagadas', 'personal-purchase-count', 'En el periodo', 'receipt', 'accent'),
+      ('Ticket promedio', 'personal-purchase-average', 'Por compra pagada', 'card', 'blue'),
+      ('Compra de mayor importe', 'personal-purchase-maximum', 'En el periodo', 'bag', 'green'),
+      ('Última compra', 'personal-last-purchase', 'En todo el historial', 'history', 'amber')
+    ] %}
+    <div class="seller-card overview-kpi" data-kpi-tone="{{ tone }}">
+      <dt><span class="overview-kpi-icon">{{ icon(symbol) }}</span><span>{{ t(label) }}</span></dt>
+      <dd id="{{ id }}" class="overview-kpi-value">—</dd>
+      <dd class="overview-kpi-note">{{ t(description) }}</dd>
+      {% if loop.first %}<a href="{{ url_for('personal_section', section='purchases') }}" class="overview-kpi-link {{ focus }}" aria-label="{{ t('Ver mis compras') }}">{{ icon('north-east') }}</a>{% endif %}
+    </div>
+    {% endfor %}
+  </dl>
+
+  <section class="seller-card overview-recent business-data-card" aria-labelledby="personal-recent-title">
+    <header class="dashboard-card-heading">
+      <h2 id="personal-recent-title">{{ icon('receipt') }}{{ t('Compras recientes') }}</h2>
+      <a href="{{ url_for('personal_section', section='purchases') }}" class="workspace-link {{ focus }}">{{ t('Ver historial') }} {{ icon('arrow') }}</a>
+    </header>
+    <div id="purchase-recent" data-personal-history>{{ t('Cargando tus compras…') }}</div>
+  </section>
+  <div class="overview-side personal-overview-side">
+    <section class="seller-card overview-assistant" aria-labelledby="personal-overview-help">
+      <header class="dashboard-card-heading">
+        <h2 id="personal-overview-help"><span class="overview-assistant-icon">{{ icon('keypad') }}</span>{{ t('Pagar con código') }}</h2>
+      </header>
+      <p>{{ t('Ingresa el código que te dio la tienda para abrir tu pedido.') }}</p>
+      <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-secondary {{ focus }}">{{ t('Ingresar código') }}{{ icon('arrow') }}</a>
+    </section>
   </div>
-</section>
+</div>

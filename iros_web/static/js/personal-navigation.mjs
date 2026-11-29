@@ -57,3 +57,33 @@ panel.addEventListener('keydown', event => {
     first.focus();
   }
 });
+
+const help = document.querySelector('#personal-help');
+const helpTrigger = document.querySelector('#personal-help-open');
+const helpDocked = window.matchMedia('(min-width: 64rem)');
+
+function closeHelp() {
+  if (help.matches(':modal')) help.close();
+}
+
+function syncHelp() {
+  closeHelp();
+  help.open = helpDocked.matches;
+  helpTrigger.setAttribute('aria-expanded', 'false');
+}
+
+helpTrigger.addEventListener('click', () => {
+  help.showModal();
+  helpTrigger.setAttribute('aria-expanded', 'true');
+});
+help.addEventListener('close', () => {
+  helpTrigger.setAttribute('aria-expanded', 'false');
+});
+help.addEventListener('click', event => {
+  if (event.target.closest('a[href]')) closeHelp();
+});
+new MutationObserver(() => { if (workspace.hidden) closeHelp(); })
+  .observe(workspace, { attributes: true, attributeFilter: ['hidden'] });
+helpDocked.addEventListener('change', syncHelp);
+document.addEventListener('iros:route', closeHelp);
+syncHelp();

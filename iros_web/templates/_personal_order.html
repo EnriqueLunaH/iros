@@ -1,13 +1,21 @@
-<header class="personal-page-header">
-  <h1 id="personal-page-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Revisa tu compra') }}</h1>
-  <p id="payment-order-status" class="mt-md mb-0 text-muted" role="status">{{ t('Cargando la orden…') }}</p>
+<header class="workspace-page-heading">
+  <div>
+    <h1 id="personal-page-title" tabindex="-1">{{ t('Revisa tu compra') }}</h1>
+    <p id="payment-order-status" role="status">{{ t('Cargando la orden…') }}</p>
+  </div>
+  <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-secondary {{ focus }}">{{ icon('keypad') }}{{ t('Pagar otro pedido') }}</a>
 </header>
-<section id="payment-summary" hidden class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="payment-title">
-  <h2 id="payment-title" class="m-0 fs-2xl fw-800">{{ t('Orden de prueba') }}</h2>
-  <ul id="payment-items" class="list-none p-0"></ul>
-  <p class="d-flex fwx-wrap jc-between gap-md fs-xl"><strong id="payment-total-label">{{ t('Total a pagar (MXN)') }}</strong><strong id="payment-total"></strong></p>
-  <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="personal-action w-p100 p-md rounded-xl reference-border border-solid border-subtle tone-lime fw-600 fs-xl cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Pagar con PayPal') }}</button>
-  <p id="payment-checkout-status" role="status" class="personal-feedback mb-0 text-main"></p>
-  <p id="payment-method-note" class="fs-sm text-muted">{{ t('Este es un pago de prueba con PayPal Sandbox.') }}</p>
-  <a id="payment-success" href="{{ url_for('personal_section', section='purchases') }}" hidden class="d-block text-main fw-600 {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
+<section id="payment-summary" hidden class="seller-card charge-stage charge-review" aria-labelledby="payment-title">
+  <header class="charge-review-heading">
+    <h2 id="payment-title">{{ t('Orden de prueba') }}</h2>
+    <span class="workspace-badge" data-tone="warning">{{ t('Modo de prueba') }}</span>
+  </header>
+  <ul id="payment-items" class="list-none m-0 p-0"></ul>
+  <p class="charge-total m-0"><strong id="payment-total-label">{{ t('Total a pagar (MXN)') }}</strong><strong id="payment-total" data-charge-total></strong></p>
+  <p id="payment-method-note" class="charge-payment-note">{{ t('Este es un pago de prueba con PayPal Sandbox.') }}</p>
+  <p id="payment-checkout-status" role="status" class="charge-status"></p>
+  <div class="charge-actions">
+    <button id="payment-pay" type="button" disabled aria-describedby="payment-method-note payment-checkout-status" class="workspace-primary {{ focus }}">{{ t('Pagar con PayPal') }}</button>
+    <a id="payment-success" href="{{ url_for('personal_section', section='purchases') }}" hidden class="workspace-primary {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
+  </div>
 </section>

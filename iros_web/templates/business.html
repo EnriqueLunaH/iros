@@ -22,9 +22,9 @@
 {% endblock %}
 {% block body %}
 <a href="#workspace" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
-<div id="business-shell" data-spa data-active-section="{{ section }}" data-access-url="{{ url_for('business_access') }}" class="business-workspace-theme w-p100 xl-d-flex h-100dvh overflow-hidden">
+<div id="business-shell" data-spa data-active-section="{{ section }}" data-access-url="{{ url_for('business_access') }}" class="business-workspace-theme workspace-shell w-p100 xl-d-flex h-100dvh overflow-hidden">
 <aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Business') }}">
- <div id="admin-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
+ <div id="admin-panel" data-drawer class="workspace-nav-panel w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
   <header class="business-brand d-flex ai-center jc-between fsh-0">
    <button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="workspace-icon workspace-drawer-toggle {{ focus }}">{{ icon('close') }}</button>
    <a href="{{ url_for('index') }}" class="business-brand-link {{ focus }}" aria-label="IROS Business">
@@ -54,24 +54,17 @@
  <header id="business-topbar" class="seller-topbar">
   <button id="admin-open" type="button" data-drawer-trigger aria-controls="admin-panel" aria-expanded="false" aria-label="{{ t('Abrir menú') }}" class="workspace-icon workspace-drawer-toggle {{ focus }}">{{ icon('menu') }}</button>
   <div class="workspace-location">
-   <p id="business-page-title" aria-hidden="true">{{ titles[section] }}</p>
+   <p id="business-page-title" data-workspace-title aria-hidden="true">{{ titles[section] }}</p>
    <p data-store-name dir="auto" class="store-name-display" hidden></p>
   </div>
   <a href="{{ url_for('business_store') }}#catalog-search" class="workspace-search {{ focus }}" aria-label="{{ t('Buscar productos') }}">{{ icon('search') }}<span>{{ t('Buscar productos') }}</span></a>
   {{ connection_status(compact=true) }}
   <button id="roni-panel-open" data-open-roni type="button" aria-label="{{ t('Abrir Roni') }}" aria-controls="roni-sidebar" aria-expanded="false" class="workspace-icon workspace-roni-toggle {{ focus }}">{{ icon('spark') }}<span>Roni</span></button>
   <div data-sidebar-authenticated id="sidebar-account" hidden class="seller-identity">
-   <span aria-hidden="true" class="avatar position-relative overflow-hidden d-flex ai-center jc-center rounded-full fsh-0 fw-600">
-    <span id="sidebar-account-initials"></span>
-    <img id="sidebar-account-photo" hidden alt="" referrerpolicy="no-referrer" class="position-absolute inset-0 w-p100 h-p100">
-   </span>
-   <div class="seller-account-details min-w-0">
-    <p id="sidebar-account-name" dir="auto" class="m-0 fw-600"></p>
-    <p id="sidebar-account-email" dir="ltr" hidden class="m-0 text-muted"></p>
-   </div>
+   {% include '_workspace_account.html' %}
   </div>
  </header>
- <div id="business-content" data-spa-scroll class="bg-surface min-h-0 overflow-auto"><div class="seller-content mx-auto">
+ <div id="business-content" data-spa-scroll class="workspace-content bg-surface min-h-0 overflow-auto"><div class="seller-content mx-auto">
  {% for key, href, symbol in routes %}
  <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Business" {% if key != section %}hidden{% endif %}>
  {% if key == 'overview' %}
@@ -84,7 +77,7 @@
  </div>
  {% endfor %}
  </div></div>
- <aside id="roni-sidebar" class="roni-sidebar bg-base" aria-labelledby="roni-chat-title">
+ <aside id="roni-sidebar" class="workspace-aside roni-sidebar bg-base" aria-labelledby="roni-chat-title">
   <header class="roni-header bg-base px-lg py-md border-b-2 border-b-solid border-subtle">
    <div class="d-flex ai-center gap-sm">
     <span class="roni-mark d-flex ai-center jc-center fsh-0 rounded-lg border-2 border-solid border-subtle tone-blue text-main">{{ icon('spark') }}</span>

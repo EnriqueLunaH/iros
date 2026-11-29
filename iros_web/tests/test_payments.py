@@ -474,11 +474,38 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/payments/sales-summary').status_code, 401)
         self.assertEqual(self.request('/orders', {'items': [{'sku': 'COFFEE', 'quantity': 21}]}).status_code, 409)
 
+    def test_purchase_summary_is_buyer_scoped_and_includes_orders_beyond_the_history_limit(self):
+        self.order()
+        now = datetime(2026, 11, 21, 10, 30, tzinfo=SALES_TIME_ZONE)
+        with self.app.extensions['payment_store'].db() as db:
+            purchases = [('other-shop', 'buyer', 'paid', 150, now)] * 105
+            purchases.extend([
+                ('seller', 'buyer', 'paid', 825, now - timedelta(days=2)),
+                ('seller', 'another-buyer', 'paid', 90000, now),
+                ('seller', 'buyer', 'cancelled', 90000, now),
+                ('buyer', 'another-buyer', 'paid', 90000, now),
+            ])
+            db.executemany(
+                """INSERT INTO orders(id, seller, merchant, buyer, status, items, total, created, paid)
+                   VALUES (lower(hex(randomblob(16))), ?, 'DEMOABCXYZ123', ?, ?, '[]', ?, 0, ?)""",
+                [(seller, buyer, status, total, int(paid.timestamp())) for seller, buyer, status, total, paid in purchases],
+            )
+
+        with patch('payments.time.time', return_value=now.timestamp()):
+            response = self.request('/history/purchases', uid='buyer')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json['orders']), 100)
+        periods = response.json['summary']['periods']
+        self.assertEqual(periods['today'][-1], {'key': 10, 'total': 15750, 'orders': 105, 'largest': 150})
+        self.assertEqual(sum(day['total'] for day in periods['week']), 16575)
+        self.assertEqual(max(day.get('largest', 0) for day in periods['week']), 825)
+
     def test_personal_routes_select_their_panel_behind_the_sign_in_gate(self):
         sections = {
             '/personal': 'personal-purchase-count',
             '/personal/pay': 'order-code-form',
             '/personal/purchases': 'purchase-history',
+            '/personal/settings': 'personal-theme',
         }
         for path in sections:
             with self.subTest(path=path):

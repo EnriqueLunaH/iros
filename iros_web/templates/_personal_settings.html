@@ -1,0 +1,42 @@
+<div class="settings-grid">
+  <section class="seller-card settings-card" aria-labelledby="personal-settings-title">
+    <header class="settings-card-header">
+      <span class="settings-card-icon">{{ icon('sliders') }}</span>
+      <h2 id="personal-settings-title">{{ t('General') }}</h2>
+    </header>
+    <div class="settings-row settings-theme">{{ theme_picker('personal-theme') }}</div>
+    <section class="settings-row" aria-labelledby="personal-language-title">
+      <h3 id="personal-language-title">{{ t('Idioma de la plataforma') }}</h3>
+      <form method="post" action="{{ url_for('set_language') }}" class="settings-language" aria-labelledby="personal-language-title">
+        <input type="hidden" name="next" value="{{ url_for('personal_section', section='settings') }}#personal-language-title">
+        {% for code, name in languages %}
+        <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if language == code else 'false' }}" class="workspace-secondary {{ focus }}">{{ name }}{% if language == code %}{{ icon('check') }}{% endif %}</button>
+        {% endfor %}
+      </form>
+    </section>
+  </section>
+  <div class="settings-services">
+    <section id="personal-payments" class="seller-card settings-card" aria-labelledby="personal-payments-title">
+      <header class="settings-card-header">
+        <span class="settings-card-icon">{{ icon('card') }}</span>
+        <h2 id="personal-payments-title">{{ t('Pagos') }}</h2>
+        <span class="workspace-badge" data-tone="warning">{{ t('Modo de prueba') }}</span>
+      </header>
+      <div class="settings-row">
+        <h3>PayPal Sandbox</h3>
+        <p>{{ t('Los pagos de Personal se realizan en el entorno de pruebas de PayPal.') }}</p>
+      </div>
+    </section>
+    <section class="seller-card settings-card" aria-labelledby="personal-account-title">
+      <header class="settings-card-header">
+        <span class="settings-card-icon">{{ icon('shield') }}</span>
+        <h2 id="personal-account-title">{{ t('Cuenta') }}</h2>
+      </header>
+      <div class="settings-row personal-account">
+        <p id="personal-account-email" dir="auto"></p>
+        <button type="button" data-personal-logout class="workspace-secondary {{ focus }}">{{ icon('logout') }}{{ t('Cerrar sesión') }}</button>
+      </div>
+    </section>
+    {% include '_app_check_debug.html' %}
+  </div>
+</div>

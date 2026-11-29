@@ -1,0 +1,21 @@
+<dialog id="personal-help" class="workspace-aside personal-help" aria-labelledby="personal-help-title">
+  <header class="roni-header personal-help-header">
+    <div class="d-flex ai-center gap-sm">
+      <span class="roni-mark d-flex ai-center jc-center fsh-0 rounded-lg">{{ icon('keypad') }}</span>
+      <h2 id="personal-help-title" class="m-0 fs-xl fw-800">{{ t('Ayuda de pago') }}</h2>
+    </div>
+    <form method="dialog"><button id="personal-help-close" type="submit" class="workspace-icon {{ focus }}" aria-label="{{ t('Cerrar ayuda de pago') }}">{{ icon('close') }}</button></form>
+  </header>
+  <div class="personal-help-body">
+    <ol class="personal-help-steps">
+      <li>{{ t('Pide a la tienda el código de cinco dígitos.') }}</li>
+      <li>{{ t('Revisa los productos y el total del pedido.') }}</li>
+      <li>{{ t('Autoriza el pago en PayPal y confirma la compra al volver a IROS.') }}</li>
+    </ol>
+    <p class="personal-help-note">{{ t('Este es un pago de prueba con PayPal Sandbox.') }}</p>
+  </div>
+  <footer class="personal-help-footer">
+    <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-secondary w-p100 {{ focus }}">{{ icon('keypad') }}{{ t('Ingresar código') }}</a>
+    <a href="{{ url_for('personal_section', section='purchases') }}" class="workspace-link {{ focus }}">{{ t('Ver mis compras') }} {{ icon('arrow') }}</a>
+  </footer>
+</dialog>

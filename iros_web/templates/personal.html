@@ -3,22 +3,25 @@
 {% from '_icons.html' import icon, mark %}
 {% from '_signin_media.html' import signin_media %}
 {% from '_theme_picker.html' import theme_picker %}
+{% from '_connection_status.html' import connection_status %}
+{% set light_theme_color = '#fafafa' %}
+{% set dark_theme_color = '#101010' %}
 {% set sections = [
-  ('overview', 'home', url_for('personal_access')),
+  ('overview', 'overview', url_for('personal_access')),
   ('pay', 'keypad', url_for('personal_section', section='pay')),
   ('purchases', 'receipt', url_for('personal_section', section='purchases')),
   ('settings', 'sliders', url_for('personal_section', section='settings')),
 ] %}
 {% set titles = {
-  'overview': t('Inicio'), 'pay': t('Pagar un pedido'), 'purchases': t('Mis compras'),
+  'overview': t('Resumen'), 'pay': t('Pagar un pedido'), 'purchases': t('Mis compras'),
   'settings': t('Ajustes'),
   'order': t('Revisa tu compra'),
 } %}
 {% set is_workspace = section != 'order' %}
 {% set show_signin_media = is_workspace and section != 'settings' %}
 {% macro personal_brand() %}
-<a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">
-  {{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">PERSONAL</span></span>
+<a href="{{ url_for('index') }}" class="business-brand-link {{ focus }}" aria-label="IROS Personal">
+  <span class="business-brand-mark">{{ mark() }}</span><span>IROS <span class="business-brand-name">Personal</span></span>
 </a>
 {% endmacro %}
 {% block title %}{{ titles[section] }} · IROS Personal{% endblock %}
@@ -27,20 +30,21 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/business-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/personal.css') }}">
 {% endblock %}
 {% block body %}
-<main {% if is_workspace %}data-spa data-active-section="{{ section }}"{% endif %} data-personal-section="{{ section }}" data-payment-order="{{ order_id|default('') }}">
+<main class="business-workspace-theme" {% if is_workspace %}data-spa data-active-section="{{ section }}"{% endif %} data-personal-section="{{ section }}" data-payment-order="{{ order_id|default('') }}">
   <div id="personal-access"{% if show_signin_media %} class="lg-d-grid lg-grid-cols-2"{% endif %}>
     {% if is_workspace %}
     {{ signin_media('personal', 'videos/hazeglow.mp4', 'videos/hazeglow.jpg', hidden=not show_signin_media) }}
     {% endif %}
-    <section class="signin-content mx-auto py-2xl sm-py-3xl" aria-labelledby="personal-signin-title">
+    <section class="business-signin signin-content mx-auto" aria-labelledby="personal-signin-title">
       <header class="mb-2xl d-flex ai-center jc-between gap-md">{{ personal_brand() }}{% include '_language_switch.html' %}</header>
       <h1 id="personal-signin-title" data-spa-signin-title tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ titles.settings if section == 'settings' else t('Inicia sesión') }}</h1>
       {% if is_workspace %}
       <div id="personal-signin-settings" {% if section != 'settings' %}hidden{% endif %}>
-      <section class="personal-panel seller-card reference-border border-solid border-subtle bg-base mt-xl mb-2xl" aria-labelledby="personal-signin-appearance">
+      <section class="settings-theme mt-xl mb-xl" aria-labelledby="personal-signin-appearance">
         <h2 id="personal-signin-appearance" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
         {{ theme_picker('personal-signin-theme') }}
       </section>
@@ -48,61 +52,66 @@
       </div>
       {% endif %}
       <p id="payment-status" class="mt-md mb-lg text-muted" role="status">{{ t('Comprobando tu sesión…') }}</p>
-      <button id="buyer-login" type="button" disabled class="personal-action store-action d-inline-flex ai-center gap-md px-xl py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
+      <button id="buyer-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
       <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
       <p class="mt-xl d-flex fwx-wrap gap-lg">
-        <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ir a Business') }} {{ icon('north-east') }}</a>
-        {% if is_workspace %}<a id="personal-signin-settings-link" href="{{ url_for('personal_section', section='settings') }}" {% if section != 'overview' %}hidden{% endif %} class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">{{ icon('sliders') }} {{ t('Ajustes') }}</a>{% endif %}
+        <a href="{{ url_for('business_extra', page='charge') }}" class="workspace-link {{ focus }}">{{ t('Ir a Business') }} {{ icon('north-east') }}</a>
+        {% if is_workspace %}<a id="personal-signin-settings-link" href="{{ url_for('personal_section', section='settings') }}" {% if section != 'overview' %}hidden{% endif %} class="workspace-link {{ focus }}">{{ icon('sliders') }} {{ t('Ajustes') }}</a>{% endif %}
       </p>
     </section>
   </div>
-  {% include '_app_check_debug.html' %}
+  {% if not is_workspace %}{% include '_app_check_debug.html' %}{% endif %}
 
-  <div id="personal-dashboard" hidden class="h-100dvh overflow-hidden xl-d-flex">
-    <aside class="personal-sidebar seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Personal') }}">
-      <div id="personal-panel" data-drawer class="w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain reference-divider-end border-e-solid border-subtle">
-        <header class="px-lg py-lg reference-divider-bottom border-b-solid border-subtle d-flex ai-center jc-between gap-sm fsh-0">
+  <div id="personal-dashboard" hidden class="workspace-shell w-p100 h-100dvh overflow-hidden xl-d-flex">
+    <aside class="seller-sidebar position-fixed xl-position-static inset-0 w-p100 xl-fsh-0 h-100dvh bg-black xl-bg-transparent bg-opacity-50 xl-bg-opacity-100 opacity-0 xl-opacity-100 visibility-hidden xl-visibility-visible pointer-events-none xl-pointer-events-auto z-50" data-drawer-backdrop aria-label="{{ t('Navegación Personal') }}">
+      <div id="personal-panel" data-drawer class="workspace-nav-panel w-p80 sm-w-p50 xl-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 xl-translate-x-none d-flex fd-col overflow-y-auto overscroll-contain">
+        <header class="business-brand d-flex ai-center jc-between fsh-0">
+          <button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="workspace-icon workspace-drawer-toggle {{ focus }}">{{ icon('close') }}</button>
           {{ personal_brand() }}
-          <button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="personal-action xl-d-none p-sm border-0 bg-transparent text-main cursor-pointer {{ focus }}">{{ icon('close') }}</button>
         </header>
-        <nav aria-label="{{ t('Secciones de Personal') }}" class="fg-1 px-lg py-lg">
-          <ul class="list-none m-0 p-0 d-flex fd-col gap-md">
+        <nav aria-label="{{ t('Secciones de Personal') }}" class="business-nav">
+          <ul class="list-none m-0 p-0">
             {% for key, symbol, href in sections %}
-            <li><a data-spa-link href="{{ href }}" {% if section == key %}aria-current="page"{% endif %} class="personal-action seller-nav d-flex ai-center gap-lg px-lg py-md rounded-xl reference-border border-solid fs-xl fw-600 decoration-none text-main {{ 'tone-lime border-subtle' if section == key else 'border-transparent' }} {{ focus }}">{{ icon(symbol, 'w-1-5 h-1-5') }}{{ titles[key] }}</a></li>
+            <li{% if key == 'settings' %} class="business-nav-divider"{% endif %}><a data-spa-link href="{{ href }}"{% if section == key %} aria-current="page"{% endif %} class="seller-nav {{ focus }}">{{ icon(symbol) }}{{ titles[key] }}</a></li>
             {% endfor %}
+            <li class="business-logout"><button id="buyer-logout" type="button" class="seller-nav {{ focus }}">{{ icon('logout') }}{{ t('Cerrar sesión') }}</button></li>
           </ul>
         </nav>
-        <div class="d-grid gap-md px-lg pb-lg fsh-0">
-          <div class="d-flex fwx-wrap ai-center jc-between gap-sm">
-            <a href="{{ url_for('business_extra', page='charge') }}" class="personal-action d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">Business {{ icon('north-east') }}</a>
-            {% include '_language_switch.html' %}
-          </div>
-          <button id="buyer-logout" type="button" class="personal-action w-p100 px-lg py-md d-flex ai-center jc-center gap-sm rounded-lg border-2 border-solid border-subtle bg-white text-main hover-bg-surface fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ icon('logout') }}{{ t('Cerrar sesión') }}</button>
+        <div class="business-sidebar-footer">
+          <a href="{{ url_for('personal_section', section='settings') }}#personal-payments" class="business-sandbox {{ focus }}">
+            <span class="business-sandbox-icon">{{ icon('card') }}</span>
+            <span><strong>PayPal Sandbox</strong><small>{{ t('Modo de prueba') }}</small></span>
+          </a>
+          {{ connection_status() }}
         </div>
       </div>
     </aside>
-    <div id="personal-main" class="fg-1 min-w-0 h-p100 d-flex fd-col overflow-hidden">
+    <div id="personal-main" class="business-workspace fg-1 min-w-0 h-p100 overflow-hidden">
       <a href="#{{ 'personal-content' if is_workspace else 'personal-page-title' }}" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
-      <header class="personal-topbar xl-d-none d-flex ai-center gap-lg px-lg py-sm reference-divider-bottom border-b-solid border-subtle bg-base fsh-0">
-        <button id="personal-open" type="button" data-drawer-trigger aria-controls="personal-panel" aria-expanded="false" aria-label="{{ t('Abrir menú') }}" class="personal-action d-inline-flex ai-center jc-center w-3 fsh-0 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('menu') }}</button>
-        {{ personal_brand() }}
+      <header class="seller-topbar">
+        <button id="personal-open" type="button" data-drawer-trigger aria-controls="personal-panel" aria-expanded="false" aria-label="{{ t('Abrir menú') }}" class="workspace-icon workspace-drawer-toggle {{ focus }}">{{ icon('menu') }}</button>
+        <div class="workspace-location">
+          <p data-workspace-title aria-hidden="true">{{ titles[section] }}</p>
+          <p class="store-name-display">IROS Personal</p>
+        </div>
+        <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-search {{ focus }}" aria-label="{{ t('Pagar con código') }}">{{ icon('keypad') }}<span>{{ t('Pagar con código') }}</span></a>
+        {{ connection_status(compact=true) }}
+        <button id="personal-help-open" type="button" aria-label="{{ t('Ayuda de pago') }}" aria-controls="personal-help" aria-expanded="false" class="workspace-icon workspace-roni-toggle {{ focus }}">{{ icon('card') }}<span>{{ t('Ayuda') }}</span></button>
+        <div id="sidebar-account" class="seller-identity">
+          {% include '_workspace_account.html' %}
+        </div>
       </header>
-      <div id="personal-content" tabindex="-1" data-spa-scroll class="personal-content iros-dot-grid bg-surface fg-1 min-h-0 overflow-auto">
-        <div class="personal-content-inner mx-auto">
+      <div id="personal-content" tabindex="-1" data-spa-scroll class="workspace-content bg-surface min-h-0 overflow-auto">
+        <div class="seller-content mx-auto">
           {% if is_workspace %}
           {% for key, symbol, href in sections %}
-          <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-title="{{ titles[key] }} · IROS Personal" {% if key != section %}hidden{% endif %}>
+          <div data-route-path="{{ href }}" data-route-section="{{ key }}" data-route-label="{{ titles[key] }}" data-route-title="{{ titles[key] }} · IROS Personal" {% if key != section %}hidden{% endif %}>
             {% if key == 'overview' %}{% include '_personal_overview.html' %}
             {% elif key == 'pay' %}{% include '_personal_pay.html' %}
             {% elif key == 'purchases' %}{% include '_personal_purchases.html' %}
             {% elif key == 'settings' %}
-            <header class="personal-page-header">
-              <h1 tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Ajustes') }}</h1>
-            </header>
-            <section class="personal-panel personal-narrow seller-card reference-border border-solid border-subtle bg-base" aria-labelledby="personal-appearance-title">
-              <h2 id="personal-appearance-title" class="m-0 mb-lg fs-2xl fw-800">{{ t('Apariencia') }}</h2>
-              {{ theme_picker('personal-theme') }}
-            </section>
+            <header class="workspace-page-heading"><h1 tabindex="-1">{{ titles[key] }}</h1></header>
+            {% include '_personal_settings.html' %}
             {% endif %}
           </div>
           {% endfor %}
@@ -110,12 +119,15 @@
           {% endif %}
         </div>
       </div>
+      {% include '_personal_help.html' %}
     </div>
   </div>
 </main>
-<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl tone-lime" aria-label="{{ t('Notificación de pago') }}" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="personal-action px-sm rounded-lg border-0 bg-transparent {{ focus }}">{{ t('Cerrar') }}</button></aside>
+<aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="{{ t('Notificación de pago') }}" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="workspace-icon {{ focus }}">{{ t('Cerrar') }}</button></aside>
+{% if is_workspace %}{% include '_payment_history_table.html' %}{% endif %}
 {% endblock %}
 {% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/network-status.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/personal-navigation.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>
 {% if is_workspace %}<script type="module" src="{{ url_for('static', filename='js/spa-router.mjs') }}"></script>{% endif %}

@@ -21,9 +21,6 @@ function show(url) {
     document.title = panel.dataset.routeTitle;
     for (const link of links) {
       const selected = link.getAttribute('href') === panel.dataset.routePath;
-      link.classList.toggle('tone-lime', selected);
-      link.classList.toggle('border-subtle', selected);
-      link.classList.toggle('border-transparent', !selected);
       if (selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }

@@ -41,6 +41,7 @@ class PaymentStore:
                 CREATE INDEX IF NOT EXISTS sales ON orders(seller, status, created);
                 CREATE INDEX IF NOT EXISTS purchases ON orders(buyer, status, created);
                 CREATE INDEX IF NOT EXISTS seller_paid_totals ON orders(seller, paid, total) WHERE status='paid';
+                CREATE INDEX IF NOT EXISTS buyer_paid_totals ON orders(buyer, paid, total) WHERE status='paid';
                 CREATE TABLE IF NOT EXISTS order_codes (
                   code TEXT PRIMARY KEY, order_id TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS order_codes_expiry ON order_codes(expires);
@@ -121,7 +122,7 @@ def view_order(order):
                 total=order['total'], currency='mxn', created=order['created'], paid=order['paid'])
 
 
-def sales_overview(db, uid, now):
+def payment_overview(db, uid, now, role='sales'):
     local_now = datetime.fromtimestamp(now, SALES_TIME_ZONE)
     today = local_now.date()
     dates = [(today - timedelta(days=offset)).isoformat() for offset in range(29, -1, -1)]
@@ -136,21 +137,24 @@ def sales_overview(db, uid, now):
         for period, size in [('today', 1), ('week', 7), ('month', 30)]
     }
     comparison = dict.fromkeys(previous, 0)
+    column = 'buyer' if role == 'purchases' else 'seller'
     rows = db.execute(
-        "SELECT paid, total FROM orders WHERE seller=? AND status='paid' AND paid>=? AND paid<=?",
+        f"SELECT paid, total FROM orders WHERE {column}=? AND status='paid' AND paid>=? AND paid<=?",
         (uid, int(start.timestamp()), int(now)),
     )
-    for sold_at, total in rows:
-        local_sale = datetime.fromtimestamp(sold_at, SALES_TIME_ZONE)
-        day = local_sale.date()
-        if bucket := days.get(day.isoformat()):
-            bucket['total'] += total
-            bucket['orders'] += 1
-        if day == today:
-            hours[local_sale.hour]['total'] += total
-            hours[local_sale.hour]['orders'] += 1
+    for paid_at, total in rows:
+        local_payment = datetime.fromtimestamp(paid_at, SALES_TIME_ZONE)
+        day = local_payment.date()
+        daily = days.get(day.isoformat())
+        hourly = hours[local_payment.hour] if day == today else None
+        for bucket in (daily, hourly):
+            if bucket is not None:
+                bucket['total'] += total
+                bucket['orders'] += 1
+                if role == 'purchases':
+                    bucket['largest'] = max(bucket.get('largest', 0), total)
         for period, (first, last) in previous.items():
-            if first <= sold_at <= last:
+            if first <= paid_at <= last:
                 comparison[period] += total
     month = list(days.values())
     return dict(date=today.isoformat(), periods=dict(today=hours, week=month[-7:], month=month),
@@ -527,14 +531,18 @@ def register_payments(app):
             abort(404)
         column = 'seller' if role == 'sales' else 'buyer'
         with store().db() as db:
-            rows = db.execute(f"SELECT * FROM orders WHERE {column}=? AND status='paid' ORDER BY paid DESC LIMIT 100", (uid,)).fetchall()
-        return dict(orders=[view_order(dict(row)) for row in rows])
+            db.execute('BEGIN')
+            rows = db.execute(f"SELECT * FROM orders WHERE {column}=? AND status='paid' ORDER BY paid DESC, id DESC LIMIT 100", (uid,)).fetchall()
+            result = dict(orders=[view_order(dict(row)) for row in rows])
+            if role == 'purchases':
+                result['summary'] = payment_overview(db, uid, time.time(), role)
+        return result
 
     @app.get('/api/payments/sales-summary')
     def payment_sales_summary():
         uid = identity()
         with store().db() as db:
-            return sales_overview(db, uid, time.time())
+            return payment_overview(db, uid, time.time())
 
     @app.get('/api/payments/sales-insights')
     def payment_sales_insights():

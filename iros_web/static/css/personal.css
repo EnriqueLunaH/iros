@@ -1,101 +1,63 @@
-.personal-topbar {
-  min-block-size: 4.5rem;
-}
-
-.personal-content {
-  padding: clamp(20px, 4vw, 56px);
-  overflow-wrap: anywhere;
-}
-
-.personal-content-inner {
-  max-inline-size: 74rem;
-}
-
-.personal-page-header {
-  margin-block-end: 24px;
-}
-
-.personal-panel {
-  padding: clamp(16px, 3vw, 32px);
-}
-
-.personal-narrow {
-  max-inline-size: 44rem;
-}
-
-.personal-welcome {
-  background: linear-gradient(120deg, rgb(var(--bg-base)), var(--iros-hover));
-}
-
-.personal-section-space {
-  margin-block-start: clamp(28px, 5vw, 48px);
-}
-
-.personal-metrics {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(16px, 2vw, 24px);
-}
-
-.personal-metrics > .personal-stat {
-  padding: clamp(16px, 2vw, 24px);
-}
-
-.personal-metrics > .personal-stat:last-child {
-  background-color: var(--iros-blue);
-}
-
-.personal-metric-value {
-  font-size: clamp(1.65rem, 3vw, 2.5rem);
-}
-
-.personal-last-date {
-  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
-}
-
-.personal-history-badge {
-  padding: 6px 12px;
-  border: 2px solid rgb(var(--border-subtle));
-  border-radius: 999px;
-  background: var(--iros-yellow);
-}
-
-.personal-action {
-  min-block-size: 44px;
-  max-inline-size: 100%;
+#personal-access {min-block-size: 100dvh;}
+#personal-access :is(#personal-signin-media, button) {border-width: 1px;}
+#personal-content #app-check-debug {margin-block: 0; background: rgb(var(--bg-base));}
+.personal-overview-side .workspace-secondary {inline-size: 100%; justify-content: space-between;}
+.personal-code-input {
   box-sizing: border-box;
+  inline-size: min(100%, 17rem);
+  min-block-size: 3rem;
+  padding: .5rem .75rem;
+  border: 1px solid rgb(var(--border-subtle));
+  border-radius: .55rem;
+  background: rgb(var(--bg-surface));
+  color: rgb(var(--text-main));
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .22em;
 }
+.personal-account {display: grid; justify-items: start; gap: .6rem;}
+.personal-account p:empty {display: none;}
+#payment-total {white-space: nowrap;}
 
-.personal-feedback:not(:empty) {
-  margin-block-start: 16px;
+.workspace-shell .personal-help {
+  box-sizing: border-box;
+  margin: 4rem 0 0 auto;
+  padding: 0;
+  max-inline-size: 100%;
+  block-size: calc(100dvh - 4rem);
+  max-block-size: none;
+  border: 0;
+  border-inline-start: 1px solid rgb(var(--border-subtle));
+  color: rgb(var(--text-main));
 }
-
-.personal-content p[role='status']:empty {
-  margin: 0;
+.workspace-shell .personal-help[open] {display: grid;}
+.personal-help::backdrop {background: rgb(30 25 54 / .22);}
+.personal-help-header {
+  padding: .7rem var(--dashboard-card-padding);
+  border-block-end: 1px solid rgb(var(--border-subtle));
 }
-
-#purchase-history {
+.personal-help .roni-mark {box-shadow: none; color: var(--dashboard-accent-ink); background: var(--dashboard-tint);}
+.personal-help-body {overflow: auto; padding: var(--dashboard-card-padding);}
+.personal-help-steps {margin: 0; padding-inline-start: 1.5rem; font-size: .9rem;}
+.personal-help-steps li {padding: .55rem .2rem;}
+.personal-help-steps li + li {border-block-start: 1px solid rgb(var(--border-subtle));}
+.personal-help-steps li::marker {color: var(--dashboard-accent-ink); font-weight: 800;}
+.personal-help-note {margin: .7rem 0 0; color: rgb(var(--text-muted)); font-size: .82rem;}
+.personal-help-footer {
   display: grid;
-  gap: 12px;
+  gap: .8rem;
+  justify-items: center;
+  padding: var(--dashboard-card-padding);
+  border-block-start: 1px solid rgb(var(--border-subtle));
 }
-
-#purchase-history article {
-  margin: 0;
+@media (max-width: 30rem), (max-height: 34rem) {
+  .workspace-shell .personal-help {margin-block-start: 0; block-size: 100dvh;}
 }
-
-#payment-items li {
-  overflow-wrap: anywhere;
-}
-
-@media (min-width: 40rem) {
-  .personal-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (min-width: 64rem) {
+  .workspace-shell .personal-help {position: static; margin: 0; block-size: 100%;}
+  #personal-content .business-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "sales" "metrics" "recent";
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .personal-sidebar,
-  .personal-sidebar [data-drawer] {
-    transition: none;
-  }
+  #personal-help-open, #personal-help-close, .personal-overview-side {display: none;}
 }

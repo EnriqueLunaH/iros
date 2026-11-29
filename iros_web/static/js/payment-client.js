@@ -12,7 +12,7 @@ export async function paymentRequest(path, body, signal) {
     if (signal?.aborted || !error?.code?.startsWith('appCheck/')) throw error;
     if (config.appCheckDebug && Number(error.customData?.httpStatus) === 403) {
       showDebugRegistration(config);
-      const registrationLocation = document.getElementById('workspace') ? t('en Ajustes') : t('al inicio de esta página');
+      const registrationLocation = document.querySelector('.settings-services #app-check-debug') ? t('en Ajustes') : t('al inicio de esta página');
       throw new Error(t('Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» {0} para ver los pasos.', registrationLocation));
     }
     throw new Error(t('No se pudo verificar este navegador con Firebase App Check. Recarga la página y vuelve a intentarlo.'));
@@ -34,22 +34,6 @@ export async function paymentRequest(path, body, signal) {
 }
 
 export const paymentMoney = cents => new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN' }).format(cents / 100);
-
-export function renderPaymentHistory(container, orders) {
-  container.replaceChildren();
-  if (!orders.length) { container.textContent = t('Todavía no hay pagos confirmados.'); return; }
-  for (const order of orders) {
-    const item = document.createElement('article');
-    item.className = 'p-lg mb-lg rounded-xl border-2 border-solid border-subtle bg-white';
-    const title = document.createElement('h3'); title.className = 'm-0 fs-xl';
-    title.textContent = t('{0} · Pago confirmado · Prueba', paymentMoney(order.total));
-    const detail = document.createElement('p'); detail.className = 'm-0 mt-sm';
-    detail.textContent = order.items.map(line => `${line.quantity} × ${line.name} (${t('{0} c/u', paymentMoney(line.unitAmount))})`).join(' · ');
-    const date = document.createElement('p'); date.className = 'm-0 mt-sm fs-sm text-muted';
-    date.textContent = new Date(order.paid * 1000).toLocaleString(locale);
-    item.append(title, detail, date); container.append(item);
-  }
-}
 
 export function initBusinessPayments({ showFeedback }) {
   const notified = new Set();
