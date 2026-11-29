@@ -138,10 +138,12 @@ class CatalogTools:
 
     def run(self, name, args):
         if name == 'consultar_ventas':
-            if not self.read_sales or not isinstance(args, dict) or set(args) != {'period'} or not isinstance(args['period'], str):
+            if (not self.read_sales or not isinstance(args, dict) or set(args) - {'period', 'showReport'}
+                    or not isinstance(args.get('period'), str) or type(args.get('showReport', False)) is not bool):
                 return {'status': 'error', 'code': 'invalid-sales-period'}
             try:
-                return {'status': 'ok', **self.read_sales(self.context[1], args['period'])}
+                sales = self.read_sales(self.context[1], args['period'])
+                return {'status': 'ok', **sales, 'showReport': args.get('showReport', False) and bool(sales.get('report'))}
             except Exception:
                 return {'status': 'error', 'code': 'sales-unavailable',
                         'guidance': 'La consulta falló. Indícalo sin inventar ventas ni reutilizar cifras anteriores.'}

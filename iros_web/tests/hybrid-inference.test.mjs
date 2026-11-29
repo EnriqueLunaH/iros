@@ -12,7 +12,10 @@ async function fixture(run, {available='available', offline=false, createFails=f
   if (available === null) delete globalThis.LanguageModel;
   else globalThis.LanguageModel={availability:async()=>available,create:async()=>{
     if(createFails)throw Error('device failed');
-    return {prompt:async prompt=>{prompts++;onPrompt?.(prompt);return JSON.stringify(modelProposal);},destroy(){}};
+    return {prompt:async prompt=>{
+      prompts++;onPrompt?.(prompt);
+      return typeof modelProposal === 'string' ? modelProposal : JSON.stringify(modelProposal);
+    },destroy(){}};
   }};
   globalThis.fetch=async url=>{
     requests++; if(offline)throw Error('Network disabled');
@@ -80,6 +83,20 @@ test('the same chat switches from Gemini to Nano and back as connectivity change
     assert.equal((await engine.interpret(demoCommand)).source, InferenceSource.IN_CLOUD);
     assert.deepEqual(counts(), { requests: 2, prompts: 1 });
   });
+});
+test('cached sales explanations use Nano without a cloud call and include evidence from the preceding turn', async () => {
+  let prompt;
+  const previousTurn = { question: '¿Qué me puedes decir de mis ventas?', answer: 'El pan destaca en pedidos confirmados.' };
+  const evidence = { cachedAt: '2026-11-29T00:00:00Z', period: 'month', confirmedSandboxOrders: 2 };
+  const reply = 'Compara cuántos pedidos llevan pan cuando lo exhibes junto al café.';
+  await fixture(async (engine, counts) => {
+    const result = await engine.explainSales('¿Y qué probarías?', evidence, previousTurn);
+    assert.equal(result.text, reply);
+    assert.equal(result.source, InferenceSource.ON_DEVICE);
+    assert.match(JSON.stringify(prompt), /confirmedSandboxOrders.*2/);
+    assert.match(JSON.stringify(prompt), /El pan destaca/);
+    assert.deepEqual(counts(), { requests: 0, prompts: 1 });
+  }, { modelProposal: reply, onPrompt: value => { prompt = value; } });
 });
 test('local failures never send prompts to the cloud',async()=>{
   await fixture(async(engine,counts)=>{await assert.rejects(engine.interpret('Crea un café'));assert.equal(counts().requests,0);},{offline:true,createFails:true});

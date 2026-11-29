@@ -76,6 +76,23 @@ export function initNano({ catalog }) {
     if (error?.message && !code) return error.message;
     return t('No se pudo interpretar la instrucción{0}. Revisa la consola y vuelve a intentarlo.', code ? ` (${code})` : '');
   }
+
+  async function runInference(onProcessing, run, onFailure) {
+    if (interpreting) return;
+    const current = generation;
+    interpreting = true;
+    updateControls();
+    const isCurrent = () => current === generation;
+    try {
+      const interpreter = await getInterpreter();
+      if (!isCurrent()) return;
+      return await run(interpreter, source => {
+        if (isCurrent()) onProcessing?.(modelLabel(source));
+      }, isCurrent);
+    } catch (error) {
+      if (isCurrent()) return onFailure?.(error);
+    } finally { interpreting = false; updateControls(); }
+  }
   prepare?.addEventListener('click', async () => {
     if (prepare.disabled || prepare.hidden) return;
     downloading = true;
@@ -111,18 +128,10 @@ export function initNano({ catalog }) {
       updateControls();
     },
     async interpret(text, context, onProcessing) {
-      if (interpreting) return;
       if (catalog.busy) return { text: t('Hay un cambio pendiente de confirmar en Firestore. Espera antes de enviar otra instrucción.'), source: 'IROS' };
-      const current = generation;
-      interpreting = true;
-      updateControls();
-      try {
-        const interpreter = await getInterpreter();
-        if (current !== generation) return;
-        const result = await interpreter.interpret(text, context, source => {
-          if (current === generation) onProcessing?.(modelLabel(source));
-        });
-        if (current !== generation) return;
+      return runInference(onProcessing, async (interpreter, processing, isCurrent) => {
+        const result = await interpreter.interpret(text, context, processing);
+        if (!isCurrent()) return;
         const proposal = result.proposal;
         const engine = modelLabel(result.source);
         if (proposal.action === 'clarify') {
@@ -134,10 +143,13 @@ export function initNano({ catalog }) {
         if (proposal.action === 'read') return { ...catalog.readLocal(proposal), source: engine };
         const review = catalog.review(proposal, { source: result.label });
         return { text: review.message, source: engine };
-      } catch (error) {
-        if (current !== generation) return;
-        return { text: failure(error), source: 'IROS' };
-      } finally { interpreting = false; updateControls(); }
+      }, error => ({ text: failure(error), source: 'IROS' }));
+    },
+    explainSales(question, evidence, previousTurn, onProcessing) {
+      return runInference(onProcessing, async (interpreter, processing, isCurrent) => {
+        const result = await interpreter.explainSales(question, evidence, previousTurn, processing);
+        if (isCurrent() && result.text) return { text: result.text, source: modelLabel(result.source) };
+      });
     },
   };
 }

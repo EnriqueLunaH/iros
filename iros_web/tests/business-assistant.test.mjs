@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
 import { t } from '../static/js/i18n.mjs';
+import { salesEvidence, salesProductFact } from '../static/js/sales-conversation.mjs';
 
 const assistant = readFileSync('static/js/business-assistant.mjs', 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
 const theme = readFileSync('static/js/theme.js', 'utf8');
@@ -57,6 +58,40 @@ test('Roni classifies supported sales periods and skips catalog instructions', (
   assert.equal(f.businessIntent('Crea un producto llamado Modo Noche'), null);
   assert.equal(f.businessIntent('Cambia el precio del producto Modo Noche'), null);
   assert.equal(f.businessIntent('Consulta el producto Ventas'), null);
+});
+
+test('analytics questions stay conversational and follow-ups reuse the selected period', () => {
+  const f = fixture();
+  for (const phrase of ['Oye, ¿qué me puedes decir de las analytics?', '¿Qué me puedes decir de mis ventas?']) {
+    const action = f.businessIntent(phrase);
+    assert.equal(action.kind, 'sales');
+    assert.equal(action.period, 'month');
+    assert.equal(action.showReport, false);
+  }
+  assert.equal(f.businessIntent('¿Qué producto vendí más?').topic, 'most');
+  assert.equal(f.businessIntent('¿Qué producto me dejó más dinero?').topic, 'revenue');
+  assert.equal(f.businessIntent('¿Qué me recomiendas para vender más?').topic, undefined);
+  assert.equal(f.businessIntent('¿Y qué harías?', '¿Qué producto vendí más?', 'year').period, 'year');
+  assert.equal(f.businessIntent('¿Y ayer?', '¿Qué producto vendí más?', 'year').period, 'yesterday');
+  assert.equal(f.businessIntent('Abre el informe de esta semana').showReport, true);
+  assert.equal(f.businessIntent('¿Y por qué?'), null);
+});
+
+test('sales answers distinguish quantity from gross revenue and send only the relevant report data', () => {
+  const products = [
+    { name: 'Pastel', quantity: 2, revenueCents: 10000, sku: 'CAKE' },
+    { name: 'Pan', quantity: 8, revenueCents: 8000, sku: 'BREAD' },
+  ];
+  const report = { products, mostQuantity: products[1], leastQuantity: products[0],
+    series: [{ key: '2026-11-03', orders: 3, totalCents: 18000 }, { key: '2026-11-04', orders: 0, totalCents: 0 }] };
+  assert.match(salesProductFact('most', report), /Pan \(8\)/);
+  assert.match(salesProductFact('revenue', report), /Pastel.*100\.00 MXN/);
+  const evidence = salesEvidence({ sales: { period: 'month', count: 3, totalCents: 18000, report }, cachedAt: 1700000000000 });
+  assert.equal(evidence.mostQuantity.name, 'Pan');
+  assert.equal(evidence.byRevenue[0].name, 'Pastel');
+  assert.equal(evidence.strongestBuckets.length, 1);
+  assert.ok(evidence.cachedAt);
+  assert.equal(JSON.stringify(evidence).includes('BREAD'), false);
 });
 
 test('theme requests use the saved picker preference and work offline', async () => {

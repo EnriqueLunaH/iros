@@ -1,12 +1,12 @@
 import { locale, t } from './i18n.mjs';
 import { formatSalesSnapshot, loadBusinessSales } from './business-assistant.mjs';
+import { salesRecommendations } from './sales-conversation.mjs';
 
 const pesos = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' });
 const compactPesos = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol', notation: 'compact' });
 const quantities = new Intl.NumberFormat(locale);
 const share = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 });
 const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
-const weekdays = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
 const money = cents => pesos.format(cents / 100);
 const date = key => new Date(key + 'T00:00:00Z');
 const element = (tag, text) => {
@@ -143,24 +143,6 @@ function forecastDetails(target, forecast) {
   );
 }
 
-function recommendations(report) {
-  const advice = [];
-  const leading = report.products[0];
-  if (leading?.revenueCents > 0) advice.push(t('Revisa la disponibilidad de {0}, el producto que más ingresos aportó.', leading.name));
-  if (report.pair) {
-    const pair = report.pair;
-    advice.push(t('Prueba exhibir {0} junto a {1}. Se vendieron juntos en {2} de {3} tickets ({4}).',
-      ...pair.products, quantities.format(pair.orders), quantities.format(pair.sampleOrders), share.format(pair.support)));
-  }
-  if (report.forecast?.method === 'weekday_average') {
-    const strongest = report.forecast.days.reduce((best, point) => point.totalCents > best.totalCents ? point : best);
-    if (strongest.totalCents > 0) {
-      advice.push(t('Planifica inventario y personal para el {0}, el día de mayor ingreso estimado.', weekdays.format(date(strongest.date))));
-    }
-  }
-  return advice;
-}
-
 export function initBusinessAnalytics(root) {
   const controls = root.closest('[data-route-section]');
   const route = document.querySelector(`[data-spa-link][href="${CSS.escape(controls.dataset.routePath)}"]`);
@@ -205,7 +187,7 @@ export function initBusinessAnalytics(root) {
       report.series.map(point => [label(point.key), money(point.totalCents), quantities.format(point.orders)])));
     productDetails(pick('products'), report);
     forecastDetails(pick('forecast'), report.forecast);
-    const advice = recommendations(report);
+    const advice = salesRecommendations(report);
     pick('actions').replaceChildren(...advice.map(message => element('li', message)));
     pick('actions').closest('section').hidden = !advice.length;
   }
@@ -246,6 +228,7 @@ export function initBusinessAnalytics(root) {
   refresh.disabled = period.disabled = true;
 
   return {
+    get visiblePeriod() { return !controls.hidden && loaded ? period.value : undefined; },
     open(result) {
       if (!selectedAccount || !result.sales?.report) return false;
       request++;

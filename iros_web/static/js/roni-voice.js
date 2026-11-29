@@ -17,6 +17,7 @@ import { createRoniContext } from './roni-context.mjs';
 import { initRoniChat } from './roni-chat.mjs';
 import { businessIntent, changeBusinessTheme, describeSales, rememberBusinessSales, runBusinessIntent, saveBusinessName, setBusinessOwner } from './business-assistant.mjs';
 import { initBusinessAnalytics } from './business-analytics.mjs';
+import { salesEvidence, salesProductFact, salesRecommendations } from './sales-conversation.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const voiceStatus = document.querySelector('#roni-voice-status');
@@ -37,6 +38,7 @@ let writtenGeneration = 0;
 let activeSince = 0;
 let signedIn = false;
 let voiceAccount = null;
+let lastSales;
 const context = createRoniContext({ onChange: () => chat.render() });
 
 const businessActions = { online: () => nano.online, saveStoreName: name => catalog.saveStoreName(name) };
@@ -74,11 +76,12 @@ const voice = new VoiceSession({
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: t('La cuenta cambió. Vuelve a conectar a Roni.') };
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
       onSales(sales, session) {
-        if (voice.session !== session || voiceAccount !== user.uid) return;
+        if (voice.session !== session || voiceAccount !== user.uid || getAuth(app).currentUser?.uid !== user.uid) return;
         rememberBusinessSales(sales.period, sales);
         if (Number.isSafeInteger(sales.count) && Number.isSafeInteger(sales.totalCents)) {
-          const opened = analytics?.open({ sales });
-          context.record('assistant', opened ? t('Abrí el informe en Análisis.') : describeSales(sales.period, sales), 'Gemini Live');
+          lastSales = { period: sales.period };
+          const opened = sales.showReport === true && analytics?.open({ sales });
+          context.record('assistant', opened ? t('Abrí el informe en Análisis.') : describeSales(sales.period, sales), 'IROS');
         }
       },
       async onAction(name, args, session, isPending) {
@@ -168,6 +171,7 @@ document.addEventListener('iros:auth', event => {
     writtenGeneration++;
     chat.setPending();
     context.clear();
+    lastSales = undefined;
     setBusinessOwner(event.detail.uid);
     if (voice.state !== 'idle') void voice.stop();
   }
@@ -200,26 +204,40 @@ getFirebaseApp().then(({ app }) => {
   window.addEventListener('online', () => sync(auth.currentUser));
 }).catch(error => showFeedback(error.message));
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+
+async function answerBusiness(action, question, previousTurn, isCurrent) {
+  let result;
+  const summary = await runBusinessIntent(action, { ...businessActions, onReport: data => { result = data; } });
+  if (!isCurrent()) return;
+  const report = result?.sales.report;
+  if (!report) return { text: summary, source: 'IROS' };
+  if (action.showReport && analytics?.open(result)) return { text: t('Abrí el informe en Análisis.'), source: 'IROS' };
+  if (action.topic) return { text: summary + '\n\n' + salesProductFact(action.topic, report), source: 'IROS' };
+  if (!result.sales.count && !report.forecast && !report.pair) return { text: summary, source: 'IROS' };
+  const explanation = await nano.explainSales(question, salesEvidence(result), previousTurn, chat.setPending);
+  const insight = explanation?.text || salesRecommendations(report).join(' ');
+  return { text: insight ? summary + '\n\n' + insight : summary, source: explanation?.source || 'IROS' };
+}
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const text = command.value.trim();
   if (!text || !signedIn || chat.busy || nano.busy) return;
   const generation = writtenGeneration;
   const previous = context.snapshot(catalog.pendingProposal);
-  const previousText = context.recent().findLast(message => message.role === 'user')?.text;
-  const action = businessIntent(text, previousText);
+  const priorSales = lastSales;
+  const action = businessIntent(text, priorSales?.question, analytics?.visiblePeriod || priorSales?.period);
+  if (action?.kind !== 'sales' && action?.kind !== 'sales-help') lastSales = undefined;
   command.value = '';
   context.record('user', text);
   const engine = action ? 'IROS' : nano.online ? t('Gemini en la nube') : 'Gemini Nano';
   chat.setPending(engine);
   try {
-    let report;
-    const answer = action ? {
-      text: await runBusinessIntent(action, { ...businessActions, onReport: data => { report = data; } }), source: 'IROS',
-    } : await nano.interpret(text, previous, chat.setPending);
+    const answer = action ? await answerBusiness(action, text, priorSales, () => generation === writtenGeneration) :
+      await nano.interpret(text, previous, chat.setPending);
     if (generation === writtenGeneration && answer) {
-      const opened = report && analytics?.open(report);
-      context.record('assistant', opened ? t('Abrí el informe en Análisis.') : answer.text, answer.source, answer.catalog);
+      if (action?.kind === 'sales') lastSales = { period: action.period, question: text, answer: answer.text.slice(0, 700) };
+      context.record('assistant', answer.text, answer.source, answer.catalog);
     }
   } catch (error) {
     if (generation === writtenGeneration) context.record('assistant', errorText(error), 'IROS');

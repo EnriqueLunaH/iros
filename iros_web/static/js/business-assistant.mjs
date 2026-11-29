@@ -18,7 +18,10 @@ const salesPeriods = {
 };
 const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const salesWords = /\b(ventas?|vendi|vendio|vendimos|vendiste|vendido|vendieron|cobre|cobramos|cobros|ingresos|facture|sales?|sell|sold|revenue)\b/;
-const analysisWords = /\b(pronostico|pronostica|proyecta|estacionalidad|productos? estrella|mas vendidos?|menos vendidos?|mas se vende[n]?|menos se vende[n]?|mas (?:ingresos|aporta|rotacion)|rentabilidad|abc xyz|ticket promedio|venta cruzada|vend(?:e[n]?|en) juntos|productos juntos|combos?|recomiend\w*|recomendaciones|forecast|best sell\w*|worst sell\w*|average order|basket analysis|bundles?|business health|salud del negocio|crecer (?:mi|el) negocio|mejorar (?:mis|las) ventas)\b/;
+const analysisWords = /\b(analytics|analisis|analitic[ao]s?|pronostic\w*|proyecta|estacionalidad|productos? estrella|mas vendidos?|menos vendidos?|mas se venden?|menos se venden?|mas (?:ingresos|aporta|rotacion)|rentabilidad|abc xyz|ticket promedio|valor (?:del|por) ticket|venta cruzada|se venden? juntos?|productos juntos|combos?|recomiend\w*|recomendaciones|estrategias?|forecast|best sell\w*|worst sell\w*|average order|basket analysis|bundles?|business health|salud del negocio|crecer (?:mi|el) negocio|mejorar (?:mis|las) ventas)\b/;
+const salesOverview = /\b(que (?:me )?(?:puedes )?(?:decir|contar|ves|dices|cuentas|opinas|notas)|como (?:van|andan|vamos|nos fue|me fue)|what (?:can you tell me|do you see|stands out)|how (?:are|did) (?:my|our) sales)\b/;
+const visualRequest = /\b(abre|abrir|llevame|muestrame|muestra|mostrar|ensename|quiero ver|open|show|take me to)\b/;
+const followUpQuestion = /^(?:(?:y|and) |entonces |so )?(?:por que|como (?:lo|las) (?:mejoro|mejoramos)|que (?:puedo hacer|me sugieres|sugieres|harias|significa)|cual (?:vendi|fue|dio)|why|what (?:would you do|should i do|does that mean)|how can i improve)\b/;
 const salesCache = new Map();
 let salesOwner;
 
@@ -34,7 +37,7 @@ export function rememberBusinessSales(period, sales) {
   }
 }
 
-export function businessIntent(text, previousText = '') {
+export function businessIntent(text, previousText = '', contextPeriod) {
   const phrase = normalize(text);
   if (/\bpaypal\b/.test(phrase) && /\b(vincul\w*|conect\w*|configur\w*|habilit\w*|activate|link|setup|set up|recibir pagos|accept payments)\b/.test(phrase)) {
     return { kind: 'paypal-help' };
@@ -54,15 +57,28 @@ export function businessIntent(text, previousText = '') {
   if (/^(?:crea|agrega|registra|edita|cambia|modifica|archiva|elimina|create|add|update|delete)\b/.test(phrase)) return null;
   const analysis = analysisWords.test(phrase);
   if (!analysis && /^(?:consulta|busca|muestra|lookup|find|show) (?:(?:el|un|the) )?(?:producto|product|sku)\b/.test(phrase)) return null;
+  const sales = salesWords.test(phrase);
   const periods = Object.keys(salesPeriods).filter(period => salesPeriods[period].test(phrase));
-  const followUp = /^(y|and)\b/.test(phrase) && (periods.length || salesWords.test(normalize(previousText)));
-  if (!analysis && !salesWords.test(phrase) && !followUp) return null;
-  if (periods.length === 1) return { kind: 'sales', period: periods[0] };
-  if (!periods.length && analysis && /\b(proximos dias|proximos 7 dias|next (?:7|seven) days)\b/.test(phrase)) return { kind: 'sales', period: 'month' };
-  if (periods.length > 1 || /\b(pasado|pasada|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|trimestre|\d+|ago|last month|last week)\b/.test(phrase)) {
+  const previous = normalize(previousText);
+  const followUp = (contextPeriod || salesWords.test(previous) || analysisWords.test(previous)) &&
+    (followUpQuestion.test(phrase) || /^(?:y|and)\b/.test(phrase) && periods.length === 1);
+  const showReport = visualRequest.test(phrase) && /\b(informe|reporte|grafica|grafico|chart|report|analytics|analisis|ventas|sales)\b/.test(phrase);
+  const asksRevenue = /\b(mas (?:dinero|ingresos)|(?:mayor|mas) facturacion|top (?:by )?revenue|(?:most|highest) revenue)\b/.test(phrase);
+  const asksLeast = /\b(menos vendidos?|(?:vendi|vendio|vendimos|se vende[n]?) menos|menos (?:vendi|vendio|se vende[n]?)|least sold|sold the least|worst sell\w*)\b/.test(phrase);
+  const asksMost = /\b(mas vendidos?|producto estrella|(?:vendi|vendio|vendimos|se vende[n]?) mas|mas (?:vendi|vendio|se vende[n]?)|best sell\w*|most sold|(?:sell|sold) the most)\b/.test(phrase) &&
+    (/\b(productos?|product|cual|cuales|which|que)\b/.test(phrase) || analysis) &&
+    !/\b(para vender mas|como vender mas|como vender (?:aun )?mas|how to sell more)\b/.test(phrase);
+  const productQuestion = /\b(productos?|products?|articulos?|items?)\b/.test(phrase);
+  const topic = asksRevenue && (productQuestion || followUp) ? 'revenue' : asksLeast ? 'least' : asksMost ? 'most' : undefined;
+  if (!analysis && !sales && !followUp && !showReport && !topic) return null;
+  const overview = analysis || topic || showReport || salesOverview.test(phrase);
+  const requestedForecast = /\b(proximos dias|proximos 7 dias|next (?:7|seven) days)\b/.test(phrase);
+  if (periods.length > 1 || (!periods.length && !requestedForecast &&
+      /\b(pasado|pasada|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|trimestre|\d+|ago|last month|last week)\b/.test(phrase))) {
     return { kind: 'sales-help' };
   }
-  return { kind: 'sales', period: analysis ? 'month' : 'today' };
+  const period = periods[0] || (contextPeriod !== 'latest' && contextPeriod) || (overview || followUp ? 'month' : 'today');
+  return { kind: 'sales', period, showReport, topic };
 }
 
 export function changeBusinessTheme(theme) {

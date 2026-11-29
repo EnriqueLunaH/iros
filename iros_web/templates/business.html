@@ -107,7 +107,7 @@
    {% include '_business_roni_proposal.html' %}
    <form id="roni-command-form" class="d-flex fd-col gap-sm px-lg py-md border-t-2 border-t-solid border-subtle">
     <label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Roni') }}</label>
-    <textarea id="roni-command" rows="2" required enterkeyhint="send" autocomplete="off" class="d-block w-p100 border-2 border-solid border-subtle rounded-lg bg-white text-main px-md py-sm {{ focus }}" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
+    <textarea id="roni-command" rows="2" required enterkeyhint="send" autocomplete="off" class="d-block w-p100 border-2 border-solid border-subtle rounded-lg bg-white text-main px-md py-sm {{ focus }}" placeholder="{{ t('Ej. ¿Cómo van mis ventas?') }}" maxlength="500"></textarea>
     <button id="roni-command-send" type="submit" disabled class="roni-send roni-touch w-p100 d-flex ai-center jc-center gap-sm px-md py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}{{ icon('arrow') }}</button>
    </form>
   </div>
