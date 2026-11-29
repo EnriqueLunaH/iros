@@ -6,17 +6,22 @@ const messages = {
 };
 const visibleSeconds = 3.2;
 
-export function initBusinessIsland(island, announcement) {
-  const pill = island.querySelector('.business-island-pill');
-  const content = island.querySelector('.business-island-content');
-  const label = island.querySelector('[data-island-label]');
-  const icons = island.querySelectorAll('[data-island-icon]');
+export function initWorkspaceIslands(groups) {
+  const islands = new Map(groups.map(group => [group.dataset.workspaceIsland, {
+    visual: group.querySelector('[data-island-visual]'),
+    pill: group.querySelector('.workspace-island-pill'),
+    content: group.querySelector('.workspace-island-content'),
+    label: group.querySelector('[data-island-label]'),
+    icons: group.querySelectorAll('[data-island-icon]'),
+    announcement: group.querySelector('[data-island-announcement]'),
+  }]));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let previousConnection, account, active, timeline, timer;
   let queue = [];
 
   function finish() {
-    island.hidden = true;
+    const { visual, pill, content, announcement } = active.island;
+    visual.hidden = true;
     pill.removeAttribute('style');
     content.removeAttribute('style');
     announcement.textContent = '';
@@ -27,9 +32,10 @@ export function initBusinessIsland(island, announcement) {
   function showNext() {
     if (active || !queue.length) return;
     active = queue.shift();
+    const { visual, pill, content, label, icons, announcement } = active.island;
     label.textContent = announcement.textContent = active.message;
     for (const icon of icons) icon.hidden = icon.dataset.islandIcon !== active.icon;
-    island.hidden = false;
+    visual.hidden = false;
 
     const gsap = window.gsap;
     if (!gsap || reducedMotion.matches) {
@@ -49,29 +55,35 @@ export function initBusinessIsland(island, announcement) {
       .to(pill, { clipPath: collapsed, opacity: 0, y: -10, scale: .82, duration: .34, ease: 'power3.in' }, '<+.07');
   }
 
-  function notify(icon, message) {
-    queue.push({ icon, message });
+  function notify(kind, icon, message) {
+    const island = islands.get(kind) ?? islands.get('combined');
+    if (!island) return;
+    queue.push({ kind, icon, message, island });
     showNext();
   }
 
   document.addEventListener('iros:network', ({ detail: { state } }) => {
     if (!Object.hasOwn(messages, state) || state === previousConnection) return;
-    if (state === 'offline' || previousConnection === 'offline') notify(state, t(messages[state]));
+    if (state === 'offline' || previousConnection === 'offline') notify('connection', state, t(messages[state]));
     previousConnection = state;
   });
-  document.addEventListener('iros:sale-confirmed', ({ detail: { total } }) => {
+  function notifyPayment(total, message, fallback) {
     const money = new Intl.NumberFormat(locale, {
       style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: total % 100 ? 2 : 0,
     });
-    notify('payment-received', Number.isSafeInteger(total) ? t('¡Recibiste {0}!', money.format(total / 100)) : t('¡Pago recibido!'));
-  });
-  document.addEventListener('iros:payment-issue', ({ detail: { message } }) => notify('payment-warning', message));
+    notify('payment', 'payment-received', Number.isSafeInteger(total) ? t(message, money.format(total / 100)) : t(fallback));
+  }
+  document.addEventListener('iros:sale-confirmed', ({ detail: { total } }) =>
+    notifyPayment(total, '¡Recibiste {0}!', '¡Pago recibido!'));
+  document.addEventListener('iros:purchase-confirmed', ({ detail: { total } }) =>
+    notifyPayment(total, '¡Pagaste {0}!', '¡Pago confirmado!'));
+  document.addEventListener('iros:payment-issue', ({ detail: { message } }) => notify('payment', 'payment-warning', message));
   document.addEventListener('iros:auth', ({ detail: { uid } }) => {
     if (uid === account) return;
     account = uid;
-    queue = queue.filter(notice => Object.hasOwn(messages, notice.icon));
-    if (active && !Object.hasOwn(messages, active.icon)) {
+    queue = queue.filter(notice => notice.kind !== 'payment');
+    if (active?.kind === 'payment') {
       timeline?.kill();
       clearTimeout(timer);
       finish();

@@ -19,14 +19,14 @@ const access = $('#personal-access');
 const workspace = $('#personal-dashboard');
 const params = new URLSearchParams(location.search);
 let paypalReturn = orderId && params.get('paypal_checkout') === '1' ? params.get('token') : null;
-const paypalCancelled = orderId && params.get('paypal_cancelled') === '1';
+let paypalCancelled = orderId && params.get('paypal_cancelled') === '1';
 if (paypalCancelled) {
   history.replaceState(null, '', location.pathname);
 }
-let auth, account = null, timer, lastPaid = false, refreshing = false;
+let auth, account = null, timer, previousOrderStatus, reportedReadFailure, refreshing = false;
 let sessionVersion = 0;
 let focusSignIn = false, focusWorkspace = false;
-let checkoutInFlight = false, orderAction;
+let checkoutInFlight = false, attemptedPayment = false, orderAction;
 let historySnapshot, historyData;
 const loginButton = $('#buyer-login');
 const logoutButtons = document.querySelectorAll('#buyer-logout, [data-personal-logout]');
@@ -46,6 +46,13 @@ const historyBadge = $('#personal-history-badge');
 const signInPrompt = orderId ? t('Accede a tu cuenta Personal para revisar y pagar la orden.')
   : t('Accede a tu perfil Personal para consultar tus compras y pagar con código.');
 const error = exception => { status.textContent = exception.message; };
+const paymentIssue = message => document.dispatchEvent(new CustomEvent('iros:payment-issue', { detail: { message } }));
+const orderIssues = {
+  failed: 'PayPal no completó el pago',
+  verification_required: 'El pago requiere verificación',
+  expired: 'La orden expiró',
+  cancelled: 'La orden fue cancelada',
+};
 
 const syncSignInVideo = initSignInVideo(access);
 
@@ -76,7 +83,8 @@ async function refreshOrder(version) {
   try {
     const order = await requestWithTimeout('/orders/' + encodeURIComponent(orderId));
     if (version !== sessionVersion) return;
-    if (lastPaid && order.status !== 'paid') return;
+    if (previousOrderStatus === 'paid' && order.status !== 'paid') return;
+    reportedReadFailure = false;
     $('#payment-summary').hidden = false;
     $('#payment-items').replaceChildren();
     for (const line of order.items) {
@@ -124,16 +132,26 @@ async function refreshOrder(version) {
       ? t('Esta orden debe pagarla el cliente autorizado.')
       : t('Revisa los productos y elige un método de pago en PayPal Sandbox.'));
     if (orderStatus.textContent !== message) orderStatus.textContent = message;
-    if (paid && !lastPaid) {
-      lastPaid = true;
-      $('#personal-page-title').focus({ preventScroll: true });
-      toast(t('¡Pago confirmado! Tu compra quedó registrada.'));
+    if (order.status !== previousOrderStatus) {
+      if (paid) {
+        $('#personal-page-title').focus({ preventScroll: true });
+        if (previousOrderStatus || attemptedPayment) {
+          document.dispatchEvent(new CustomEvent('iros:purchase-confirmed', { detail: { total: order.total } }));
+        }
+      } else if (Object.hasOwn(orderIssues, order.status)) {
+        paymentIssue(t(orderIssues[order.status]));
+      }
+      previousOrderStatus = order.status;
     }
   } catch (exception) {
-    if (version !== sessionVersion) return;
+    if (version !== sessionVersion || previousOrderStatus === 'paid') return;
     orderAction = undefined;
     updatePaymentControls();
     if (orderStatus.textContent !== exception.message) orderStatus.textContent = exception.message;
+    if (!reportedReadFailure && document.documentElement.dataset.internetState !== 'offline') {
+      reportedReadFailure = true;
+      paymentIssue(t('No se pudo consultar el pedido'));
+    }
   }
 }
 
@@ -226,6 +244,7 @@ async function submitOrder(action, paypalOrder) {
   if (!account || !action || checkoutInFlight) return;
   const version = sessionVersion;
   checkoutInFlight = true;
+  attemptedPayment = true;
   updatePaymentControls();
   checkoutStatus.textContent = action === 'capture'
     ? t('Verificando el pago con PayPal…') : t('Procesando tu pago con PayPal…');
@@ -240,7 +259,10 @@ async function submitOrder(action, paypalOrder) {
     checkoutStatus.textContent = '';
     await refreshOrder(version);
   } catch (exception) {
-    if (version === sessionVersion) checkoutStatus.textContent = exception.message;
+    if (version === sessionVersion && previousOrderStatus !== 'paid') {
+      checkoutStatus.textContent = exception.message;
+      paymentIssue(action === 'capture' ? t('No se pudo confirmar el pago') : t('No se pudo continuar con el pago'));
+    }
   } finally {
     if (version === sessionVersion) {
       checkoutInFlight = false;
@@ -275,7 +297,10 @@ $('#order-code-form')?.addEventListener('submit', async event => {
   } catch (exception) {
     if (version !== sessionVersion) return;
     orderCodeStatus.textContent = exception.message;
-    if (section === 'pay') orderCodeInput.focus();
+    if (section === 'pay') {
+      orderCodeInput.focus();
+      paymentIssue(t('No se pudo abrir el pedido'));
+    }
   } finally {
     if (version === sessionVersion) orderCodeSubmit.disabled = false;
   }
@@ -299,10 +324,14 @@ getFirebaseContext().then(({ app }) => {
   window.addEventListener('online', () => syncSession(auth.currentUser));
   onAuthStateChanged(auth, user => {
     sessionVersion++;
-    clearInterval(timer); account = user?.uid || null; lastPaid = false;
+    clearInterval(timer); account = user?.uid || null;
+    previousOrderStatus = undefined;
+    reportedReadFailure = false;
+    document.dispatchEvent(new CustomEvent('iros:auth', { detail: { uid: account } }));
     refreshing = false;
     historyData = historySnapshot = undefined;
     checkoutInFlight = false;
+    attemptedPayment = false;
     orderAction = undefined;
     updatePaymentControls();
     updateSidebarSession(document, user);
@@ -338,6 +367,10 @@ getFirebaseContext().then(({ app }) => {
     if (focusWorkspace) {
       focusWorkspace = false;
       ($('#personal-page-title') || $('[data-route-path]:not([hidden]) h1')).focus();
+    }
+    if (paypalCancelled) {
+      paypalCancelled = false;
+      paymentIssue(t('Cancelaste el pago en PayPal'));
     }
     if (paypalReturn) void submitOrder('checkout', paypalReturn);
     syncSectionRequests();

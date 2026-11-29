@@ -497,6 +497,13 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "¡Pagaste {0}!": "You paid {0}!",
+    "¡Pago confirmado!": "Payment confirmed!",
+    "No se pudo consultar el pedido": "Could not check the order",
+    "No se pudo confirmar el pago": "Could not confirm the payment",
+    "No se pudo continuar con el pago": "Could not continue with the payment",
+    "No se pudo abrir el pedido": "Could not open the order",
+    "Cancelaste el pago en PayPal": "You canceled the payment in PayPal",
     "¡Recibiste {0}!": "You received {0}!",
     "¡Pago recibido!": "Payment received!",
     "PayPal no completó el pago": "PayPal did not complete the payment",

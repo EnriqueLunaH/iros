@@ -1,9 +1,9 @@
 import { t } from './i18n.mjs';
-import { initBusinessIsland } from './business-island.mjs';
+import { initWorkspaceIslands } from './workspace-island.mjs';
 
 const indicators = [...document.querySelectorAll('[data-network-status]')];
-const island = document.getElementById('business-island');
-if (island) initBusinessIsland(island, document.getElementById('business-announcement'));
+const islands = [...document.querySelectorAll('[data-workspace-island]')];
+if (islands.length) initWorkspaceIslands(islands);
 const labels = {
   checking: t('Verificando conexión…'),
   online: t('Con conexión'),
@@ -63,7 +63,7 @@ function syncConnection() {
   void checkConnection();
 }
 
-if (indicators.length || island) {
+if (indicators.length || islands.length) {
   window.addEventListener('offline', syncConnection);
   window.addEventListener('online', syncConnection);
   window.addEventListener('pageshow', event => { if (event.persisted) syncConnection(); });

@@ -47,7 +47,7 @@
 }
 .business-workspace-theme .network-status[data-network-status='online'] [data-network-icon] {color: var(--dashboard-green-ink);}
 .business-workspace-theme .network-status[data-network-status='offline'] [data-network-icon] {color: var(--dashboard-danger-ink);}
-.business-island {
+.workspace-island {
   position: fixed;
   z-index: 60;
   inset-block-start: calc(env(safe-area-inset-top, 0px) + .65rem);
@@ -57,7 +57,7 @@
   pointer-events: none;
   filter: drop-shadow(0 .38rem .75rem rgb(0 0 0 / .14));
 }
-.business-island-pill {
+.workspace-island-pill {
   box-sizing: border-box;
   max-inline-size: 100%;
   border: 1px solid rgb(var(--border-subtle));
@@ -65,7 +65,7 @@
   background: rgb(var(--bg-base));
   color: rgb(var(--text-main));
 }
-.business-island-content {
+.workspace-island-content {
   display: flex;
   align-items: center;
   gap: .58rem;
@@ -87,9 +87,9 @@
 [data-island-icon='offline'] {background: var(--dashboard-danger); color: var(--dashboard-danger-ink);}
 [data-island-icon='online'], [data-island-icon='payment-received'] {background: var(--dashboard-green); color: var(--dashboard-green-ink);}
 [data-island-icon='payment-warning'] {background: var(--dashboard-warning); color: var(--dashboard-warning-ink);}
-:root[data-color-scheme='dark'] .business-island {filter: drop-shadow(0 .45rem .85rem rgb(0 0 0 / .45));}
+:root[data-color-scheme='dark'] .workspace-island {filter: drop-shadow(0 .45rem .85rem rgb(0 0 0 / .45));}
 @media (max-width: 25rem) {
-  .business-island-content {gap: .45rem; padding-inline-end: .75rem; font-size: .85rem;}
+  .workspace-island-content {gap: .45rem; padding-inline-end: .75rem; font-size: .85rem;}
 }
 .workspace-search, .workspace-icon {
   display: inline-flex;
@@ -184,7 +184,6 @@
 .workspace-shell .seller-nav:disabled {opacity: .55; cursor: default;}
 .business-nav .business-logout {margin-block-start: .7rem;}
 .business-sidebar-footer {display: grid; gap: .7rem; padding: 1rem .7rem;}
-.business-sidebar-footer .network-status {justify-self: start;}
 .business-sandbox {
   display: flex;
   align-items: center;
@@ -703,7 +702,7 @@
 }
 @media (min-width: 80rem) {
   .workspace-shell .seller-sidebar {width: clamp(12rem, 15vw, 13.5rem);}
-  .workspace-drawer-toggle, .workspace-shell .seller-topbar .network-status {display: none;}
+  .workspace-drawer-toggle {display: none;}
   .workspace-search {justify-content: flex-start; inline-size: clamp(9.5rem, 16vw, 15rem);}
 }
 @media (max-width: 44rem) {
@@ -715,7 +714,6 @@
 }
 @media (max-width: 30rem) {
   .workspace-shell .seller-topbar {gap: .35rem;}
-  .workspace-shell .seller-topbar .network-status:not([data-network-status="offline"]) {display: none;}
   .workspace-icon, .workspace-search {padding-inline: .4rem;}
   .dashboard-card-heading h2 {font-size: .95rem;}
   .overview-kpi dt {align-items: flex-start;}

@@ -1,0 +1,22 @@
+{% from '_icons.html' import icon %}
+
+{% macro workspace_island(id, kind) -%}
+<div data-workspace-island="{{ kind }}">
+  <div id="{{ id }}-island" data-island-visual class="workspace-island" hidden aria-hidden="true">
+    <div class="workspace-island-pill">
+      <div class="workspace-island-content">
+        {% if kind != 'payment' %}
+        <span data-island-icon="offline" hidden>{{ icon('wifi-off') }}</span>
+        <span data-island-icon="online" hidden>{{ icon('wifi') }}</span>
+        {% endif %}
+        {% if kind != 'connection' %}
+        <span data-island-icon="payment-received" hidden>{{ icon('check') }}</span>
+        <span data-island-icon="payment-warning" hidden>{{ icon('warning') }}</span>
+        {% endif %}
+        <span data-island-label></span>
+      </div>
+    </div>
+  </div>
+  <p id="{{ id }}-announcement" data-island-announcement class="sr-only" role="status" aria-atomic="true"></p>
+</div>
+{%- endmacro %}

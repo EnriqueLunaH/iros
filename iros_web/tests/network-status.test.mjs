@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
 import { locale } from '../static/js/i18n.mjs';
 
-const source = ['business-island.mjs', 'network-status.mjs'].map(file =>
+const source = ['workspace-island.mjs', 'network-status.mjs'].map(file =>
   readFileSync(new URL('../static/js/' + file, import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /m, '')
 ).join('\n');
@@ -15,13 +15,16 @@ const indicator = `<div data-network-status="checking" role="status">
   <span data-network-icon="offline" hidden></span><span data-network-label>Verificando conexión…</span>
 </div>`;
 
-const business = `<div id="business-island" hidden><div class="business-island-pill"><div class="business-island-content">
+const islandMarkup = (id, kind) => `<div data-workspace-island="${kind}"><div id="${id}-island" data-island-visual hidden>
+  <div class="workspace-island-pill"><div class="workspace-island-content">
   <span data-island-icon="offline" hidden></span><span data-island-icon="online" hidden></span>
   <span data-island-icon="payment-received" hidden></span><span data-island-icon="payment-warning" hidden></span>
-  <span data-island-label></span></div></div></div><p id="business-announcement" role="status"></p>`;
+  <span data-island-label></span></div></div></div><p id="${id}-announcement" data-island-announcement role="status"></p></div>`;
 
-function fixture({ online = true, fetch, island = false } = {}) {
-  const { document, window } = parseHTML(`<html><body>${island ? business : `<header>${indicator}</header><aside>${indicator}</aside>`}
+function fixture({ online = true, fetch, island = false, personal = false } = {}) {
+  const markup = personal ? islandMarkup('personal-connection', 'connection') + islandMarkup('personal-payment', 'payment') :
+    island ? islandMarkup('business', 'combined') : `<header>${indicator}</header><aside>${indicator}</aside>`;
+  const { document, window } = parseHTML(`<html><body>${markup}
     <script id="iros-network" data-worker-url="/offline-worker.js?lang=es"></script></body></html>`);
   const probes = [], registrations = [], states = [];
   let dismiss;
@@ -153,6 +156,21 @@ test('Business delivers payment and network notices separately and drops payment
   f.emit('iros:auth', { uid: 'another-seller' });
   assert.equal(message(), '');
   assert.equal(f.document.getElementById('business-island').hidden, true);
+});
+
+test('Personal uses two separate capsules without overlapping or mixing their messages', async () => {
+  const f = fixture({ personal: true });
+  const get = id => f.document.getElementById(id);
+  await settle();
+  f.setOnline(false);
+  f.emit('iros:purchase-confirmed', { total: 45050 });
+  assert.equal(get('personal-connection-island').hidden, false);
+  assert.equal(get('personal-payment-island').hidden, true);
+  f.dismiss();
+  assert.equal(get('personal-connection-island').hidden, true);
+  assert.equal(get('personal-payment-announcement').textContent, '¡Pagaste $450.50!');
+  f.dismiss();
+  assert.equal(get('personal-payment-island').hidden, true);
 });
 
 test('an earlier probe cannot overwrite the offline state when the browser loses its connection', async () => {

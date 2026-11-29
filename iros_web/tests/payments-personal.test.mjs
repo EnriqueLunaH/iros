@@ -27,17 +27,30 @@ const source = ['signin-video.mjs', 'sidebar-session.mjs', 'payment-history.mjs'
   readFileSync(`static/js/${file}`, 'utf8').replace(/^import .*;\r?\n/gm, '').replace('export function', 'function')
 ).join('\n');
 
+test('Personal renders separate connection and payment capsules on the dashboard and payment return', () => {
+  for (const section of ['overview', 'order']) {
+    const { document } = parseHTML(html[section]);
+    assert.equal(document.querySelectorAll('[data-workspace-island]').length, 2);
+    assert.ok(document.querySelector('[data-workspace-island=connection] #personal-connection-island[hidden]'));
+    assert.ok(document.querySelector('[data-workspace-island=payment] #personal-payment-island[hidden]'));
+    assert.equal(document.querySelector('[data-network-status]'), null);
+  }
+});
+
 async function personalPage(paymentRequest, { section = 'order', signedIn = true, signInWithPopup, search = '' } = {}) {
   const { window, document } = parseHTML(html[section]);
   const get = id => document.getElementById(id);
   const navigations = [];
   const historyChanges = [];
+  const notices = [];
+  document.addEventListener('iros:purchase-confirmed', event => notices.push(event.detail.total));
+  document.addEventListener('iros:payment-issue', event => notices.push(event.detail.message));
   const timeouts = new Map();
   let signIn, poll;
   const welcomeVideo = document.querySelector('#personal-signin-media video');
   if (welcomeVideo) welcomeVideo.pause = () => {};
   vm.runInNewContext(source, {
-    window, document, AbortController, URLSearchParams, language, locale, t, paymentRequest,
+    window, document, AbortController, URLSearchParams, language, locale, t, paymentRequest, CustomEvent: window.CustomEvent,
     paymentMoney: cents => `$${cents / 100}`, amount: cents => `$${cents / 100}`, createRoniToast: () => () => {},
     ResizeObserver: class { observe() {} }, drawOverviewChart() {}, renderOverviewRows() {},
     date: key => new Date(key + 'T00:00:00Z'), countFormat: new Intl.NumberFormat(locale),
@@ -55,7 +68,7 @@ async function personalPage(paymentRequest, { section = 'order', signedIn = true
   await settle();
   await signIn(signedIn ? { uid: 'test-buyer' } : null);
   await settle();
-  return { get, navigations, historyChanges, signIn, poll, expireReads: () => timeouts.forEach(callback => callback()) };
+  return { get, navigations, historyChanges, notices, signIn, poll, expireReads: () => timeouts.forEach(callback => callback()) };
 }
 
 test('Personal explains when Firebase rejects the host or the Google window closes', async () => {
@@ -74,6 +87,22 @@ test('Personal explains when Firebase rejects the host or the Google window clos
   await settle();
   assert.match(get('payment-status').textContent, /La ventana de Google se cerró/);
   assert.equal(login.disabled, false);
+});
+
+test('Personal announces a confirmed payment or verification issue only when the order changes', async () => {
+  let status = 'processing';
+  const buyer = await personalPage(async () => ({ ...order, status }));
+  assert.deepEqual(buyer.notices, []);
+  status = 'verification_required';
+  await buyer.poll();
+  await buyer.poll();
+  assert.deepEqual(buyer.notices, ['El pago requiere verificación']);
+  status = 'paid';
+  await buyer.poll();
+  await buyer.poll();
+  assert.deepEqual(buyer.notices, ['El pago requiere verificación', 9000]);
+  const revisited = await personalPage(async () => ({ ...order, status: 'paid' }));
+  assert.deepEqual(revisited.notices, []);
 });
 
 test('Personal selects purchase periods and clears dashboard and table data on sign-out', async () => {
@@ -229,6 +258,7 @@ test('an unlinked buyer can approve the order in Sandbox, including after cancel
   assert.deepEqual(buyer.historyChanges, ['/pay/' + orderId]);
   assert.deepEqual(requests, [orderPath]);
   assert.match(buyer.get('payment-checkout-status').textContent, /Cancelaste el pago/);
+  assert.deepEqual(buyer.notices, ['Cancelaste el pago en PayPal']);
   buyer.get('payment-pay').click();
   await settle();
   assert.deepEqual(buyer.navigations, [approval]);
@@ -262,6 +292,7 @@ test('returning from PayPal waits for the signed-in buyer to confirm the payment
   await settle();
   assert.equal(requests.filter(path => path.endsWith('/capture')).length, 1);
   assert.equal(buyer.get('personal-page-title').textContent, 'Pago confirmado');
+  assert.deepEqual(buyer.notices, [9000]);
   assert.equal(buyer.get('payment-success').hidden, false);
   assert.equal(buyer.get('payment-pay').hidden, true);
 });

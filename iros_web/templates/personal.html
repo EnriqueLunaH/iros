@@ -3,7 +3,7 @@
 {% from '_icons.html' import icon, mark %}
 {% from '_signin_media.html' import signin_media %}
 {% from '_theme_picker.html' import theme_picker %}
-{% from '_connection_status.html' import connection_status %}
+{% from '_workspace_island.html' import workspace_island %}
 {% set light_theme_color = '#fafafa' %}
 {% set dark_theme_color = '#101010' %}
 {% set sections = [
@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business-workspace.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/personal.css') }}">
+<script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
 {% endblock %}
 {% block body %}
 <main class="business-workspace-theme" {% if is_workspace %}data-spa data-active-section="{{ section }}"{% endif %} data-personal-section="{{ section }}" data-payment-order="{{ order_id|default('') }}">
@@ -82,7 +83,6 @@
             <span class="business-sandbox-icon">{{ icon('card') }}</span>
             <span><strong>PayPal Sandbox</strong><small>{{ t('Modo de prueba') }}</small></span>
           </a>
-          {{ connection_status() }}
         </div>
       </div>
     </aside>
@@ -95,7 +95,6 @@
           <p class="store-name-display">IROS Personal</p>
         </div>
         <a href="{{ url_for('personal_section', section='pay') }}" class="workspace-search {{ focus }}" aria-label="{{ t('Pagar con código') }}">{{ icon('keypad') }}<span>{{ t('Pagar con código') }}</span></a>
-        {{ connection_status(compact=true) }}
         <button id="personal-help-open" type="button" aria-label="{{ t('Ayuda de pago') }}" aria-controls="personal-help" aria-expanded="false" class="workspace-icon workspace-roni-toggle {{ focus }}">{{ icon('card') }}<span>{{ t('Ayuda') }}</span></button>
         <div id="sidebar-account" class="seller-identity">
           {% include '_workspace_account.html' %}
@@ -122,6 +121,8 @@
       {% include '_personal_help.html' %}
     </div>
   </div>
+  {{ workspace_island('personal-connection', 'connection') }}
+  {{ workspace_island('personal-payment', 'payment') }}
 </main>
 <aside id="payment-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="{{ t('Notificación de pago') }}" inert><p id="payment-toast-message" class="fg-1 m-0" role="status" aria-live="polite"></p><button id="payment-toast-close" type="button" aria-label="{{ t('Cerrar notificación') }}" class="workspace-icon {{ focus }}">{{ t('Cerrar') }}</button></aside>
 {% if is_workspace %}{% include '_payment_history_table.html' %}{% endif %}
