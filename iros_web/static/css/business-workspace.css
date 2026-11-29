@@ -645,6 +645,7 @@
   background: rgb(var(--dashboard-chrome));
   box-shadow: -14px 0 42px rgb(22 19 42 / .2), 0 0 0 150vmax rgb(30 25 54 / .22);
 }
+#business-shell .roni-sidebar {color: rgb(var(--text-main));}
 .workspace-shell .workspace-aside.is-open {display: grid;}
 #business-shell :is(.roni-header, .roni-footer) {background: rgb(var(--dashboard-chrome));}
 #business-shell .roni-mark {color: var(--dashboard-accent-ink); background: var(--dashboard-tint);}

@@ -3,7 +3,7 @@
   <p class="m-0 fs-xl fw-600">{{ t('¿En qué te ayudo hoy?') }}</p>
   <p class="mt-xs mb-md fs-sm text-muted">{{ t('Consulta productos y ventas o pide un cambio en tu catálogo.') }}</p>
   <div class="d-grid gap-sm">
-   {% for prompt, symbol in [('¿Qué productos tengo?', 'box'), ('¿Cuánto vendí hoy?', 'receipt'), ('¿Cómo vinculo PayPal?', 'card')] %}
+   {% for prompt, symbol in [('¿Qué productos tengo?', 'box'), ('¿Cuánto vendí hoy?', 'receipt'), ('¿Qué me recomiendas para vender más?', 'spark'), ('¿Cómo vinculo PayPal?', 'card')] %}
    <button type="button" data-roni-prompt class="roni-touch d-flex ai-center gap-sm px-sm py-xs rounded-lg border-2 border-solid border-subtle bg-white text-main text-start fs-sm fw-600 hover-bg-surface cursor-pointer {{ focus }}">{{ icon(symbol) }}<span>{{ t(prompt) }}</span></button>
    {% endfor %}
   </div>

@@ -411,6 +411,9 @@ class PaymentsTests(unittest.TestCase):
             ('ours-today', 'seller', 'paid', 4500, now - timedelta(minutes=20)),
             ('ours-yesterday', 'seller', 'paid', 3500, now - timedelta(hours=2)),
             ('ours-earlier', 'seller', 'paid', 1200, now - timedelta(days=10)),
+            ('our-first-day', 'seller', 'paid', 2000, now.replace(month=1, day=1, hour=0)),
+            ('previous-year', 'seller', 'paid', 6700, now.replace(month=1, day=1, hour=0) - timedelta(seconds=1)),
+            ('future', 'seller', 'paid', 9900, now + timedelta(minutes=1)),
             ('unconfirmed', 'seller', 'awaiting_approval', 9000, now - timedelta(minutes=10)),
             ('other', 'other-seller', 'paid', 11000, now - timedelta(minutes=1)),
         ]
@@ -430,6 +433,14 @@ class PaymentsTests(unittest.TestCase):
             self.assertEqual(latest['latest'], {'paidAt': '2026-11-28T00:40:00-06:00', 'totalCents': 4500,
                                                 'totalMXN': '45.00', 'items': [{'name': 'Café', 'quantity': 1}]})
             self.assertNotIn('test-buyer', json.dumps(latest))
+            year = self.request(route + 'year').json
+            self.assertEqual((year['count'], year['totalCents']), (4, 11200))
+            self.assertEqual(year['report']['from'], '2026-01-01')
+            self.assertEqual(year['report']['through'], '2026-11-28')
+            self.assertEqual(year['report']['bucketKind'], 'month')
+            self.assertEqual(year['report']['series'][0], {'key': '2026-01-01', 'totalCents': 2000, 'orders': 1})
+            self.assertEqual(year['report']['ticketCents'], 2800)
+            self.assertNotIn('test-buyer', json.dumps(year))
             self.assertEqual(self.request(route + 'today', uid='unlinked').json['totalCents'], 0)
             self.assertEqual(self.request(route + 'today&seller=other-seller').status_code, 400)
             self.assertEqual(self.request(route + 'forever').status_code, 400)

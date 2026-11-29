@@ -45,6 +45,10 @@ test('Roni classifies supported sales periods and skips catalog instructions', (
   assert.equal(f.businessIntent('¿Cuánto vendí hoy?').period, 'today');
   assert.equal(f.businessIntent('¿Y ayer?', '¿Cuánto vendí hoy?').period, 'yesterday');
   assert.equal(f.businessIntent('Ventas de esta semana').period, 'week');
+  assert.equal(f.businessIntent('Muéstrame las ventas de este año').period, 'year');
+  assert.equal(f.businessIntent('Qué productos se venden juntos este mes').period, 'month');
+  assert.equal(f.businessIntent('Pronóstico de los próximos 7 días').period, 'month');
+  assert.equal(f.businessIntent('¿Qué me recomiendas para vender más?').period, 'month');
   assert.equal(f.businessIntent('Ventas de los últimos 30 días').period, 'last30');
   assert.equal(f.businessIntent('Show my latest sale').period, 'latest');
   assert.equal(f.businessIntent('How much did I sell today?').period, 'today');

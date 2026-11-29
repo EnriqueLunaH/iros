@@ -15,7 +15,7 @@ import { getFirebaseApp } from './firebase-app.js';
 import { syncBusinessSession } from './business-session.mjs';
 import { createRoniContext } from './roni-context.mjs';
 import { initRoniChat } from './roni-chat.mjs';
-import { businessIntent, changeBusinessTheme, rememberBusinessSales, runBusinessIntent, saveBusinessName, setBusinessOwner } from './business-assistant.mjs';
+import { businessIntent, changeBusinessTheme, describeSales, rememberBusinessSales, runBusinessIntent, saveBusinessName, setBusinessOwner } from './business-assistant.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const voiceStatus = document.querySelector('#roni-voice-status');
@@ -39,11 +39,6 @@ let voiceAccount = null;
 const context = createRoniContext({ onChange: () => chat.render() });
 
 const businessActions = { online: () => nano.online, saveStoreName: name => catalog.saveStoreName(name) };
-
-function businessAction(text, previousText) {
-  const action = businessIntent(text, previousText);
-  return action ? runBusinessIntent(action, businessActions) : null;
-}
 
 function errorText(error) {
   if (error?.name === 'NotAllowedError') return t('Permite el acceso al micrófono en tu navegador y vuelve a conectar a Roni.');
@@ -78,7 +73,12 @@ const voice = new VoiceSession({
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: t('La cuenta cambió. Vuelve a conectar a Roni.') };
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
       onSales(sales, session) {
-        if (voice.session === session && voiceAccount === user.uid) rememberBusinessSales(sales.period, sales);
+        if (voice.session !== session || voiceAccount !== user.uid) return;
+        rememberBusinessSales(sales.period, sales);
+        if (Number.isSafeInteger(sales.count) && Number.isSafeInteger(sales.totalCents)) {
+          context.record('assistant', describeSales(sales.period, sales), 'Gemini Live', undefined, sales.report);
+          if (sales.report) document.dispatchEvent(new CustomEvent('iros:roni-sales-report'));
+        }
       },
       async onAction(name, args, session, isPending) {
         const isCurrent = () => isPending() && voice.state === 'active' && voice.session === session &&
@@ -204,14 +204,17 @@ form.addEventListener('submit', async event => {
   const generation = writtenGeneration;
   const previous = context.snapshot(catalog.pendingProposal);
   const previousText = context.recent().findLast(message => message.role === 'user')?.text;
-  const action = businessAction(text, previousText);
+  const action = businessIntent(text, previousText);
   command.value = '';
   context.record('user', text);
   const engine = action ? 'IROS' : nano.online ? t('Gemini en la nube') : 'Gemini Nano';
   chat.setPending(engine);
   try {
-    const answer = action ? { text: await action, source: 'IROS' } : await nano.interpret(text, previous, chat.setPending);
-    if (generation === writtenGeneration && answer) context.record('assistant', answer.text, answer.source, answer.catalog);
+    let report;
+    const answer = action ? {
+      text: await runBusinessIntent(action, { ...businessActions, onReport: data => { report = data; } }), source: 'IROS',
+    } : await nano.interpret(text, previous, chat.setPending);
+    if (generation === writtenGeneration && answer) context.record('assistant', answer.text, answer.source, answer.catalog, report);
   } catch (error) {
     if (generation === writtenGeneration) context.record('assistant', errorText(error), 'IROS');
   } finally {

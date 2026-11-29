@@ -85,6 +85,10 @@ document.addEventListener('iros:roni-proposal', () => {
   if (!assistantDesktop.matches && !assistant.classList.contains('is-open')) openAssistant(assistantTitle);
   chatScroller.scrollTop = chatScroller.scrollHeight;
 });
+document.addEventListener('iros:roni-sales-report', () => {
+  if (!assistantDesktop.matches && !assistant.classList.contains('is-open')) openAssistant(assistantTitle);
+  chatScroller.querySelector('.roni-chat-bubble:last-child')?.scrollIntoView({ block: 'start' });
+});
 assistant.querySelectorAll('[data-roni-prompt]').forEach(button => button.addEventListener('click', () => {
   command.value = button.textContent.trim();
   command.focus();

@@ -17,12 +17,13 @@ from flask import abort, jsonify, render_template, request
 from i18n import payment_message
 from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, approval_link, request_id
 from paypal_links import PayPalLinks
+from sales_analytics import HISTORY_DAYS, analyze_sales
 from voice_catalog import read_catalog
 from voice_relay import TokenVerifier
 
 
 SALES_TIME_ZONE = ZoneInfo('America/Mexico_City')
-SALES_PERIODS = ('today', 'yesterday', 'week', 'month', 'last7', 'last30', 'latest')
+SALES_PERIODS = ('today', 'yesterday', 'week', 'month', 'year', 'last7', 'last30', 'latest')
 ORDER_CODE_LIFETIME = 300
 ORDER_CODE_ATTEMPT_LIMIT = 5
 
@@ -92,6 +93,7 @@ def read_seller_sales(app, uid, period):
     starts = {
         'today': today, 'yesterday': today - timedelta(days=1),
         'week': today - timedelta(days=today.weekday()), 'month': today.replace(day=1),
+        'year': today.replace(month=1, day=1),
         'last7': today - timedelta(days=6), 'last30': today - timedelta(days=29),
     }
     start = midnight(starts[period]) if period != 'latest' else 0
@@ -105,13 +107,30 @@ def read_seller_sales(app, uid, period):
             count, total = (1, recent['total']) if recent else (0, 0)
         else:
             count, total = db.execute(f'SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders {where}', params).fetchone()
+            history_start = min(start, midnight(today - timedelta(days=HISTORY_DAYS)))
+            now_stop = int(now.timestamp()) + 1
+            first_paid = db.execute(
+                "SELECT MIN(paid) FROM orders WHERE seller=? AND status='paid' AND paid<?", (uid, now_stop)
+            ).fetchone()[0]
+            rows = db.execute(
+                f'SELECT total, paid, items FROM orders {where} ORDER BY paid DESC, id DESC',
+                (uid, history_start, now_stop),
+            ).fetchall()
     latest = None if not recent else dict(
         totalCents=recent['total'], totalMXN=amount(recent['total'])['value'],
         paidAt=datetime.fromtimestamp(recent['paid'], SALES_TIME_ZONE).isoformat(timespec='seconds'),
         items=[dict(name=item['name'], quantity=item['quantity']) for item in json.loads(recent['items'])],
     )
-    return dict(period=period, currency='MXN', timezone=SALES_TIME_ZONE.key, count=count,
-                totalCents=total, totalMXN=amount(total)['value'], latest=latest)
+    summary = dict(period=period, currency='MXN', timezone=SALES_TIME_ZONE.key, count=count,
+                   totalCents=total, totalMXN=amount(total)['value'], latest=latest)
+    if period != 'latest':
+        end = today - timedelta(days=1) if period == 'yesterday' else today
+        summary['report'] = analyze_sales(
+            rows, period=period, start=starts[period], end=end, now=now, timezone=SALES_TIME_ZONE,
+            first_paid_day=datetime.fromtimestamp(first_paid, SALES_TIME_ZONE).date() if first_paid is not None else None,
+        )
+        summary['report']['ticketCents'] = round(total / count) if count else None
+    return summary
 
 
 def view_order(order):

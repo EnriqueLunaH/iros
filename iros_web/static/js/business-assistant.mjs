@@ -10,13 +10,15 @@ const salesPeriods = {
   latest: /\b(ultima venta|venta mas reciente|last sale|latest sale)\b/,
   yesterday: /\b(ayer|yesterday)\b/,
   today: /\b(hoy|today)\b/,
-  week: /\b(esta semana|this week)\b/,
-  month: /\b(este mes|this month)\b/,
+  week: /\b(esta semana|semana actual|de la semana|semanales|this week)\b/,
+  month: /\b(este mes|mes actual|del mes|mensuales|this month)\b/,
+  year: /\b(este ano|ano actual|del ano|anuales|this year|year to date|ytd)\b/,
   last7: /\b(ultimos (7|siete) dias|ultima semana|last (7|seven) days)\b/,
   last30: /\b(ultimos (30|treinta) dias|last (30|thirty) days)\b/,
 };
 const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const salesWords = /\b(ventas?|vendi|vendio|vendimos|vendiste|vendido|vendieron|cobre|cobramos|cobros|ingresos|facture|sales?|sell|sold|revenue)\b/;
+const analysisWords = /\b(pronostico|pronostica|proyecta|estacionalidad|productos? estrella|mas vendidos?|menos vendidos?|mas se vende[n]?|menos se vende[n]?|mas (?:ingresos|aporta|rotacion)|rentabilidad|abc xyz|ticket promedio|venta cruzada|vend(?:e[n]?|en) juntos|productos juntos|combos?|recomiend\w*|recomendaciones|forecast|best sell\w*|worst sell\w*|average order|basket analysis|bundles?|business health|salud del negocio|crecer (?:mi|el) negocio|mejorar (?:mis|las) ventas)\b/;
 const salesCache = new Map();
 let salesOwner;
 
@@ -49,15 +51,18 @@ export function businessIntent(text, previousText = '') {
     const matches = Object.keys(themes).filter(theme => themes[theme].test(phrase));
     return matches.length === 1 && !/\b(no|not)\b/.test(phrase) ? { kind: 'theme', theme: matches[0] } : { kind: 'theme-help' };
   }
-  if (/^(?:crea|agrega|registra|edita|cambia|modifica|archiva|elimina|create|add|update|delete)\b/.test(phrase)
-        || /^(?:consulta|busca|muestra|lookup|find|show) (?:(?:el|un|the) )?(?:producto|product|sku)\b/.test(phrase)) return null;
-  if (!salesWords.test(phrase) && !(/^(y|and)\b/.test(phrase) && salesWords.test(normalize(previousText)))) return null;
+  if (/^(?:crea|agrega|registra|edita|cambia|modifica|archiva|elimina|create|add|update|delete)\b/.test(phrase)) return null;
+  const analysis = analysisWords.test(phrase);
+  if (!analysis && /^(?:consulta|busca|muestra|lookup|find|show) (?:(?:el|un|the) )?(?:producto|product|sku)\b/.test(phrase)) return null;
   const periods = Object.keys(salesPeriods).filter(period => salesPeriods[period].test(phrase));
+  const followUp = /^(y|and)\b/.test(phrase) && (periods.length || salesWords.test(normalize(previousText)));
+  if (!analysis && !salesWords.test(phrase) && !followUp) return null;
   if (periods.length === 1) return { kind: 'sales', period: periods[0] };
-  if (periods.length > 1 || /\b(pasado|pasada|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|\d+|ago|last month|last week)\b/.test(phrase)) {
+  if (!periods.length && analysis && /\b(proximos dias|proximos 7 dias|next (?:7|seven) days)\b/.test(phrase)) return { kind: 'sales', period: 'month' };
+  if (periods.length > 1 || /\b(pasado|pasada|anteayer|lunes|martes|miercoles|jueves|viernes|sabado|domingo|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|trimestre|\d+|ago|last month|last week)\b/.test(phrase)) {
     return { kind: 'sales-help' };
   }
-  return { kind: 'sales', period: 'today' };
+  return { kind: 'sales', period: analysis ? 'month' : 'today' };
 }
 
 export function changeBusinessTheme(theme) {
@@ -73,38 +78,42 @@ export async function saveBusinessName(name, { online, saveStoreName }) {
   } catch (error) { return { status: 'error', message: error.message }; }
 }
 
-export async function runBusinessIntent(action, { saveStoreName, online = () => navigator.onLine !== false &&
+export async function runBusinessIntent(action, { onReport = () => {}, saveStoreName, online = () => navigator.onLine !== false &&
   document.documentElement.dataset.internetState !== 'offline' } = {}) {
   if (action.kind === 'paypal-help') return t('Para vincular PayPal, abre Business → Ajustes → Cobros y pulsa Vincular PayPal Business. En PayPal inicia sesión con tu cuenta Business de Sandbox. Si no tienes una, créala en PayPal Developer → Testing Tools → Sandbox Accounts. Autoriza a IROS y vuelve a Ajustes para verificar el vínculo. IROS usa las credenciales de su propia app REST. Mantén tu Client Secret y tu contraseña fuera del chat. Así podrás hacer cobros de prueba.');
   if (action.kind === 'store-name-help') return t('¿Qué nombre quieres ponerle a tu tienda?');
   if (action.kind === 'store-name') return (await saveBusinessName(action.name, { online, saveStoreName })).message;
   if (action.kind === 'theme-help') return t('Puedes elegir Día, Noche o Sistema.');
-  if (action.kind === 'sales-help') return t('Puedo consultar hoy, ayer, esta semana, este mes, los últimos 7 o 30 días, o la última venta.');
+  if (action.kind === 'sales-help') return t('Puedo consultar hoy, ayer, esta semana, este mes, este año, los últimos 7 o 30 días, o la última venta.');
   if (action.kind === 'theme') {
     if (!changeBusinessTheme(action.theme)) return t('No pude cambiar el tema en este dispositivo.');
     const labels = { day: t('Día'), night: t('Noche'), device: t('Sistema') };
     return t('El tema ahora es {0}.', labels[action.theme]);
   }
   if (action.kind !== 'sales' || !Object.hasOwn(salesPeriods, action.period)) return t('Esa acción no está disponible.');
-  if (!online()) {
+  function cachedReport() {
     const cached = salesCache.get(action.period);
-    if (!cached) return t('Conéctate para consultar las ventas confirmadas de tu cuenta.');
+    if (!cached) return null;
     const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }).format(cached.savedAt);
+    onReport(cached.sales.report);
     return t('Copia de la consulta del {0}, sin actualizar: {1}', date, describeSales(action.period, cached.sales));
   }
+  if (!online()) return cachedReport() ?? t('Conéctate para consultar las ventas confirmadas de tu cuenta.');
   const owner = salesOwner;
   let sales;
   try {
     sales = await paymentRequest('/sales-insights?period=' + encodeURIComponent(action.period), undefined, AbortSignal.timeout(8000));
   } catch {
-    return t('No pude consultar tus ventas confirmadas. Comprueba la conexión e inténtalo nuevamente.');
+    if (owner !== salesOwner) return t('La cuenta cambió.');
+    return cachedReport() ?? t('No pude consultar tus ventas confirmadas. Comprueba la conexión e inténtalo nuevamente.');
   }
   if (owner !== salesOwner) return t('La cuenta cambió.');
   rememberBusinessSales(action.period, sales);
+  onReport(sales.report);
   return describeSales(action.period, sales);
 }
 
-function describeSales(period, sales) {
+export function describeSales(period, sales) {
   const money = cents => `${paymentMoney(cents)} MXN`;
   if (period === 'latest') {
     if (!sales.latest) return t('Todavía no tienes ventas confirmadas en PayPal Sandbox.');
@@ -114,7 +123,7 @@ function describeSales(period, sales) {
     return items ? `${summary} ${items}.` : summary;
   }
   const labels = {
-    today: t('Hoy'), yesterday: t('Ayer'), week: t('Esta semana'), month: t('Este mes'),
+    today: t('Hoy'), yesterday: t('Ayer'), week: t('Esta semana'), month: t('Este mes'), year: t('Este año'),
     last7: t('Últimos 7 días'), last30: t('Últimos 30 días'),
   };
   const pattern = sales.count === 1 ? '{0} · {1} MXN en una venta de prueba confirmada.' : '{0} · {1} MXN en {2} ventas de prueba confirmadas.';
