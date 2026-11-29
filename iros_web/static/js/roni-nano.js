@@ -27,6 +27,7 @@ export function initNano({ showFeedback, catalog }) {
   let selection = 'auto';
   let checking = true;
   let busy = false;
+  let localBusy = false;
   let interpreting = false;
   let modelTask;
   let account = null, generation = 0;
@@ -46,9 +47,9 @@ export function initNano({ showFeedback, catalog }) {
       connectionLabel.textContent = label;
       connection.title = label;
     }
-    send.disabled = busy;
-    send.setAttribute('aria-busy', String(interpreting));
-    send.setAttribute('aria-label', interpreting ? t('Interpretando…') : t('Enviar'));
+    send.disabled = busy || localBusy;
+    send.setAttribute('aria-busy', String(interpreting || localBusy));
+    send.setAttribute('aria-label', interpreting || localBusy ? t('Interpretando…') : t('Enviar'));
     if (currentMode.textContent !== modes[selection]) currentMode.textContent = modes[selection];
     if (!mode) return;
     mode.value = selection;
@@ -169,6 +170,10 @@ export function initNano({ showFeedback, catalog }) {
 
   return {
     get busy() { return interpreting; },
+    setLocalBusy(value) {
+      localBusy = value;
+      updateControls();
+    },
     async localReady() { return await globalThis.LanguageModel?.availability?.(deviceOptions) === 'available'; },
     async interpretLocal(text, context) {
       if (busy) throw new Error(t('Espera a que Roni termine la instrucción pendiente.'));
@@ -220,6 +225,7 @@ export function initNano({ showFeedback, catalog }) {
           t('Propuesta preparada. El catálogo no se ha modificado.');
         if (proposal.action !== 'clarify' && !proposal.missing.length) catalog.review(proposal);
         resultPanel.hidden = false;
+        document.dispatchEvent(new CustomEvent('iros:roni-proposal'));
         if (form.contains(document.activeElement) || document.activeElement === document.body) resultPanel.focus();
       } catch (error) {
         if (current !== generation) return;

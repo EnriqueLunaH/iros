@@ -362,7 +362,6 @@
     "Revisa la compra": "Review your purchase",
     "Roni en modo local": "Roni in local mode",
     "Conversación reciente con Roni": "Recent conversation with Roni",
-    "Mensaje para Roni en modo local": "Message for Roni in local mode",
     "Activar dictado local": "Start local dictation",
     "Volver a Gemini Live": "Return to Gemini Live",
     "Ajustes de Roni": "Roni settings",
@@ -370,7 +369,10 @@
     "Dictado sin conexión": "Offline dictation",
     "Prepara Nano y el dictado antes de perder internet. Si se corta Gemini Live, Roni podrá escuchar localmente y responder en texto.": "Prepare Nano and dictation while online. If Gemini Live disconnects, Roni can listen locally and reply in text.",
     "La conversación reciente se conserva en esta pestaña. Al volver a Gemini Live se comparte el contexto para retomar el hilo.": "Recent conversation stays in this tab. When you return to Gemini Live, the context is shared to pick up where you left off.",
-    "Preparar dictado local": "Prepare local dictation"
+    "Preparar dictado local": "Prepare local dictation",
+    "Sistema": "System",
+    "Sistema sigue el tema de tu dispositivo.": "System follows your device's appearance.",
+    "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
     "La búsqueda tardó demasiado. Intenta nuevamente.": "The lookup timed out. Try again.",
@@ -780,8 +782,29 @@
     "Gemini Live se desconectó. Conservé los turnos completos y la propuesta abierta. Si estabas hablando durante el corte, repite solo esa frase.": "Gemini Live disconnected. Completed turns and the open proposal are still here. If you were speaking at the time, repeat that sentence.",
     "Roni en modo local": "Roni in local mode",
     "Toca para salir del modo local": "Tap to leave local mode",
-    "Respuesta en texto · Consulta el panel local": "Text replies · Open the local panel",
-    "Sin internet. Roni usa el contexto disponible en esta pestaña.": "No internet. Roni is using the conversation context in this tab."
+    "Respuestas en texto": "Text replies",
+    "Sin internet. Roni usa el contexto disponible en esta pestaña.": "No internet. Roni is using the conversation context in this tab.",
+    "Día": "Day",
+    "Noche": "Night",
+    "Sistema": "System",
+    "Hoy": "Today",
+    "Ayer": "Yesterday",
+    "Esta semana": "This week",
+    "Este mes": "This month",
+    "Últimos 7 días": "Last 7 days",
+    "Últimos 30 días": "Last 30 days",
+    "Puedes elegir Día, Noche o Sistema.": "You can choose Day, Night, or System.",
+    "Puedo consultar hoy, ayer, esta semana, este mes, los últimos 7 o 30 días, o la última venta.": "I can check today, yesterday, this week, this month, the last 7 or 30 days, or your latest sale.",
+    "No pude cambiar el tema en este dispositivo.": "I couldn't change the theme on this device.",
+    "El tema ahora es {0}.": "The theme is now {0}.",
+    "Conéctate para consultar las ventas confirmadas de tu cuenta.": "Connect to check your account's confirmed sales.",
+    "No pude consultar tus ventas confirmadas. Comprueba la conexión e inténtalo nuevamente.": "I couldn't check your confirmed sales. Check your connection and try again.",
+    "Todavía no tienes ventas confirmadas en PayPal Sandbox.": "You don't have any confirmed PayPal Sandbox sales yet.",
+    "Tu última venta de prueba fue por {0} el {1} (hora de Ciudad de México).": "Your latest test sale was for {0} on {1} (Mexico City time).",
+    "{0} · {1} MXN en una venta de prueba confirmada.": "{0} · {1} MXN from one confirmed test sale.",
+    "{0} · {1} MXN en {2} ventas de prueba confirmadas.": "{0} · {1} MXN from {2} confirmed test sales.",
+    "Roni está preparando una respuesta…": "Roni is preparing a reply…",
+    "Roni está conectada. Pregunta por tu catálogo o tus ventas, o pide cambiar el tema.": "Roni is connected. Ask about your catalog or sales, or request a theme change."
   },
   "payments": {
     "Configura PAYPAL_PARTNER_MERCHANT_ID para vincular cuentas de PayPal.": "Set PAYPAL_PARTNER_MERCHANT_ID to link PayPal accounts.",
@@ -822,6 +845,7 @@
     "Solicitud inválida.": "Invalid request.",
     "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.": "Too many attempts. Wait a few minutes and try again.",
     "El código no está disponible. Verifícalo o pide uno nuevo a la tienda.": "This code is unavailable. Check it or ask the store for a new one.",
-    "Esta orden solo está disponible para el cliente que la abrió con su código.": "This order is available only to the customer who opened it with its code."
+    "Esta orden solo está disponible para el cliente que la abrió con su código.": "This order is available only to the customer who opened it with its code.",
+    "Elige un periodo de ventas válido.": "Choose a valid sales period."
   }
 }

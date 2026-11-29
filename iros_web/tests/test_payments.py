@@ -405,6 +405,36 @@ class PaymentsTests(unittest.TestCase):
         self.assertEqual(self.request('/account').json, {'merchantId': None, 'ready': False, 'canLink': False})
         self.assertEqual(self.request('/orders', {'items': []}).status_code, 503)
 
+    def test_assistant_sales_are_confirmed_owner_scoped_and_use_mexico_city_dates(self):
+        now = datetime(2026, 11, 28, 1, 0, tzinfo=SALES_TIME_ZONE)
+        rows = [
+            ('ours-today', 'seller', 'paid', 4500, now - timedelta(minutes=20)),
+            ('ours-yesterday', 'seller', 'paid', 3500, now - timedelta(hours=2)),
+            ('ours-earlier', 'seller', 'paid', 1200, now - timedelta(days=10)),
+            ('unconfirmed', 'seller', 'awaiting_approval', 9000, now - timedelta(minutes=10)),
+            ('other', 'other-seller', 'paid', 11000, now - timedelta(minutes=1)),
+        ]
+        with self.app.extensions['payment_store'].db() as db:
+            db.executemany('''INSERT INTO orders(id, seller, merchant, buyer, status, items, total, created, paid)
+                              VALUES (?,?, 'test-merchant', 'test-buyer', ?, ?, ?, 0, ?)''', [
+                (order, seller, status, json.dumps([{'name': 'Café', 'quantity': 1}]), total, int(at.timestamp()))
+                for order, seller, status, total, at in rows
+            ])
+        route = '/sales-insights?period='
+        with patch('payments.time.time', return_value=now.timestamp()):
+            for period, count, total in [('today', 1, 4500), ('yesterday', 1, 3500), ('week', 2, 8000),
+                                         ('month', 3, 9200), ('last7', 2, 8000), ('last30', 3, 9200)]:
+                result = self.request(route + period).json
+                self.assertEqual((result['count'], result['totalCents']), (count, total))
+            latest = self.request(route + 'latest').json
+            self.assertEqual(latest['latest'], {'paidAt': '2026-11-28T00:40:00-06:00', 'totalCents': 4500,
+                                                'totalMXN': '45.00', 'items': [{'name': 'Café', 'quantity': 1}]})
+            self.assertNotIn('test-buyer', json.dumps(latest))
+            self.assertEqual(self.request(route + 'today', uid='unlinked').json['totalCents'], 0)
+            self.assertEqual(self.request(route + 'today&seller=other-seller').status_code, 400)
+            self.assertEqual(self.request(route + 'forever').status_code, 400)
+            self.assertEqual(self.client.get('/api/payments' + route + 'today').status_code, 401)
+
     def test_sales_summary_uses_paid_time_and_all_confirmed_orders_for_the_seller(self):
         self.order()
         now = datetime(2026, 11, 21, 10, 30, tzinfo=SALES_TIME_ZONE)

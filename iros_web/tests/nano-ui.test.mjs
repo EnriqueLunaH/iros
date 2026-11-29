@@ -24,7 +24,7 @@ async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', '
   let internetReachable = true;
   let checkConnection;
   let getConnectionState;
-  const context=vm.createContext({document,window,navigator,deviceOptions,Intl,
+  const context=vm.createContext({document,window,navigator,deviceOptions,Intl,CustomEvent:window.CustomEvent,
     AbortController,AbortSignal,
     setInterval: callback => { checkConnection = callback; },
     fetch: async () => {
@@ -56,7 +56,7 @@ test('offline local results render a preview with SDK-derived label and no impli
   assert.equal(f.document.querySelector('#nano-result').hidden,false);assert.equal(f.reviews.length,1);
 });
 
-test('the top bar switches connection icons when the browser goes offline and online', async () => {
+test('the Roni sidebar switches connection icons when the browser goes offline and online', async () => {
   const f = await fixture(async () => result, { offline: false });
   const onlineIcon = f.document.querySelector('[data-connection="online"]');
   const offlineIcon = f.document.querySelector('[data-connection="offline"]');
@@ -107,6 +107,12 @@ test('sending toggles the loading state of the button until inference settles', 
   finish(result);
   await pending;
   assert.equal(send.getAttribute('aria-busy'), 'false');
+  assert.equal(send.disabled, false);
+  f.nano.setLocalBusy(true);
+  f.setOnline(false);
+  assert.equal(send.getAttribute('aria-busy'), 'true');
+  assert.equal(send.disabled, true);
+  f.nano.setLocalBusy(false);
   assert.equal(send.disabled, false);
 });
 

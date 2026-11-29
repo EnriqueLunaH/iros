@@ -10,7 +10,7 @@ import { language, t } from '../static/js/i18n.mjs';
 
 const source = readFileSync(new URL('../static/js/roni-local-voice.mjs', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace(/export (async )?function/g, '$1function');
-const ids = ['notice', 'panel', 'status', 'messages', 'form', 'input', 'send', 'mic', 'reconnect'];
+const ids = ['notice', 'panel', 'status', 'messages', 'mic', 'reconnect'];
 function fixture() {
   const { document, window } = parseHTML(`<body>${ids.map(id => `<div id="roni-local-${id}"></div>`).join('')}
     <button id="roni-dictation-prepare"></button><p id="roni-dictation-status"></p></body>`);
@@ -81,23 +81,18 @@ test('a final local transcript continues the cloud conversation with the same pe
 test('spoken agreement only points to the confirm button and stale answers cannot create a draft', async () => {
   const f = fixture();
   f.voice.open({ notice: 'Local' });
-  function submit(text) {
-    f.get('input').value = text;
-    f.get('form').dispatchEvent(new Event('submit', { cancelable: true }));
-  }
-  submit('Sí, confirma.');
-  await settle();
+  await f.voice.submit('Sí, confirma.');
   assert.equal(f.calls.length, 0);
   assert.equal(f.reviews.length, 0);
   assert.match(f.get('messages').textContent, /botón de confirmación/);
   let finish;
   f.nano.interpretLocal = () => new Promise(resolve => { finish = resolve; });
-  submit('Actualiza el café.');
+  const pending = f.voice.submit('Actualiza el café.');
   f.changeAccount();
   f.voice.close();
   f.context.clear();
   finish({ action: 'delete', product: { sku: 'CAFE' }, missing: [] });
-  await settle();
+  await pending;
   assert.equal(f.reviews.length, 0);
   assert.equal(f.context.snapshot(null), '');
 });
@@ -105,17 +100,20 @@ test('spoken agreement only points to the confirm button and stale answers canno
 test('losing the network switches from an active Live mic to local mode and returning seeds the new Live session', async () => {
   const ui = ['roni-voice-toggle', 'roni-voice-animation', 'roni-voice-fallback', 'roni-output-status', 'roni-toast',
     'command-feedback', 'roni-toast-close', 'roni-command-form', 'roni-command', 'roni-voice-action',
-    'roni-sidebar-status', 'roni-mic-status', 'business-shell'];
+    'roni-sidebar-status', 'roni-mic-status', 'roni-processing-mode', 'business-shell'];
   const { document, window } = parseHTML(`<body>${ui.map(id => `<div id="${id}"></div>`).join('')}</body>`);
   const user = { uid: 'seller', getIdToken: async () => 'token' };
   const navigator = { onLine: true, mediaDevices: { getUserMedia() {} } };
   window.isSecureContext = true;
   window.AudioWorkletNode = class {};
-  const sessions = [], cleanups = [], reviews = [];
+  const sessions = [], cleanups = [], reviews = [], written = [];
+  let panelOpened = false;
+  document.addEventListener('iros:roni-local', () => { panelOpened = true; });
   let local, localOptions, recording, propose;
   const toggle = document.querySelector('#roni-voice-toggle');
   const dependencies = {
     document, window, navigator, VoiceSession, createVoiceContext, t, setInterval() {}, clearTimeout, setTimeout,
+    CustomEvent: window.CustomEvent,
     createVoiceAnimation: () => ({ setSpeaking() {} }), lottie: {}, createRoniToast: () => () => {}, initBusinessPayments() {},
     getToken: async () => ({ token: 'test' }), getFirebaseContext: async () => ({}), getAuth: () => ({ currentUser: user }),
     getFirebaseApp: () => new Promise(() => {}), initCatalog: () => ({ pendingProposal: { action: 'create', product: { name: 'Café' } }, review: proposal => reviews.push(proposal) }),
@@ -132,6 +130,7 @@ test('losing the network switches from an active Live mic to local mode and retu
       localOptions = options;
       local = {
         active: false,
+        submit(text) { written.push(text); options.context.record('user', text); },
         open({ autoListen }) {
           assert.deepEqual(cleanups, ['mic stopped']);
           assert.equal(sessions[0].isClosed, true);
@@ -158,13 +157,22 @@ test('losing the network switches from an active Live mic to local mode and retu
   window.dispatchEvent(new window.Event('offline'));
   await settle();
   assert.equal(local.active, true);
+  assert.equal(panelOpened, true);
+  assert.equal(document.querySelector('#roni-processing-mode').hidden, true);
   assert.match(localOptions.context.snapshot(null), /Registra un café/);
+  const command = document.querySelector('#roni-command');
+  command.value = 'Son 10 unidades';
+  document.querySelector('#roni-command-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  assert.deepEqual(written, ['Son 10 unidades']);
+  assert.equal(command.value, '');
   navigator.onLine = true;
   localOptions.reconnect();
   await settle();
+  assert.equal(document.querySelector('#roni-processing-mode').hidden, false);
   toggle.click();
   await settle();
   assert.match(sessions[1].sent[0], /Cuesta 45 pesos/);
+  assert.match(sessions[1].sent[0], /Son 10 unidades/);
   propose({ action: 'delete' }, sessions[1], 'unexpected-replay');
   assert.deepEqual(reviews, []);
   document.dispatchEvent(new window.CustomEvent('iros:auth', { detail: { uid: null } }));

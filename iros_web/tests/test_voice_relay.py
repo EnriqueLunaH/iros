@@ -175,6 +175,37 @@ class RelayIntegrationTests(unittest.TestCase):
                 self.assertEqual(response['toolResponse']['functionResponses'], [
                     {'id': 'lookup', 'name': 'consultar_productos', 'response': result}])
 
+    def test_sales_uses_the_verified_uid_and_theme_waits_for_the_browser(self):
+        remote = FakeUpstream()
+        remote.messages.append(json.dumps({'toolCall': {'functionCalls': [
+            {'id': 'sales', 'name': 'consultar_ventas', 'args': {'period': 'today'}},
+            {'id': 'invalid-sales', 'name': 'consultar_ventas', 'args': {'period': 'today', 'uid': 'other'}},
+            {'id': 'theme', 'name': 'cambiar_tema', 'args': {'theme': 'night'}},
+        ]}}))
+        original = remote.send
+        def send(data):
+            original(data)
+            for response in json.loads(data).get('toolResponse', {}).get('functionResponses', []):
+                remote.messages.append(json.dumps({'serverContent': {'responseId': response['id']}}))
+
+        with patch.object(TokenVerifier, 'verify', return_value=('verified-owner', time.time()+300)), patch(
+                'voice_relay.connect', return_value=remote), patch.object(remote, 'send', side_effect=send), patch(
+                'app.read_seller_sales', return_value={'totalCents': 4500, 'currency': 'MXN'}) as read:
+            with connect(self.url, origin=self.origin, close_timeout=1) as ws:
+                self.hello(ws); self.assertEqual(json.loads(ws.recv(timeout=3)), {'ready': True})
+                self.assertEqual(json.loads(ws.recv(timeout=3)), {'themeChange': {'id': 'theme', 'theme': 'night'}})
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                self.assertNotIn('theme', [r['id'] for m in remote.sent for r in m.get('toolResponse', {}).get('functionResponses', [])])
+                ws.send(json.dumps({'themeResult': {'id': 'unknown', 'applied': True}}))
+                ws.send(json.dumps({'themeResult': {'id': 'theme', 'applied': True}}))
+                replies = {json.loads(ws.recv(timeout=3))['serverContent']['responseId'] for _ in range(3)}
+                self.assertEqual(replies, {'sales', 'invalid-sales', 'theme'})
+                read.assert_called_once_with(self.app, 'verified-owner', 'today')
+                results = {r['id']: r['response'] for m in remote.sent for r in m.get('toolResponse', {}).get('functionResponses', [])}
+                self.assertEqual(results['sales']['totalCents'], 4500)
+                self.assertEqual(results['invalid-sales']['code'], 'invalid-sales-period')
+                self.assertEqual(results['theme'], {'status': 'applied', 'theme': 'night'})
+
     def setUp(self):
         self.app = create_app(CONFIG)
         self.server = make_server('127.0.0.1', 0, self.app, threaded=True, request_handler=QuietHandler)
@@ -319,7 +350,8 @@ class RelayIntegrationTests(unittest.TestCase):
             self.assertEqual(remote.sent[0]['setup']['generationConfig']['responseModalities'], ['AUDIO'])
             self.assertEqual(remote.sent[0]['setup']['inputAudioTranscription'], {})
             self.assertEqual(remote.sent[0]['setup']['outputAudioTranscription'], {})
-            self.assertEqual([f['name'] for f in remote.sent[0]['setup']['tools'][0]['functionDeclarations']], ['consultar_productos', 'preparar_cambio_producto'])
+            self.assertEqual([f['name'] for f in remote.sent[0]['setup']['tools'][0]['functionDeclarations']],
+                             ['consultar_productos', 'preparar_cambio_producto', 'consultar_ventas', 'cambiar_tema'])
             self.assertTrue(remote.closed)
 
 

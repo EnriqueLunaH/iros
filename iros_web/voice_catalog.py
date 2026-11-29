@@ -116,8 +116,9 @@ def read_catalog(config, uid, auth_token, app_check_token, raw):
 
 class CatalogTools:
     """Bounded, cancellable jobs keep microphone forwarding alive during reads."""
-    def __init__(self, config, uid, auth_token, app_check_token):
+    def __init__(self, config, uid, auth_token, app_check_token, read_sales=None):
         self.context = config, uid, auth_token, app_check_token
+        self.read_sales = read_sales
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='roni-catalog')
         self.pending = {}
         self.seen = set()
@@ -128,14 +129,22 @@ class CatalogTools:
             return
         self.seen.add(call_id)
         name = call.get('name')
-        if name != 'consultar_productos' or len(self.pending) >= 4 or len(self.seen) > 60:
+        if name not in ('consultar_productos', 'consultar_ventas') or len(self.pending) >= 4 or len(self.seen) > 60:
             future = Future()
             future.set_result({'status': 'error', 'code': 'tool-unavailable'})
         else:
-            future = self.pool.submit(self.run, call.get('args', {}))
+            future = self.pool.submit(self.run, name, call.get('args', {}))
         self.pending[call_id] = name, future
 
-    def run(self, args):
+    def run(self, name, args):
+        if name == 'consultar_ventas':
+            if not self.read_sales or not isinstance(args, dict) or set(args) != {'period'} or not isinstance(args['period'], str):
+                return {'status': 'error', 'code': 'invalid-sales-period'}
+            try:
+                return {'status': 'ok', **self.read_sales(self.context[1], args['period'])}
+            except Exception:
+                return {'status': 'error', 'code': 'sales-unavailable',
+                        'guidance': 'La consulta falló. Indícalo sin inventar ventas ni reutilizar cifras anteriores.'}
         try:
             return read_catalog(*self.context, args)
         except Exception:

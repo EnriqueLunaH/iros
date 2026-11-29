@@ -13,7 +13,7 @@ from business_auth import BUSINESS_EXTRA_PAGES, register_business_auth
 from business_demo import dashboard_data
 from i18n import LANGUAGE_COOKIE, SUPPORTED_LANGUAGES, current_language, template_locale, translate
 from voice_relay import register_voice_relay
-from payments import register_payments
+from payments import SALES_PERIODS, read_seller_sales, register_payments
 
 
 PRIVATE_LAN_NETWORKS = tuple(IPv4Network(network) for network in (
@@ -42,8 +42,8 @@ def create_app(test_config=None):
     OSBI(app)
     app.jinja_env.globals['t'] = translate
     app.context_processor(template_locale)
-    register_voice_relay(app)
     register_payments(app)
+    register_voice_relay(app, sales_periods=SALES_PERIODS, read_sales=lambda uid, period: read_seller_sales(app, uid, period))
     register_business_auth(app)
 
     @app.after_request

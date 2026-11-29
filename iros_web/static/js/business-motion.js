@@ -5,7 +5,7 @@ const routeTitle = document.querySelector('#business-page-title');
 let stopReveals;
 function animateSection() {
   stopReveals?.();
-  if (!routeTitle.closest('[hidden]')) reveal(routeTitle, { y: 7, scale: .96, duration: .3 });
+  if (routeTitle.getClientRects().length) reveal(routeTitle, { y: 7, scale: .96, duration: .3 });
   const panel = workspace.querySelector('[data-route-path]:not([hidden])');
   stopReveals = revealOnScroll([
     { trigger: panel.querySelector('.overview-kpis'), targets: panel.querySelectorAll('.overview-kpi'), stagger: .055 },
@@ -30,7 +30,7 @@ const orderObserver = new MutationObserver(() => {
 orderViews.forEach(view => orderObserver.observe(view, { attributes: true, attributeFilter: ['hidden'] }));
 
 for (const [selector, attribute] of [['#nano-result', 'hidden'], ['#product-edit-dialog', 'open']]) {
-  const element = workspace.querySelector(selector);
+  const element = document.querySelector(selector);
   if (!element) continue;
   const isVisible = () => attribute === 'open' ? element.open : !element.hidden;
   let visible = isVisible();

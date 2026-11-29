@@ -16,7 +16,7 @@ function relayError(code) {
   return { code: `voice/${code}`, userMessage: messages[code] || t('No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.') };
 }
 
-export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onContent, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
+export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onTheme, onContent, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
   const url = new URL('/business/voice/live', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return new Promise((resolve, reject) => {
@@ -55,6 +55,12 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onCont
           if (typeof id !== 'string' || proposals.has(id)) return;
           proposals.add(id);
           onProposal?.(data, session, id);
+        } else if (message.themeChange) {
+          const { id, theme } = message.themeChange;
+          if (typeof id !== 'string' || !id || id.length > 128) return;
+          let applied = false;
+          try { applied = onTheme?.(theme, session) === true; } catch { /* Report an unsuccessful change. */ }
+          socket.send(JSON.stringify({ themeResult: { id, applied } }));
         } else if (message.serverContent) {
           const content = message.serverContent;
           onContent?.(content, session);

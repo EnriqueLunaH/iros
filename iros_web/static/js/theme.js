@@ -28,6 +28,20 @@
     applyTheme();
   }
 
+  function setTheme(value) {
+    if (!choices.includes(value)) return false;
+    preference = value;
+    try {
+      localStorage.setItem(storageKey, preference);
+    } catch {
+      // Keep the selection active in this page.
+    }
+    applyTheme();
+    return true;
+  }
+
+  window.irosTheme = Object.freeze({ set: setTheme });
+
   restoreTheme();
   device.addEventListener('change', applyTheme);
   window.addEventListener('pageshow', event => { if (event.persisted) restoreTheme(); });
@@ -40,15 +54,7 @@
     controls.forEach(control => {
       control.value = preference;
       control.closest('.theme-picker').hidden = false;
-      control.addEventListener('change', () => {
-        preference = control.value;
-        try {
-          localStorage.setItem(storageKey, preference);
-        } catch {
-          // Keep the selection active in this page.
-        }
-        applyTheme();
-      });
+      control.addEventListener('change', () => setTheme(control.value));
     });
   });
 })();

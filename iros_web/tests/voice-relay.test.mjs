@@ -60,6 +60,18 @@ test('credentials use only the first frame; audio and text use the same-origin s
   session.close();
 });
 
+test('theme calls return a correlated acknowledgement for the active browser', async () => {
+  const { pending, socket } = fixture({ onTheme: theme => theme === 'night' });
+  await socket.message({ ready: true });
+  const session = await pending;
+  await socket.message({ themeChange: { id: 'theme-a', theme: 'night' } });
+  await socket.message({ themeChange: { id: 'theme-b', theme: 'invalid' } });
+  assert.deepEqual(socket.sent.slice(1), [
+    { themeResult: { id: 'theme-a', applied: true } }, { themeResult: { id: 'theme-b', applied: false } },
+  ]);
+  session.close();
+});
+
 test('normalizes audio and interruptions for the Firebase audio helper and wakes on close', async () => {
   const { pending, socket } = fixture();
   socket.message({ ready: true });

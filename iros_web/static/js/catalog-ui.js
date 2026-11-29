@@ -173,7 +173,7 @@ export function initCatalog({ showFeedback }) {
         document.querySelector('#nano-proposal-request').textContent = t('Solicitud de voz · revisa antes de confirmar');
         document.querySelector('#nano-source').textContent = source;
         result.hidden = false;
-        result.scrollIntoView?.({ block: 'nearest' });
+        document.dispatchEvent(new CustomEvent('iros:roni-proposal'));
       }
       label.textContent = t('PROPUESTA · SIN APLICAR');
       if (!fresh(catalog.state)) {

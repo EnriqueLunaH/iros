@@ -7,10 +7,51 @@ const [navigation] = new Drawer('#admin-open', { unlockCondition: BREAKPOINTS.xl
 const trigger = document.querySelector('#admin-open');
 const panel = document.querySelector('#admin-panel');
 const content = document.querySelector('#business-content');
+const assistant = document.querySelector('#roni-sidebar');
+const assistantTrigger = document.querySelector('#roni-panel-open');
+const writer = document.querySelector('#roni-writer');
+const command = document.querySelector('#roni-command');
+const localPanel = document.querySelector('#roni-local-panel');
+const proposal = document.querySelector('#nano-result');
+
+function setAssistantOpen(open) {
+  assistant.classList.toggle('is-open', open);
+  assistantTrigger.setAttribute('aria-expanded', String(open));
+}
+
+function openWriter() {
+  setAssistantOpen(true);
+  writer.setAttribute('open', '');
+  command.focus();
+}
+
+assistantTrigger.addEventListener('click', () => setAssistantOpen(!assistant.classList.contains('is-open')));
+assistant.addEventListener('click', event => {
+  if (event.target.closest('a[href$="#roni-settings"]') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    setAssistantOpen(false);
+  }
+});
+assistant.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !assistantTrigger.getClientRects().length) return;
+  setAssistantOpen(false);
+  assistantTrigger.focus();
+});
+document.addEventListener('iros:roni-local', () => {
+  setAssistantOpen(true);
+  writer.setAttribute('open', '');
+  localPanel.scrollIntoView?.({ block: 'nearest' });
+});
+document.addEventListener('iros:roni-proposal', () => {
+  if (!localPanel.hidden) return;
+  setAssistantOpen(true);
+  proposal.scrollIntoView?.({ block: 'nearest' });
+});
 
 new MutationObserver(() => {
   const open = trigger.getAttribute('aria-expanded') === 'true';
   content.inert = open;
+  assistant.inert = open;
+  assistantTrigger.inert = open;
   if (open) { panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true'); panel.setAttribute('aria-label',t('Navegación Business')); }
   else { panel.removeAttribute('role'); panel.removeAttribute('aria-modal'); panel.removeAttribute('aria-label'); }
 }).observe(trigger,{attributes:true,attributeFilter:['aria-expanded']});
@@ -22,23 +63,15 @@ panel.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === items.at(-1)) {event.preventDefault();items[0].focus();}
 });
 
-const topbar = document.querySelector('#business-topbar');
-const mobileHeading = document.querySelector('#business-mobile-heading');
 const pageTitle = document.querySelector('#business-page-title');
-const composer = document.querySelector('.roni-composer');
-const send = document.querySelector('#roni-command-send');
 const contentLayout = content.querySelector('.seller-content');
 document.addEventListener('iros:route', event => {
   navigation.close();
   content.inert = false;
   if (event.detail.previous === 'store') document.querySelector('#product-edit-dialog[open]')?.close();
   const store = event.detail.section === 'store';
-  mobileHeading.hidden = store;
   pageTitle.textContent = content.querySelector('[data-route-path]:not([hidden]) h1').textContent;
   for (const [element, storeClasses, otherClasses] of [
-    [topbar, ['seller-store-topbar', 'fwx-nowrap'], ['fwx-wrap', 'md-fwx-nowrap']],
-    [composer, [], ['w-p100', 'md-w-auto']],
-    [send, ['bg-surface'], ['tone-lime']],
     [content, ['py-xl', 'sm-py-2xl'], ['py-3xl']],
     [contentLayout, [], ['pt-xl', 'pb-lg']],
   ]) {
@@ -185,9 +218,11 @@ document.addEventListener('click', event => {
 catalogReady = document.querySelector('#business-products').dataset.ready === 'true';
 if (!catalogReady) products = [];
 renderCatalog();
-const command=document.querySelector('#roni-command');
-document.addEventListener('keydown',event=>{
-  if ((event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();command.focus();}
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !assistant.inert) {
+    event.preventDefault();
+    openWriter();
+  }
 });
 if (catalogBody) {
   // Editing opens the product form. Creation and deletion start in the Roni composer.
@@ -201,7 +236,7 @@ if (catalogBody) {
     }
     command.value = action === 'create' ? t('Crear un producto') :
       t('{0} el producto {1} (SKU {2})', t('Eliminar'), product.name, product.sku);
-    command.focus();
+    openWriter();
     document.querySelector('#catalog-status').textContent = t('Completa y envía la instrucción. Revisa la propuesta antes de confirmar.');
   });
   catalogSearch.addEventListener('input', filterCatalog);

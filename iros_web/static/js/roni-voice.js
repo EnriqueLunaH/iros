@@ -15,6 +15,7 @@ import { getFirebaseApp } from './firebase-app.js';
 import { syncBusinessSession } from './business-session.mjs';
 import { createVoiceContext } from './voice-context.mjs';
 import { initLocalVoice } from './roni-local-voice.mjs';
+import { businessIntent, changeBusinessTheme, runBusinessIntent } from './business-assistant.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const playbackAnimation = createVoiceAnimation({
@@ -28,6 +29,7 @@ const showFeedback = createRoniToast(document.querySelector('#roni-toast'), feed
 initBusinessPayments({ showFeedback });
 const form = document.querySelector('#roni-command-form');
 const command = document.querySelector('#roni-command');
+const processingMode = document.querySelector('#roni-processing-mode');
 let connectionTimer;
 let readyTimer;
 let activeSince = 0;
@@ -37,6 +39,11 @@ let micRequested = false;
 let restoringLiveContext = false;
 const context = createVoiceContext();
 const recoverable = new Set(['voice/connection-failed', 'voice/upstream-closed', 'voice/session-expired', 'voice/quota-exceeded']);
+
+function businessAction(text, previousText) {
+  const action = businessIntent(text, previousText);
+  return action ? runBusinessIntent(action) : null;
+}
 
 function catalogResult(result, originalSession, proposalId) {
   const final = ['confirmed', 'discarded', 'rejected'].includes(result.status);
@@ -87,6 +94,10 @@ const voice = new VoiceSession({
     const [authToken, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, true)]);
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: t('La cuenta cambió. Vuelve a conectar a Roni.') };
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
+      onTheme(theme, session) {
+        if (voice.state !== 'active' || voice.session !== session || restoringLiveContext || getAuth(app).currentUser?.uid !== user.uid) return false;
+        return changeBusinessTheme(theme);
+      },
       onContent(content, session) {
         if (voice.state !== 'active' || voice.session !== session || voiceAccount !== user.uid) return;
         if (content.turnComplete || (typeof content.inputTranscription?.text === 'string' && content.inputTranscription.text.trim())) {
@@ -135,7 +146,7 @@ const voice = new VoiceSession({
       connectionTimer = setTimeout(() => void voice.fail({ code: 'voice/connection-failed', userMessage: t('La conexión tardó demasiado. Comprueba App Check y vuelve a intentarlo.') }, version), 30000);
     }
     if (state === 'stopping') context.discardPartial();
-    if (state === 'active') showFeedback(t('Roni está conectada. Consulta tu catálogo o pide un cambio y confirma la propuesta en pantalla.'));
+    if (state === 'active') showFeedback(t('Roni está conectada. Pregunta por tu catálogo o tus ventas, o pide cambiar el tema.'));
     if (state === 'active') activeSince = Date.now();
     if (state === 'error') {
       if (signedIn && (recoverable.has(error?.code) || navigator.onLine === false)) {
@@ -147,7 +158,8 @@ const voice = new VoiceSession({
 
 const catalog = initCatalog({ showFeedback });
 const nano = initNano({ showFeedback, catalog });
-const localVoice = initLocalVoice({ nano, catalog, context, account: () => voiceAccount, onCatalogResult: catalogResult,
+const localVoice = initLocalVoice({ nano, catalog, context, account: () => voiceAccount, onCatalogResult: catalogResult, businessAction,
+  onBusy: nano.setLocalBusy,
   reconnect() { localVoice.close(); void voice.connect(); },
   onState(active) {
     const status = document.querySelector('#roni-sidebar-status');
@@ -155,9 +167,11 @@ const localVoice = initLocalVoice({ nano, catalog, context, account: () => voice
     status.hidden = !active;
     const action = active ? t('Toca para salir del modo local') : t('Toca para conectar');
     document.querySelector('#roni-voice-action').textContent = action;
-    document.querySelector('#roni-mic-status').textContent = active ? t('Respuesta en texto · Consulta el panel local') : t('El micrófono está apagado.');
+    document.querySelector('#roni-mic-status').textContent = active ? t('Respuestas en texto') : t('El micrófono está apagado.');
+    processingMode.hidden = active;
     toggle.setAttribute('aria-label', `Roni: ${action}`);
     toggle.setAttribute('aria-pressed', String(active));
+    if (active) document.dispatchEvent(new CustomEvent('iros:roni-local'));
   },
 });
 toggle.addEventListener('click', () => {
@@ -180,6 +194,7 @@ document.addEventListener('iros:auth', event => {
   signedIn = !!event.detail.uid;
   if (voiceAccount !== event.detail.uid) {
     micRequested = false;
+    command.value = '';
     localVoice.close();
     context.clear();
     if (voice.state !== 'idle') void voice.stop();
@@ -209,7 +224,19 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const text = command.value.trim();
-  if (!text) return;
+  if (!text || !signedIn || nano.busy || localVoice.busy) return;
+  if (localVoice.active) {
+    command.value = '';
+    await localVoice.submit(text);
+    return;
+  }
+  const account = voiceAccount;
+  const action = businessAction(text);
+  if (action) {
+    const answer = await action;
+    if (account === voiceAccount) showFeedback(answer);
+    return;
+  }
   await nano.interpret(text);
 });
 

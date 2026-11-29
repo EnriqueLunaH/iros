@@ -6,10 +6,10 @@
     {% for label in [t('Carrito'),t('Pasarela'),t('Compartir')] %}<li data-charge-step="{{ loop.index0 }}" class="d-flex ai-center gap-sm px-sm py-xs rounded-full border-2 border-solid border-subtle bg-base fw-600"><span class="d-flex ai-center jc-center w-2 h-2 rounded-full bg-black text-inverse business-mono fs-sm">{{ loop.index }}</span>{{ label }}</li>{% endfor %}
   </ol>
 </header>
-<div class="d-grid grid-cols-1 lg-grid-cols-3 gap-2xl ai-start">
-  <section class="seller-card p-xl reference-border border-solid border-subtle bg-base lg-col-span-2" aria-labelledby="charge-products-title">
+<div class="charge-layout d-grid gap-2xl ai-start">
+  <section class="seller-card p-xl reference-border border-solid border-subtle bg-base min-w-0" aria-labelledby="charge-products-title">
     <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">{{ t('PRODUCTOS DISPONIBLES') }}</p><h3 id="charge-products-title" class="m-0 fs-3xl fw-400 tracking-tight">{{ t('Agregar al carrito') }}</h3></div><label class="d-flex ai-center gap-md p-lg bg-white rounded-xl reference-border border-solid border-subtle min-w-0">{{ icon('search') }}<span class="sr-only">{{ t('Buscar producto') }}</span><input id="charge-search" type="search" placeholder="{{ t('Buscar producto') }}" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-lg fw-600 {{ focus }}"></label></header>
-    <div id="charge-products" class="d-grid grid-cols-1 sm-grid-cols-2 xl-grid-cols-3 gap-lg">
+    <div id="charge-products" class="d-grid gap-lg">
     <template id="charge-product-template">
     {% for product in [product_template] %}
       <article data-charge-product="{{ loop.index0 }}" class="charge-product position-relative bg-white border-2 border-solid border-subtle p-lg d-flex fd-col gap-xl">

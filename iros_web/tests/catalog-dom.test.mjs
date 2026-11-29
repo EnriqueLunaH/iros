@@ -40,6 +40,32 @@ print(client.get('${path}').text)
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
 
+test('Business keeps one writer and the offline conversation in the independent Roni sidebar', () => {
+  const { document, window } = page('/business/charge', 'static/js/business.js');
+  const sidebar = document.querySelector('#roni-sidebar');
+  const toggle = document.querySelector('#roni-panel-open');
+  const writer = sidebar.querySelector('#roni-writer');
+  assert.equal(sidebar.previousElementSibling.id, 'business-content');
+  assert.equal(document.querySelector('#admin-panel #roni-voice-toggle'), null);
+  assert.equal(document.querySelector('#business-topbar form'), null);
+  assert.equal(document.querySelectorAll('#roni-command-form').length, 1);
+  assert.ok(writer.querySelector('#roni-command-form'));
+  assert.ok(sidebar.querySelector('#roni-local-messages'));
+  assert.ok(sidebar.querySelector('#nano-result'));
+  assert.equal(writer.hasAttribute('open'), false);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  document.dispatchEvent(new window.CustomEvent('iros:roni-proposal'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  toggle.click();
+  document.dispatchEvent(new window.CustomEvent('iros:roni-local'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(sidebar.classList.contains('is-open'), true);
+  assert.equal(writer.hasAttribute('open'), true);
+});
+
 test('sidebar shows the current account after Firebase restores it', () => {
   const { document } = page('/business', 'static/js/business.js');
   const logout = document.querySelector('#catalog-logout');
@@ -155,6 +181,7 @@ test('store renders current rows, handles searches and prepares instructions for
   assert.equal(rows[2].querySelector('[data-product-status]').textContent, 'Pendiente');
   document.querySelector('#catalog-create').click();
   assert.equal(document.querySelector('#roni-command').value, 'Crear un producto');
+  assert.equal(document.querySelector('#roni-writer').hasAttribute('open'), true);
   document.querySelector('[data-catalog-action="delete"][data-product="1"]').click();
   assert.match(document.querySelector('#roni-command').value, /Té verde \(SKU TE\)/);
   const search = document.querySelector('#catalog-search'); search.value = 'REAL';

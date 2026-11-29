@@ -22,6 +22,7 @@ from voice_relay import TokenVerifier
 
 
 SALES_TIME_ZONE = ZoneInfo('America/Mexico_City')
+SALES_PERIODS = ('today', 'yesterday', 'week', 'month', 'last7', 'last30', 'latest')
 ORDER_CODE_LIFETIME = 300
 ORDER_CODE_ATTEMPT_LIMIT = 5
 
@@ -72,6 +73,44 @@ class PaymentStore:
         if not row:
             raise PaymentError('No encontramos esta orden.', 404)
         return dict(row)
+
+
+def payment_store(app):
+    if 'payment_store' not in app.extensions:
+        path = app.config.get('PAYMENT_DB') or Path(app.instance_path) / 'paypal-platform.sqlite3'
+        app.extensions['payment_store'] = PaymentStore(path)
+    return app.extensions['payment_store']
+
+
+def read_seller_sales(app, uid, period):
+    if period not in SALES_PERIODS:
+        raise ValueError('invalid-sales-period')
+    now = datetime.fromtimestamp(time.time(), SALES_TIME_ZONE)
+    today = now.date()
+    midnight = lambda day: int(datetime.combine(day, datetime_time.min, SALES_TIME_ZONE).timestamp())
+    starts = {
+        'today': today, 'yesterday': today - timedelta(days=1),
+        'week': today - timedelta(days=today.weekday()), 'month': today.replace(day=1),
+        'last7': today - timedelta(days=6), 'last30': today - timedelta(days=29),
+    }
+    start = midnight(starts[period]) if period != 'latest' else 0
+    stop = midnight(today) if period == 'yesterday' else int(now.timestamp()) + 1
+    where = "WHERE seller=? AND status='paid' AND paid>=? AND paid<?"
+    with payment_store(app).db() as db:
+        db.execute('BEGIN')
+        params = (uid, start, stop)
+        recent = db.execute(f'SELECT total, paid, items FROM orders {where} ORDER BY paid DESC, id DESC LIMIT 1', params).fetchone()
+        if period == 'latest':
+            count, total = (1, recent['total']) if recent else (0, 0)
+        else:
+            count, total = db.execute(f'SELECT COUNT(*), COALESCE(SUM(total), 0) FROM orders {where}', params).fetchone()
+    latest = None if not recent else dict(
+        totalCents=recent['total'], totalMXN=amount(recent['total'])['value'],
+        paidAt=datetime.fromtimestamp(recent['paid'], SALES_TIME_ZONE).isoformat(timespec='seconds'),
+        items=[dict(name=item['name'], quantity=item['quantity']) for item in json.loads(recent['items'])],
+    )
+    return dict(period=period, currency='MXN', timezone=SALES_TIME_ZONE.key, count=count,
+                totalCents=total, totalMXN=amount(total)['value'], latest=latest)
 
 
 def view_order(order):
@@ -149,10 +188,7 @@ def register_payments(app):
     verifier = TokenVerifier(app.config)
 
     def store():
-        if 'payment_store' not in app.extensions:
-            path = app.config.get('PAYMENT_DB') or Path(app.instance_path) / 'paypal-platform.sqlite3'
-            app.extensions['payment_store'] = PaymentStore(path)
-        return app.extensions['payment_store']
+        return payment_store(app)
 
     links = PayPalLinks(app.config, paypal, store)
 
@@ -499,6 +535,14 @@ def register_payments(app):
         uid = identity()
         with store().db() as db:
             return sales_overview(db, uid, time.time())
+
+    @app.get('/api/payments/sales-insights')
+    def payment_sales_insights():
+        uid = identity()
+        period = request.args.get('period')
+        if set(request.args) != {'period'} or len(request.args.getlist('period')) != 1 or period not in SALES_PERIODS:
+            raise PaymentError('Elige un periodo de ventas válido.')
+        return read_seller_sales(app, uid, period)
 
     @app.post('/api/payments/webhook')
     def payment_webhook():

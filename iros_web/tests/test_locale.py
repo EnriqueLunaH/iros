@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from app import create_app
 from i18n import LANGUAGE_COOKIE
+from payments import SALES_PERIODS
 from voice_relay import setup_message
 
 
@@ -74,7 +75,7 @@ class LocaleTests(unittest.TestCase):
         for language, instruction in (('es', 'Habla en español de México'),
                                       ('en', 'Habla en inglés de Estados Unidos')):
             with self.app.test_request_context(headers={'Cookie': f'{LANGUAGE_COOKIE}={language}'}):
-                setup = setup_message(self.app.config)['setup']
+                setup = setup_message(self.app.config, SALES_PERIODS)['setup']
                 prompt = setup['systemInstruction']['parts'][0]['text']
                 self.assertIn(instruction, prompt)
                 self.assertIn('confirmación en pantalla', prompt)
