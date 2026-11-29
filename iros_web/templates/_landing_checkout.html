@@ -2,11 +2,11 @@
 {% from 'osbi/components.html' import button %}
 <div id="demo-preview" class="checkout-card bg-base overflow-clip min-w-0">
   <header class="checkout-header">
-    <span id="demo-perspective" class="business-mono fs-sm">IROS BUSINESS</span>
+    <strong id="demo-perspective" class="fs-sm">{{ t('Vista del vendedor') }}</strong>
     <span class="checkout-badge">{{ t('SIN CARGOS') }}</span>
   </header>
   <div class="demo-view p-lg sm-p-xl" id="view-cart">
-    <p class="m-0 mb-xs business-mono fs-xs text-muted text-uppercase">{{ t('Café de la esquina') }}</p>
+    <p class="m-0 mb-xs fs-xs text-muted text-uppercase">{{ t('Café de la esquina') }}</p>
     <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Prepara la orden') }}</h3>
     <p class="m-0 mt-sm mb-lg text-muted">{{ t('Elige entre 0 y 9 unidades por producto.') }}</p>
     <div class="d-flex fd-col gap-sm">
@@ -22,7 +22,7 @@
       </article>
       {% endfor %}
     </div>
-    <div class="d-flex ai-center jc-between gap-md my-lg pt-lg border-t-2 border-t-solid border-subtle"><span class="business-mono fs-sm">Total · MXN</span><strong data-total class="fs-3xl fw-800 fv-tabular-nums">$125.00</strong></div>
+    <div class="d-flex ai-center jc-between gap-md my-lg pt-lg border-t-2 border-t-solid border-subtle"><span class="fs-sm">Total · MXN</span><strong data-total class="fs-3xl fw-800 fv-tabular-nums">$125.00</strong></div>
     <p id="cart-feedback" class="m-0 mb-md fs-sm text-danger" hidden role="status">{{ t('Agrega al menos un producto para crear el código.') }}</p>
     {% call button(id='create-code', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3', attrs={'aria-describedby':'cart-feedback'}) %}{{ t('Crear código de ejemplo') }} {{ icon('keypad') }}{% endcall %}
   </div>
@@ -30,8 +30,8 @@
     <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Muestra el código al cliente') }}</h3>
     <p class="mt-sm mb-lg text-muted">{{ t('La orden está lista para revisarse desde IROS.') }}</p>
     <div class="d-flex fd-col ai-center gap-sm mb-lg p-lg tone-yellow border-2 border-solid border-subtle rounded-xl">
-      <span id="demo-code" class="business-mono fw-800 fs-5xl">04831</span>
-      <span class="business-mono fs-xs text-center">{{ t('CÓDIGO DE EJEMPLO') }}</span>
+      <span id="demo-code" class="fv-tabular-nums fw-800 fs-5xl">04831</span>
+      <span class="fs-xs text-center">{{ t('CÓDIGO DE EJEMPLO') }}</span>
     </div>
     {{ summary() }}
     {% call button(id='view-customer', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3 mt-lg') %}{{ t('Ver como cliente') }} {{ icon('arrow') }}{% endcall %}
@@ -41,7 +41,7 @@
     <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Revisa antes de confirmar') }}</h3>
     <form id="demo-code-form" class="d-grid gap-md mt-lg">
       <label for="demo-code-input" class="fw-600">{{ t('Código de cinco dígitos') }}</label>
-      <input id="demo-code-input" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}" maxlength="5" required aria-describedby="demo-code-feedback" class="landing-action business-mono w-p100 min-w-0 px-md py-sm rounded-lg border-2 border-solid border-subtle {{ focus }}">
+      <input id="demo-code-input" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}" maxlength="5" required aria-describedby="demo-code-feedback" class="fv-tabular-nums w-p100 min-w-0 px-md py-sm rounded-lg border-2 border-solid border-subtle {{ focus }}">
       <p id="demo-code-feedback" class="m-0 fs-sm text-danger" role="status" hidden></p>
       <div>{{ button(t('Revisar pedido'), variant='outline', class_name='border-2 tone-lime h-3', type='submit') }}</div>
       <div>{{ button(t('Volver al código'), variant='outline', class_name='border-2 h-3', attrs={'data-view':'code'}) }}</div>

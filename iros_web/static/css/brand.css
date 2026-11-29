@@ -145,7 +145,7 @@
 }
 
 body { transition: none; }
-.business-app, .landing-app {
+.business-app {
   font-family: 'Business Bricolage', sans-serif;
 }
 .business-app button, .business-app input, .landing-app button { font-family: inherit; }

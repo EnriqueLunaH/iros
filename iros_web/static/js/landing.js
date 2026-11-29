@@ -188,7 +188,7 @@ function showView(name) {
     const active = step.dataset.stage === name;
     if (active) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
   });
-  document.querySelector('#demo-perspective').textContent = name === 'pay' ? t('IROS · CLIENTE') : name === 'success' ? t('IROS · AMBOS CONECTADOS') : 'IROS BUSINESS';
+  document.querySelector('#demo-perspective').textContent = name === 'pay' ? t('Vista del cliente') : name === 'success' ? t('Compra confirmada') : t('Vista del vendedor');
   if (name === 'pay') {
     codeForm.reset();
     codeForm.hidden = false;

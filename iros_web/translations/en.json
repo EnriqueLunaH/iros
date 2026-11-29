@@ -2,7 +2,9 @@
   "templates": {
     "IROS — Tu tienda, a tu manera": "IROS — Your shop, your way",
     "Tu tienda,": "Your shop,",
-    "a tu manera.": "your way.",
+    "a tu": "your",
+    "manera.": "way.",
+    "Vista del vendedor": "Seller view",
     "Gestiona tu catálogo con Roni y cobra con un código de cinco dígitos.": "Manage your catalog with Roni and take payments with a five-digit code.",
     "Probar la demo": "Try the demo",
     "Código de ejemplo": "Sample code",
@@ -473,6 +475,8 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "Vista del vendedor": "Seller view",
+    "Vista del cliente": "Customer view",
     "En este ejemplo, la propuesta se guarda en Firestore después de tu confirmación.": "In this example, Firestore saves the proposal after you confirm it.",
     "La búsqueda tardó demasiado. Intenta nuevamente.": "The lookup timed out. Try again.",
     "Válido por 5 minutos. El cliente lo ingresa en Personal → Pagar un pedido.": "Valid for 5 minutes. The customer enters it under Personal → Pay for an order.",
