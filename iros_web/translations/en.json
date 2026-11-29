@@ -1094,6 +1094,7 @@
     "No se pudo verificar el catálogo actual.": "Could not verify the current catalog.",
     "Orden inválida.": "Invalid order.",
     "Productos o cantidades inválidos.": "Invalid products or quantities.",
+    "El inventario de tus ventas aún se está sincronizando. Intenta de nuevo.": "Inventory from your sales is still syncing. Try again.",
     "Selecciona entre 1 y 20 productos.": "Select between 1 and 20 products.",
     "Solicitud inválida.": "Invalid request.",
     "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.": "Too many attempts. Wait a few minutes and try again.",

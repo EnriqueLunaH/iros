@@ -4,6 +4,7 @@ import json
 import tempfile
 import time
 import unittest
+import requests
 from base64 import urlsafe_b64decode
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -356,6 +357,20 @@ class PaymentsTests(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(self.event().status_code, 200)
         self.assertEqual(len(self.request('/history/sales').json['orders']), 1)
+        self.assertTrue(self.request('/history/sales').json['inventoryPending'])
+        with patch('payments.apply_sale', side_effect=[requests.Timeout(), None]) as apply:
+            self.assertEqual(self.request('/inventory/sync', {}, 'buyer').status_code, 200)
+            apply.assert_not_called()
+            self.assertEqual(self.request('/inventory/sync', {}).status_code, 503)
+            self.assertTrue(self.request('/history/sales').json['inventoryPending'])
+            self.assertEqual(self.request('/inventory/sync', {}).status_code, 200)
+            self.assertNotIn('inventoryPending', self.request('/history/sales').json)
+            self.assertEqual(self.request('/inventory/sync', {}).status_code, 200)
+            self.assertEqual(apply.call_count, 2)
+            _, seller, order_id, items, headers = apply.call_args.args
+            self.assertEqual((seller, order_id, items[0]['sku'], items[0]['quantity']),
+                             ('seller', path.rsplit('/', 1)[-1], 'COFFEE', 2))
+            self.assertEqual(headers['Authorization'], 'Bearer seller')
 
     def test_signed_approval_can_reconcile_an_interrupted_legacy_checkout(self):
         path = self.legacy_checkout()

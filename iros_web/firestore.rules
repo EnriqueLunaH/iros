@@ -38,12 +38,22 @@ service cloud.firestore {
       allow read: if owner();
       allow create: if owner() && valid() && request.resource.data.revision == 1
         && request.resource.data.deleted == false && request.resource.data.createdAt == request.time;
-      allow update: if owner() && valid() && resource.data.deleted == false
+      allow update: if owner() && valid()
+        && (!resource.data.deleted || (request.resource.data.stock < resource.data.stock
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','revision','updatedAt'])))
         && request.resource.data.sku == resource.data.sku
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.revision == resource.data.revision + 1;
       // Delete is archival; the revision and record remain available for conflict checks.
       allow delete: if false;
+    }
+    match /stores/{ownerUid}/inventorySales/{orderId} {
+      function owner() { return request.auth != null && request.auth.uid == ownerUid; }
+      allow get: if owner();
+      allow create: if owner() && orderId.matches('^[A-Za-z0-9_-]{32}$')
+        && request.resource.data.keys().hasOnly(['appliedAt','shortages'])
+        && request.resource.data.appliedAt == request.time
+        && request.resource.data.shortages is map && request.resource.data.shortages.size() <= 20;
     }
   }
 }

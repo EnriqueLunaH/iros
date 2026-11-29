@@ -6,6 +6,7 @@ import uuid
 from unittest.mock import patch
 import requests
 from voice_catalog import read_catalog
+from inventory import apply_sale
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -111,6 +112,33 @@ class CatalogRulesTests(unittest.TestCase):
         self.assertEqual(self.commit(sku)[0], 200)
         code, _ = self.request('DELETE', f'http://{self.firestore}/v1/{self.root}/stores/{self.owner}/products/{sku}', token=self.token)
         self.assertEqual(code, 403)
+
+    def test_paid_order_updates_each_sku_once_and_keeps_archived_products_archived(self):
+        skus = ['SALE' + uuid.uuid4().hex[:8].upper() for _ in range(2)]
+        for sku in skus:
+            self.assertEqual(self.commit(sku)[0], 200)
+        _, product = self.read(skus[1], self.token)
+        self.assertEqual(self.commit(skus[1], revision=2, old=product['fields'], archive=True)[0], 200)
+        order_id = uuid.uuid4().hex
+        items = [{'sku': sku, 'quantity': quantity} for sku, quantity in zip(skus, (3, 7))]
+        with requests.Session() as session:
+            def send(url, **kwargs):
+                return session.post(url.replace('https://firestore.googleapis.com', f'http://{self.firestore}'), **kwargs)
+            with patch('inventory.requests.post', side_effect=send):
+                config = {'FIREBASE_PROJECT_ID': self.project}
+                with self.assertRaises(requests.HTTPError):
+                    apply_sale(config, self.owner, order_id, items, {'Authorization': 'Bearer ' + self.other_token})
+                for _ in range(2):
+                    apply_sale(config, self.owner, order_id, items, {'Authorization': 'Bearer ' + self.token})
+        for sku, expected_stock, revision, archived in zip(skus, (17, 13), (2, 3), (False, True)):
+            _, product = self.read(sku, self.token)
+            self.assertEqual(product['fields']['stock']['integerValue'], str(expected_stock))
+            self.assertEqual(product['fields']['revision']['integerValue'], str(revision))
+            self.assertEqual(product['fields']['deleted']['booleanValue'], archived)
+        marker = f'http://{self.firestore}/v1/{self.root}/stores/{self.owner}/inventorySales/{order_id}'
+        self.assertEqual(self.request('GET', marker, token=self.token)[0], 200)
+        self.assertEqual(self.request('GET', marker, token=self.other_token)[0], 403)
+        self.assertEqual(self.request('DELETE', marker, token=self.token)[0], 403)
 
     def test_voice_reader_uses_owner_rules_and_reads_current_values(self):
         sku = 'VOICE' + uuid.uuid4().hex[:8].upper()

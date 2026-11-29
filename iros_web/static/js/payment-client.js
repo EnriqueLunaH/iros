@@ -83,11 +83,14 @@ export function initBusinessPayments({ showFeedback }) {
           : result.canLink ? t('Vincula tu cuenta PayPal Business para habilitar los cobros.')
             : t('El administrador debe habilitar PayPal Sandbox para esta cuenta de Business.'), result.canLink);
       }
-      const { orders } = await paymentRequest('/history/sales');
+      const { orders, inventoryPending } = await paymentRequest('/history/sales');
       if (version !== accountVersion) return;
       if (seen) for (const { id, total } of orders) if (!seen.has(id)) confirmPayment(id, total);
       seen = new Set(orders.map(order => order.id));
       publishSales({ orders });
+      if (inventoryPending) await paymentRequest('/inventory/sync', {}, AbortSignal.timeout(12000)).catch(() => {
+        // The confirmed sale stays queued and will be retried by the next refresh.
+      });
     } catch (error) {
       if (version !== accountVersion) return;
       if (checkAccount && !accountVerified) renderAccount(null, error.message);

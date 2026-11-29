@@ -59,6 +59,12 @@ revoked links. [PayPal webhook verification](https://developer.paypal.com/api/re
   first signed-in buyer. Each account can submit five attempts in a five-minute
   window. Only that buyer can resume checkout. Unpaid orders expire after 30
   minutes if checkout has not created a PayPal order.
-- The server checks inventory when it creates the order. Adjust stock after payment.
+- A verified capture records a stock adjustment for each SKU in the sale. The
+  seller's Business session automatically applies queued adjustments to
+  Firestore, including sales confirmed while the seller was away. Firestore
+  updates the products and creates an immutable receipt for the order in one
+  commit. Publish the current `firestore.rules` when deploying this feature.
+  Stock stops at zero and the receipt tracks any shortage. Earlier sales are
+  left as recorded.
 - The automated tests substitute the PayPal and Firebase boundaries. To test
   against PayPal Sandbox, use distinct seller and buyer accounts.

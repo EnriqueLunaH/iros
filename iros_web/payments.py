@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import requests
 from flask import abort, jsonify, render_template, request
 from i18n import payment_message
+from inventory import apply_sale
 from paypal_checkout import ORDER_API, PAYPAL_ID, PaymentError, PayPalCheckout, approval_link, request_id
 from paypal_links import PayPalLinks
 from sales_analytics import HISTORY_DAYS, analyze_sales
@@ -43,6 +44,10 @@ class PaymentStore:
                 CREATE INDEX IF NOT EXISTS purchases ON orders(buyer, status, created);
                 CREATE INDEX IF NOT EXISTS seller_paid_totals ON orders(seller, paid, total) WHERE status='paid';
                 CREATE INDEX IF NOT EXISTS buyer_paid_totals ON orders(buyer, paid, total) WHERE status='paid';
+                CREATE TABLE IF NOT EXISTS inventory_sales (
+                  order_id TEXT PRIMARY KEY REFERENCES orders(id),
+                  seller TEXT NOT NULL, applied INTEGER NOT NULL DEFAULT 0);
+                CREATE INDEX IF NOT EXISTS inventory_sales_seller ON inventory_sales(seller, applied);
                 CREATE TABLE IF NOT EXISTS order_codes (
                   code TEXT PRIMARY KEY, order_id TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL);
                 CREATE INDEX IF NOT EXISTS order_codes_expiry ON order_codes(expires);
@@ -282,12 +287,37 @@ def register_payments(app):
         if status is None:
             raise PaymentError('PayPal todavía no confirmó la captura.', 409)
         with store().db() as db:
-            db.execute("""
+            updated = db.execute("""
                 UPDATE orders SET status=?, capture_id=?, paid=?
                 WHERE id=? AND paypal_order=? AND status IN ('checkout', 'awaiting_approval', 'ready_to_confirm', 'processing')
                 AND (capture_id IS NULL OR capture_id=?)
             """, (status, capture_id, int(time.time()) if status == 'paid' else None,
                   order['id'], order['paypal_order'], capture_id))
+            if updated.rowcount and status == 'paid':
+                db.execute('INSERT INTO inventory_sales(order_id, seller) VALUES (?,?)', (order['id'], order['seller']))
+
+    def inventory_state(db, seller):
+        return tuple(db.execute('SELECT COALESCE(MAX(rowid), 0), COALESCE(MIN(applied), 1) FROM inventory_sales WHERE seller=?',
+                                (seller,)).fetchone())
+
+    def sync_inventory(seller):
+        with store().db() as db:
+            sale = db.execute('''
+                SELECT orders.id, orders.items FROM inventory_sales JOIN orders ON orders.id=inventory_sales.order_id
+                WHERE inventory_sales.seller=? AND inventory_sales.applied=0 ORDER BY inventory_sales.rowid LIMIT 1
+            ''', (seller,)).fetchone()
+        if sale is None:
+            return
+        try:
+            apply_sale(app.config, seller, sale['id'], json.loads(sale['items']), {
+                'Authorization': request.headers['Authorization'],
+                'X-Firebase-AppCheck': request.headers.get('X-Firebase-AppCheck', ''),
+            })
+        except (requests.RequestException, KeyError, ValueError, TypeError):
+            app.logger.warning('Firestore inventory sync failed. The confirmed sale remains queued.')
+            raise PaymentError('El inventario de tus ventas aún se está sincronizando. Intenta de nuevo.', 503) from None
+        with store().db() as db:
+            db.execute('UPDATE inventory_sales SET applied=1 WHERE order_id=?', (sale['id'],))
 
     @app.errorhandler(PaymentError)
     def payment_error(error):
@@ -338,12 +368,20 @@ def register_payments(app):
         lines = payload.get('items')
         if not isinstance(lines, list) or not 1 <= len(lines) <= 20:
             raise PaymentError('Selecciona entre 1 y 20 productos.')
+        sync_inventory(uid)
+        with store().db() as db:
+            version, synced = inventory_state(db, uid)
+        if not synced:
+            raise PaymentError('El inventario de tus ventas aún se está sincronizando. Intenta de nuevo.', 409)
         items, seen = [], set()
         for line in lines:
             if not isinstance(line, dict) or set(line) != {'sku', 'quantity'}:
                 raise PaymentError('Orden inválida.')
             sku, quantity = line['sku'], line['quantity']
-            if not isinstance(sku, str) or sku in seen or type(quantity) is not int or not 1 <= quantity <= 999:
+            if not isinstance(sku, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,32}', sku) or type(quantity) is not int or not 1 <= quantity <= 999:
+                raise PaymentError('Productos o cantidades inválidos.')
+            sku = sku.upper()
+            if sku in seen:
                 raise PaymentError('Productos o cantidades inválidos.')
             seen.add(sku)
             try:
@@ -360,6 +398,8 @@ def register_payments(app):
         order_id = secrets.token_urlsafe(24)
         with store().db() as db:
             db.execute('BEGIN IMMEDIATE')
+            if inventory_state(db, uid) != (version, 1):
+                raise PaymentError('El inventario de tus ventas aún se está sincronizando. Intenta de nuevo.', 409)
             now = int(time.time())
             expires = now + ORDER_CODE_LIFETIME
             db.execute('INSERT INTO orders (id,seller,merchant,status,items,total,created) VALUES (?,?,?,?,?,?,?)',
@@ -555,7 +595,14 @@ def register_payments(app):
             result = dict(orders=[view_order(dict(row)) for row in rows])
             if role == 'purchases':
                 result['summary'] = payment_overview(db, uid, time.time(), role)
+            elif not inventory_state(db, uid)[1]:
+                result['inventoryPending'] = True
         return result
+
+    @app.post('/api/payments/inventory/sync')
+    def payment_inventory_sync():
+        sync_inventory(identity())
+        return dict(synced=True)
 
     @app.get('/api/payments/sales-summary')
     def payment_sales_summary():

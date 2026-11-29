@@ -11,7 +11,7 @@ const source = ['app-check-debug.mjs', 'payment-client.js'].map(file =>
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '')
 ).join('\n');
 
-function businessPage({ search = '', attested = true } = {}) {
+function businessPage({ search = '', attested = true, inventoryPending = false } = {}) {
   const { window, document } = parseHTML(`
     <main id="business-shell" data-active-section="settings">
       <div id="workspace">
@@ -35,9 +35,9 @@ function businessPage({ search = '', attested = true } = {}) {
   document.addEventListener('iros:sale-confirmed', event => confirmations.push(event.detail));
   const merchantId = 'TESTMERCHANT1';
   const paypal = 'https://www.sandbox.paypal.com/merchantonboarding';
-  let linked = false, poll;
+  let linked = false, poll, inventoryRequests = 0;
   vm.runInNewContext(source + '\nshowDebugRegistration(config, { expand: false }); initBusinessPayments({ showFeedback() {} });', {
-    window, document, t, locale, config, URLSearchParams, CustomEvent: window.CustomEvent,
+    window, document, t, locale, config, URLSearchParams, AbortSignal, CustomEvent: window.CustomEvent,
     getFirebaseContext: async () => ({ config }), getAuth: () => ({ currentUser: user }),
     async getToken() {
       if (!attested) throw Object.assign(new Error('App attestation failed.'), {
@@ -59,7 +59,14 @@ function businessPage({ search = '', attested = true } = {}) {
           result = { ready: linked, merchantId: linked ? merchantId : null, canLink: !linked };
           break;
         case '/api/payments/account/link': result = { url: paypal }; break;
-        case '/api/payments/history/sales': result = { orders }; break;
+        case '/api/payments/history/sales': result = { orders, inventoryPending }; break;
+        case '/api/payments/inventory/sync':
+          assert.equal(options.method, 'POST');
+          assert.ok(options.signal);
+          if (++inventoryRequests === 1) throw Error('Firestore unavailable');
+          inventoryPending = false;
+          result = { synced: true };
+          break;
         default: assert.fail(`Unexpected payment request: ${path}`);
       }
       return { ok: true, json: async () => result };
@@ -121,4 +128,14 @@ test('new payments report the confirmed amount once across history and the activ
     ['new-from-history', 45000],
     ['new-from-checkout', 7525],
   ]);
+});
+
+test('Business retries queued inventory adjustments even for sales paid before it opened', async () => {
+  const page = businessPage({ inventoryPending: true });
+  await settle();
+  assert.equal(page.sales.at(-1).orders[0], page.order);
+  await page.poll();
+  await page.poll();
+  assert.equal(page.paths.filter(path => path.endsWith('/inventory/sync')).length, 2);
+  assert.deepEqual(page.confirmations, []);
 });
