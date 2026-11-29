@@ -13,6 +13,13 @@ const generate = $('#charge-generate');
 const cancel = $('#charge-cancel');
 cardContainer.replaceChildren();
 
+const paymentIssues = {
+  failed: ['PayPal no completó el pago', 'PayPal no completó el pago. Genera una nueva orden.'],
+  verification_required: ['El pago requiere verificación', 'Revisa el estado del pago en PayPal antes de volver a cobrar.'],
+  expired: ['La orden expiró', 'La orden expiró. Genera una nueva orden.'],
+  cancelled: ['La orden fue cancelada', 'La orden fue cancelada. Genera una nueva orden.'],
+};
+
 const pesos = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' });
 const money = cents => pesos.format(cents / 100);
 const unitPrice = product => Math.round(product.price * 100);
@@ -171,6 +178,10 @@ function returnToReview(message) {
   focusHeading(phase === 'review' ? '#charge-review-title' : '#charge-products-title');
 }
 
+function notifyPaymentIssue(message) {
+  document.dispatchEvent(new CustomEvent('iros:payment-issue', { detail: { message } }));
+}
+
 cancel.addEventListener('click', async () => {
   const order = activeOrder;
   if (!order || cancel.disabled) return;
@@ -208,7 +219,7 @@ generate.addEventListener('click', async () => {
     render();
     updatePulse();
     focusHeading('#charge-code-title');
-    let checkingPayment = false;
+    let checkingPayment = false, reportedCheckFailure = false;
     paymentTimer = setInterval(async () => {
       if (activeOrder !== order.id) return;
       if (code.textContent && Date.now() >= order.codeExpiresAt * 1000) {
@@ -228,23 +239,30 @@ generate.addEventListener('click', async () => {
           quantities.fill(0);
           phase = 'paid';
           applyDeferredCatalog();
-          $('#charge-success-total').textContent = money(result.total ?? order.total);
+          const paidTotal = result.total ?? order.total;
+          $('#charge-success-total').textContent = money(paidTotal);
           render();
           updatePulse();
           focusHeading('#charge-success-title');
-          window.irosPayments.confirmPayment(order.id);
-        } else if (['failed', 'verification_required'].includes(result.status)) {
-          returnToReview(t('PayPal no completó el pago. Genera una nueva orden.'));
-        } else if (['expired', 'cancelled'].includes(result.status)) {
-          returnToReview(t('La orden expiró o fue cancelada. Genera una nueva orden.'));
+          window.irosPayments.confirmPayment(order.id, paidTotal);
+        } else if (Object.hasOwn(paymentIssues, result.status)) {
+          const [notice, guidance] = paymentIssues[result.status];
+          returnToReview(t(guidance));
+          notifyPaymentIssue(t(notice));
         }
       } catch (error) {
-        if (activeOrder === order.id) status.textContent = error.message + t(' Seguiremos verificando el pago.');
+        if (activeOrder !== order.id) return;
+        status.textContent = error.message + t(' Seguiremos verificando el pago.');
+        if (!reportedCheckFailure && document.documentElement.dataset.internetState === 'online') {
+          reportedCheckFailure = true;
+          notifyPaymentIssue(t('Seguimos verificando el pago'));
+        }
       } finally { checkingPayment = false; }
     }, 3000);
   } catch (error) {
     if (version !== accountVersion) return;
     returnToReview(error.message);
+    notifyPaymentIssue(t('No se pudo crear el cobro'));
   }
 });
 

@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 import { parseHTML } from 'linkedom';
+import { locale } from '../static/js/i18n.mjs';
 
-const source = ['network-island.mjs', 'network-status.mjs'].map(file =>
+const source = ['business-island.mjs', 'network-status.mjs'].map(file =>
   readFileSync(new URL('../static/js/' + file, import.meta.url), 'utf8')
     .replace(/^import .*;\r?\n/gm, '').replace(/^export /m, '')
 ).join('\n');
@@ -14,9 +15,10 @@ const indicator = `<div data-network-status="checking" role="status">
   <span data-network-icon="offline" hidden></span><span data-network-label>Verificando conexión…</span>
 </div>`;
 
-const business = `<div id="network-island" hidden><div class="network-island-pill"><div class="network-island-content">
+const business = `<div id="business-island" hidden><div class="business-island-pill"><div class="business-island-content">
   <span data-island-icon="offline" hidden></span><span data-island-icon="online" hidden></span>
-  <span data-island-label></span></div></div></div><p id="network-announcement" role="status"></p>`;
+  <span data-island-icon="payment-received" hidden></span><span data-island-icon="payment-warning" hidden></span>
+  <span data-island-label></span></div></div></div><p id="business-announcement" role="status"></p>`;
 
 function fixture({ online = true, fetch, island = false } = {}) {
   const { document, window } = parseHTML(`<html><body>${island ? business : `<header>${indicator}</header><aside>${indicator}</aside>`}
@@ -27,7 +29,8 @@ function fixture({ online = true, fetch, island = false } = {}) {
   document.addEventListener('iros:network', event => states.push(event.detail.state));
   let check;
   const navigator = { onLine: online, serviceWorker: { async register(url) { registrations.push(url); } } };
-  runInNewContext(source, { document, window, navigator, CustomEvent: window.CustomEvent, AbortController, AbortSignal, t: text => text,
+  runInNewContext(source, { document, window, navigator, CustomEvent: window.CustomEvent, AbortController, AbortSignal,
+    locale, t: (text, value) => text.replace('{0}', value),
     async fetch(url, options) {
       probes.push(options.signal);
       if (fetch) return fetch(url, options);
@@ -44,7 +47,13 @@ function fixture({ online = true, fetch, island = false } = {}) {
   });
   return {
     probes, registrations, states, check, document,
-    dismiss() { assert.ok(dismiss); dismiss(); dismiss = undefined; },
+    dismiss() {
+      assert.ok(dismiss);
+      const complete = dismiss;
+      dismiss = undefined;
+      complete();
+    },
+    emit(name, detail) { document.dispatchEvent(new window.CustomEvent(name, { detail })); },
     setOnline(connected) {
       navigator.onLine = connected;
       window.dispatchEvent(new window.Event(connected ? 'online' : 'offline'));
@@ -78,8 +87,8 @@ test('opening with no network immediately shows the offline icon, then verifies 
 test('Business announces only confirmed transitions and hides each notice after the hold', async () => {
   let reachable = true;
   const f = fixture({ island: true, fetch: async () => ({ status: reachable ? 200 : 503 }) });
-  const island = f.document.getElementById('network-island');
-  const announcement = f.document.getElementById('network-announcement');
+  const island = f.document.getElementById('business-island');
+  const announcement = f.document.getElementById('business-announcement');
   const internetState = () => f.document.documentElement.dataset.internetState;
   assert.equal(internetState(), 'checking');
   await settle();
@@ -112,13 +121,38 @@ test('Business announces only confirmed transitions and hides each notice after 
 
 test('Business opened offline shows one notice without an initial successful probe', async () => {
   const f = fixture({ island: true, online: false });
-  const island = f.document.getElementById('network-island');
+  const island = f.document.getElementById('business-island');
   assert.equal(island.hidden, false);
   assert.equal(f.probes.length, 0);
   f.dismiss();
   f.setOnline(false);
   await settle();
   assert.equal(island.hidden, true);
+});
+
+test('Business delivers payment and network notices separately and drops payment notices when the account changes', async () => {
+  const f = fixture({ island: true });
+  const message = () => f.document.getElementById('business-announcement').textContent;
+  const icon = () => f.document.querySelector('[data-island-icon]:not([hidden])')?.dataset.islandIcon;
+  await settle();
+  f.emit('iros:auth', { uid: 'seller' });
+  f.emit('iros:sale-confirmed', { total: 45000 });
+  f.emit('iros:sale-confirmed', { total: 7525 });
+  f.setOnline(false);
+  f.emit('iros:payment-issue', { message: 'El pago requiere verificación' });
+  assert.equal(message(), '¡Recibiste $450!');
+  assert.equal(icon(), 'payment-received');
+  f.dismiss();
+  assert.equal(message(), '¡Recibiste $75.25!');
+  f.dismiss();
+  assert.equal(message(), 'Sin conexión a internet');
+  f.dismiss();
+  assert.equal(message(), 'El pago requiere verificación');
+  assert.equal(icon(), 'payment-warning');
+  f.emit('iros:sale-confirmed', { total: 12000 });
+  f.emit('iros:auth', { uid: 'another-seller' });
+  assert.equal(message(), '');
+  assert.equal(f.document.getElementById('business-island').hidden, true);
 });
 
 test('an earlier probe cannot overwrite the offline state when the browser loses its connection', async () => {

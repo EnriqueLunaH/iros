@@ -497,6 +497,17 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "¡Recibiste {0}!": "You received {0}!",
+    "¡Pago recibido!": "Payment received!",
+    "PayPal no completó el pago": "PayPal did not complete the payment",
+    "El pago requiere verificación": "The payment needs verification",
+    "Revisa el estado del pago en PayPal antes de volver a cobrar.": "Check the payment status in PayPal before charging again.",
+    "La orden expiró": "The order expired",
+    "La orden expiró. Genera una nueva orden.": "The order expired. Create a new order.",
+    "La orden fue cancelada": "The order was canceled",
+    "La orden fue cancelada. Genera una nueva orden.": "The order was canceled. Create a new order.",
+    "Seguimos verificando el pago": "We’re still checking the payment",
+    "No se pudo crear el cobro": "Could not create the payment request",
     "Sin conexión a internet": "No internet connection",
     "Vuelves a tener conexión a internet": "Your internet connection is back",
     "Gasto por hora · MXN": "Hourly spending · MXN",

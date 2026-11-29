@@ -28,9 +28,11 @@ function businessPage({ search = '', attested = true } = {}) {
   `);
   const config = { firebase: { appId: 'app-id', projectId: 'iros-test' }, appCheckDebug: true, appCheckDebugLan: true };
   const user = { uid: 'seller', getIdToken: async () => 'auth-token' };
-  const paths = [], historyChanges = [], navigations = [], sales = [];
+  const paths = [], historyChanges = [], navigations = [], sales = [], confirmations = [];
   const order = { id: 'order-test', status: 'paid', paid: 1732800000, total: 1200, items: [] };
+  const orders = [order];
   document.addEventListener('iros:sales-history', event => sales.push(event.detail));
+  document.addEventListener('iros:sale-confirmed', event => confirmations.push(event.detail));
   const merchantId = 'TESTMERCHANT1';
   const paypal = 'https://www.sandbox.paypal.com/merchantonboarding';
   let linked = false, poll;
@@ -57,7 +59,7 @@ function businessPage({ search = '', attested = true } = {}) {
           result = { ready: linked, merchantId: linked ? merchantId : null, canLink: !linked };
           break;
         case '/api/payments/account/link': result = { url: paypal }; break;
-        case '/api/payments/history/sales': result = { orders: [order] }; break;
+        case '/api/payments/history/sales': result = { orders }; break;
         default: assert.fail(`Unexpected payment request: ${path}`);
       }
       return { ok: true, json: async () => result };
@@ -67,7 +69,8 @@ function businessPage({ search = '', attested = true } = {}) {
     setInterval: callback => { poll = callback; }, clearInterval() {},
   });
   document.dispatchEvent(new window.CustomEvent('iros:auth', { detail: { uid: user.uid } }));
-  return { get: id => document.getElementById(id), verify: () => { attested = true; }, poll, paths, historyChanges, navigations, merchantId, paypal, sales, order };
+  return { get: id => document.getElementById(id), verify: () => { attested = true; }, poll, paths, historyChanges, navigations, merchantId, paypal, sales, order, orders, confirmations,
+    confirm: window.irosPayments.confirmPayment };
 }
 
 test('App Check rejection opens registration once and the seller can link once Firebase accepts the browser', async () => {
@@ -102,4 +105,20 @@ test('a successful Sandbox seller return clears the URL and shows the linked mer
   assert.match(page.get('paypal-account-status').textContent, /Cobros de prueba de PayPal habilitados/);
   assert.equal(page.sales[0].message, 'Cargando ventas…');
   assert.equal(page.sales.at(-1).orders[0], page.order);
+});
+
+test('new payments report the confirmed amount once across history and the active checkout', async () => {
+  const page = businessPage();
+  await settle();
+  assert.deepEqual(page.confirmations, []);
+  page.orders.unshift({ ...page.order, id: 'new-from-history', total: 45000 });
+  await page.poll();
+  page.confirm('new-from-history', 45000);
+  page.confirm('new-from-checkout', 7525);
+  page.orders.unshift({ ...page.order, id: 'new-from-checkout', total: 7525 });
+  await page.poll();
+  assert.deepEqual(page.confirmations.map(({ id, total }) => [id, total]), [
+    ['new-from-history', 45000],
+    ['new-from-checkout', 7525],
+  ]);
 });

@@ -37,11 +37,10 @@ export const paymentMoney = cents => new Intl.NumberFormat(locale, { style: 'cur
 
 export function initBusinessPayments({ showFeedback }) {
   const notified = new Set();
-  const confirmPayment = id => {
+  const confirmPayment = (id, total) => {
     if (notified.has(id)) return;
     notified.add(id);
-    showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
-    document.dispatchEvent(new CustomEvent('iros:sale-confirmed'));
+    document.dispatchEvent(new CustomEvent('iros:sale-confirmed', { detail: { id, total } }));
   };
   window.irosPayments = { request: paymentRequest, showFeedback, confirmPayment };
   const status = document.querySelector('#paypal-account-status');
@@ -86,7 +85,7 @@ export function initBusinessPayments({ showFeedback }) {
       }
       const { orders } = await paymentRequest('/history/sales');
       if (version !== accountVersion) return;
-      if (seen) for (const order of orders) if (!seen.has(order.id)) confirmPayment(order.id);
+      if (seen) for (const { id, total } of orders) if (!seen.has(id)) confirmPayment(id, total);
       seen = new Set(orders.map(order => order.id));
       publishSales({ orders });
     } catch (error) {

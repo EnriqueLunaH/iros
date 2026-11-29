@@ -1,9 +1,9 @@
 import { t } from './i18n.mjs';
-import { createNetworkIsland } from './network-island.mjs';
+import { initBusinessIsland } from './business-island.mjs';
 
 const indicators = [...document.querySelectorAll('[data-network-status]')];
-const island = document.getElementById('network-island');
-const announce = island && createNetworkIsland(island, document.getElementById('network-announcement'));
+const island = document.getElementById('business-island');
+if (island) initBusinessIsland(island, document.getElementById('business-announcement'));
 const labels = {
   checking: t('Verificando conexión…'),
   online: t('Con conexión'),
@@ -29,7 +29,6 @@ function display(state) {
       icon.hidden = icon.dataset.networkIcon !== state;
     }
   }
-  announce?.(state);
   document.dispatchEvent(new CustomEvent('iros:network', { detail: { state } }));
 }
 

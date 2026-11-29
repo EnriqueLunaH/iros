@@ -54,8 +54,8 @@ test('Business keeps one visible textarea and the offline conversation in the Ro
   assert.equal(document.querySelector('#admin-panel #roni-voice-toggle'), null);
   assert.equal(document.querySelector('#business-topbar form'), null);
   assert.equal(document.querySelector('#business-shell [data-network-status]'), null);
-  assert.ok(document.querySelector('#network-island[hidden][aria-hidden="true"]'));
-  assert.ok(document.querySelector('#network-announcement[role="status"]'));
+  assert.ok(document.querySelector('#business-island[hidden][aria-hidden="true"]'));
+  assert.ok(document.querySelector('#business-announcement[role="status"]'));
   assert.equal(writer.querySelector('form [data-network-icon]'), null);
   assert.equal(document.querySelectorAll('#roni-command-form').length, 1);
   const command = writer.querySelector('#roni-command-form textarea#roni-command');
@@ -379,7 +379,7 @@ test('seller shows the server code and success waits for verified payment', asyn
         code: '01234', codeExpiresAt: Date.now() / 1000 + 300,
       } : { status: paid ? 'paid' : 'checkout' };
     },
-    showFeedback() {}, confirmPayment(id) { confirmations.push(id); },
+    showFeedback() {}, confirmPayment(id, total) { confirmations.push([id, total]); },
   };
   ui.snapshot([coffee]);
   ui.document.querySelector('[data-add-product="0"]').click();
@@ -403,7 +403,7 @@ test('seller shows the server code and success waits for verified payment', asyn
   assert.equal(ui.document.querySelector('#charge-share').hidden, false);
   paid = true;
   await ui.intervals[0]();
-  assert.deepEqual(confirmations, ['order-fixture']);
+  assert.deepEqual(confirmations, [['order-fixture', 6000]]);
   assert.equal(ui.document.querySelector('#charge-success').hidden, false);
   assert.equal(ui.document.querySelector('#charge-share').hidden, true);
   assert.equal(ui.document.querySelector('#charge-success-total').textContent, '$60.00');
@@ -413,4 +413,50 @@ test('seller shows the server code and success waits for verified payment', asyn
   assert.equal(ui.document.querySelector('#charge-cart').hidden, true);
   assert.equal(ui.document.querySelector('#charge-count').textContent, '0 artículos');
   assert.equal(ui.document.querySelector('#charge-approve'), null);
+});
+
+test('checkout distinguishes an outstanding payment, a verification problem and a failed order creation', async () => {
+  const { document, window, intervals, snapshot } = page('/business/charge', 'static/js/charge.js');
+  const notices = [];
+  const get = id => document.getElementById(id);
+  document.addEventListener('iros:payment-issue', ({ detail }) => notices.push(detail.message));
+  document.documentElement.dataset.internetState = 'online';
+  let status = 'processing', canCreate = true;
+  window.irosPayments = {
+    async request(path) {
+      if (path === '/orders') {
+        if (!canCreate) throw new Error('No se pudo generar el código.');
+        return { id: 'order-fixture', total: 4500, code: '01234', codeExpiresAt: Date.now() / 1000 + 300 };
+      }
+      if (status === 'unavailable') throw new Error('Error temporal.');
+      return { status };
+    },
+  };
+  snapshot([coffee]);
+  document.querySelector('[data-add-product="0"]').click();
+  get('charge-continue').click();
+  document.dispatchEvent(new window.CustomEvent('iros:payment-account', { detail: { ready: true } }));
+  get('charge-generate').click();
+  await new Promise(resolve => setImmediate(resolve));
+  await intervals[0]();
+  assert.deepEqual(notices, []);
+  assert.equal(get('charge-share').hidden, false);
+
+  status = 'unavailable';
+  await intervals[0]();
+  await intervals[0]();
+  assert.deepEqual(notices, ['Seguimos verificando el pago']);
+  assert.equal(get('charge-share').hidden, false);
+
+  status = 'verification_required';
+  await intervals[0]();
+  assert.deepEqual(notices, ['Seguimos verificando el pago', 'El pago requiere verificación']);
+  assert.match(get('charge-status').textContent, /antes de volver a cobrar/);
+  assert.equal(get('charge-cart').hidden, false);
+
+  canCreate = false;
+  get('charge-generate').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(notices.at(-1), 'No se pudo crear el cobro');
+  assert.match(get('charge-status').textContent, /No se pudo generar el código/);
 });

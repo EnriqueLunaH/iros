@@ -109,16 +109,18 @@
   </div>
  </aside>
 </main>
-<div id="network-island" class="network-island" hidden aria-hidden="true">
-  <div class="network-island-pill">
-    <div class="network-island-content">
+<div id="business-island" class="business-island" hidden aria-hidden="true">
+  <div class="business-island-pill">
+    <div class="business-island-content">
       <span data-island-icon="offline" hidden>{{ icon('wifi-off') }}</span>
       <span data-island-icon="online" hidden>{{ icon('wifi') }}</span>
+      <span data-island-icon="payment-received" hidden>{{ icon('check') }}</span>
+      <span data-island-icon="payment-warning" hidden>{{ icon('warning') }}</span>
       <span data-island-label></span>
     </div>
   </div>
 </div>
-<p id="network-announcement" class="sr-only" role="status" aria-atomic="true"></p>
+<p id="business-announcement" class="sr-only" role="status" aria-atomic="true"></p>
 </div>
 <aside id="roni-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="{{ t('Notificación de Roni') }}" inert>
  <p id="command-feedback" class="fg-1 m-0 fs-base" role="status" aria-live="polite" aria-atomic="true"></p>
