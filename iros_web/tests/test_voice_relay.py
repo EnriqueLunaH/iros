@@ -198,13 +198,49 @@ class RelayIntegrationTests(unittest.TestCase):
                 self.assertNotIn('theme', [r['id'] for m in remote.sent for r in m.get('toolResponse', {}).get('functionResponses', [])])
                 ws.send(json.dumps({'themeResult': {'id': 'unknown', 'applied': True}}))
                 ws.send(json.dumps({'themeResult': {'id': 'theme', 'applied': True}}))
-                replies = {json.loads(ws.recv(timeout=3))['serverContent']['responseId'] for _ in range(3)}
+                frames = [json.loads(ws.recv(timeout=3)) for _ in range(4)]
+                self.assertEqual(sum('salesSnapshot' in frame for frame in frames), 1)
+                replies = {frame['serverContent']['responseId'] for frame in frames if 'serverContent' in frame}
                 self.assertEqual(replies, {'sales', 'invalid-sales', 'theme'})
                 read.assert_called_once_with(self.app, 'verified-owner', 'today')
                 results = {r['id']: r['response'] for m in remote.sent for r in m.get('toolResponse', {}).get('functionResponses', [])}
                 self.assertEqual(results['sales']['totalCents'], 4500)
                 self.assertEqual(results['invalid-sales']['code'], 'invalid-sales-period')
                 self.assertEqual(results['theme'], {'status': 'applied', 'theme': 'night'})
+
+    def test_voice_cart_requires_a_reviewed_token_and_a_separate_turn(self):
+        remote = FakeUpstream()
+
+        def tool(id, name, args):
+            remote.messages.append(json.dumps({'toolCall': {'functionCalls': [{'id': id, 'name': name, 'args': args}]}}))
+
+        def replies():
+            return {r['id']: r['response'] for frame in remote.sent
+                    for r in frame.get('toolResponse', {}).get('functionResponses', [])}
+
+        tool('review', 'gestionar_carrito', {'action': 'review'})
+        with patch.object(TokenVerifier, 'verify', return_value=('seller', time.time()+300)), patch(
+                'voice_relay.connect', return_value=remote):
+            with connect(self.url, origin=self.origin, close_timeout=1) as ws:
+                self.hello(ws)
+                self.assertEqual(json.loads(ws.recv(timeout=3)), {'ready': True})
+                self.assertEqual(json.loads(ws.recv(timeout=3))['actionRequest']['id'], 'review')
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                ws.send(json.dumps({'actionResult': {'id': 'review', 'result': {
+                    'status': 'review', 'reviewToken': 'cart-token', 'totalCents': 45000}}}))
+                tool('too-early', 'generar_codigo_pago', {'reviewToken': 'cart-token'})
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                self.assertEqual(replies()['too-early']['status'], 'review_required')
+                remote.messages.append(json.dumps({'serverContent': {'turnComplete': True}}))
+                self.assertTrue(json.loads(ws.recv(timeout=3))['serverContent']['turnComplete'])
+                tool('confirmed', 'generar_codigo_pago', {'reviewToken': 'cart-token'})
+                self.assertEqual(json.loads(ws.recv(timeout=3))['actionRequest']['id'], 'confirmed')
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                ws.send(json.dumps({'actionResult': {'id': 'confirmed', 'result': {'status': 'code_ready', 'code': '01234'}}}))
+                tool('repeat', 'generar_codigo_pago', {'reviewToken': 'cart-token'})
+                self.assertIn('toolCall', json.loads(ws.recv(timeout=3)))
+                self.assertEqual(replies()['confirmed']['code'], '01234')
+                self.assertEqual(replies()['repeat']['status'], 'review_required')
 
     def setUp(self):
         self.app = create_app(CONFIG)
@@ -351,7 +387,8 @@ class RelayIntegrationTests(unittest.TestCase):
             self.assertNotIn('inputAudioTranscription', remote.sent[0]['setup'])
             self.assertNotIn('outputAudioTranscription', remote.sent[0]['setup'])
             self.assertEqual([f['name'] for f in remote.sent[0]['setup']['tools'][0]['functionDeclarations']],
-                             ['consultar_productos', 'preparar_cambio_producto', 'consultar_ventas', 'cambiar_tema'])
+                             ['consultar_productos', 'preparar_cambio_producto', 'consultar_ventas', 'cambiar_tema',
+                              'explicar_paypal', 'nombrar_tienda', 'gestionar_carrito', 'generar_codigo_pago'])
             self.assertTrue(remote.closed)
 
 

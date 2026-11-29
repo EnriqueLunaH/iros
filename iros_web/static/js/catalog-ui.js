@@ -2,7 +2,7 @@ import { t, locale } from './i18n.mjs';
 import { createCatalog, catalogError } from './catalog-client.js';
 import { catalogCategory, prepareOperation } from './catalog-domain.mjs';
 import { updateSidebarSession } from './sidebar-session.mjs';
-import { profileView } from './store-profile.mjs';
+import { profileView, storeName } from './store-profile.mjs';
 import { initProductEditor } from './product-editor.mjs';
 import { parseProposal } from './product-proposal.mjs';
 
@@ -24,7 +24,7 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
   let completion = null;
   let draft = null, waiting = false;
   let editor;
-  const online = () => globalThis.navigator?.onLine !== false;
+  const online = () => globalThis.navigator?.onLine !== false && document.documentElement.dataset.internetState !== 'offline';
   const fresh = state => state.user && state.ready && !state.error && !state.fromCache && online();
   function updateStatus(state) {
     if (!status) return;
@@ -216,11 +216,20 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
         return { action: checked.action, product: checked.product };
       } catch { return null; }
     },
+    async saveStoreName(value) {
+      const name = storeName(value);
+      if (catalog.state.profileReady && catalog.state.profile?.name === name) return name;
+      const queued = saveProfile(name);
+      try { await queued.ack; }
+      catch (error) { throw new Error(catalogError(error)); }
+      if (!queued.isCurrent()) throw new Error(t('La cuenta cambió.'));
+      return name;
+    },
     readLocal(proposal) {
       const state = catalog.state;
       if (!state.user || !state.ready || state.error) return { text: t('El catálogo aún no está disponible en esta pestaña.') };
       const { products } = prepareOperation(proposal, state.records.filter(product => !product._pending));
-      const entries = products.slice(0, 5).map(({ name, sku, category, priceCents, stock }) => ({
+      const entries = products.slice(0, proposal.product.limit ?? 5).map(({ name, sku, category, priceCents, stock }) => ({
         name, sku, category: catalogCategory(category), priceCents, stock,
       }));
       const text = products.length === 0 ? t('No encontré productos que coincidan con tu búsqueda.') :

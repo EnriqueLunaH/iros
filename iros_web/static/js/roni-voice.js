@@ -15,7 +15,7 @@ import { getFirebaseApp } from './firebase-app.js';
 import { syncBusinessSession } from './business-session.mjs';
 import { createRoniContext } from './roni-context.mjs';
 import { initRoniChat } from './roni-chat.mjs';
-import { businessIntent, changeBusinessTheme, runBusinessIntent } from './business-assistant.mjs';
+import { businessIntent, changeBusinessTheme, rememberBusinessSales, runBusinessIntent, saveBusinessName, setBusinessOwner } from './business-assistant.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
 const voiceStatus = document.querySelector('#roni-voice-status');
@@ -38,9 +38,11 @@ let signedIn = false;
 let voiceAccount = null;
 const context = createRoniContext({ onChange: () => chat.render() });
 
+const businessActions = { online: () => nano.online, saveStoreName: name => catalog.saveStoreName(name) };
+
 function businessAction(text, previousText) {
   const action = businessIntent(text, previousText);
-  return action ? runBusinessIntent(action) : null;
+  return action ? runBusinessIntent(action, businessActions) : null;
 }
 
 function errorText(error) {
@@ -75,6 +77,25 @@ const voice = new VoiceSession({
     const [authToken, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, true)]);
     if (getAuth(app).currentUser?.uid !== user.uid) throw { userMessage: t('La cuenta cambió. Vuelve a conectar a Roni.') };
     return connectVoiceRelay({ authToken, appCheckToken: attestation.token,
+      onSales(sales, session) {
+        if (voice.session === session && voiceAccount === user.uid) rememberBusinessSales(sales.period, sales);
+      },
+      async onAction(name, args, session, isPending) {
+        const isCurrent = () => isPending() && voice.state === 'active' && voice.session === session &&
+          getAuth(app).currentUser?.uid === user.uid;
+        if (!isCurrent()) return { status: 'unavailable' };
+        if (name === 'explicar_paypal') return { status: 'ok', message: await runBusinessIntent({ kind: 'paypal-help' }, businessActions) };
+        if (name === 'nombrar_tienda') {
+          const result = await saveBusinessName(args.name, businessActions);
+          return isCurrent() ? result : { status: 'unavailable' };
+        }
+        if (name === 'gestionar_carrito' || name === 'generar_codigo_pago') {
+          const detail = { name, args, session, isCurrent };
+          document.dispatchEvent(new CustomEvent('iros:voice-cart', { detail }));
+          return await detail.result;
+        }
+        return { status: 'unavailable' };
+      },
       onTheme(theme, session) {
         if (voice.state !== 'active' || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return false;
         return changeBusinessTheme(theme);
@@ -146,10 +167,15 @@ document.addEventListener('iros:auth', event => {
     writtenGeneration++;
     chat.setPending();
     context.clear();
+    setBusinessOwner(event.detail.uid);
     if (voice.state !== 'idle') void voice.stop();
   }
   voiceAccount = event.detail.uid;
   syncVoiceAvailability();
+});
+document.addEventListener('iros:receipt-visible', ({ detail: { total } }) => {
+  if (voice.state !== 'active' || !voiceAccount || !Number.isSafeInteger(total)) return;
+  void voice.send('AVISO_PAGO_IROS ' + JSON.stringify({ totalMXN: (total / 100).toFixed(2), currency: 'MXN' }));
 });
 const shell = document.querySelector('#business-shell');
 getFirebaseApp().then(({ app }) => {

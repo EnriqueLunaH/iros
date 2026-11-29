@@ -1,5 +1,6 @@
 {
   "templates": {
+    "¿Cómo vinculo PayPal?": "How do I link PayPal?",
     "Periodo de compras": "Purchase period",
     "Gasto en compras": "Purchase spending",
     "Gasto por hora · MXN": "Hourly spending · MXN",
@@ -497,6 +498,20 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "Para vincular PayPal, abre Business → Ajustes → Cobros y pulsa Vincular PayPal Business. En PayPal inicia sesión con tu cuenta Business de Sandbox. Si no tienes una, créala en PayPal Developer → Testing Tools → Sandbox Accounts. Autoriza a IROS y vuelve a Ajustes para verificar el vínculo. IROS usa las credenciales de su propia app REST. Mantén tu Client Secret y tu contraseña fuera del chat. Así podrás hacer cobros de prueba.": "To link PayPal, open Business → Settings → Payments and select Link PayPal Business. Sign in with your Sandbox Business account on PayPal. If you need an account, create one under PayPal Developer → Testing Tools → Sandbox Accounts. Authorize IROS and return to Settings to verify the link. IROS uses its own REST app credentials. Keep your Client Secret and password out of the chat. You can then accept test payments.",
+    "¿Qué nombre quieres ponerle a tu tienda?": "What would you like to name your store?",
+    "Conéctate para guardar el nombre de tu tienda en Firestore.": "Reconnect to save your store name in Firestore.",
+    "Espera a que cargue el perfil de tu tienda.": "Wait for your store profile to load.",
+    "El nombre de tu tienda quedó guardado como {0}.": "Your store name was saved as {0}.",
+    "Esa acción no está disponible.": "That action is unavailable.",
+    "Copia de la consulta del {0}, sin actualizar: {1}": "Saved results from {0}, not refreshed: {1}",
+    "Conéctate y espera a que se sincronice el catálogo para preparar un cobro.": "Reconnect and wait for your catalog to sync before preparing a payment.",
+    "Ya hay un cobro en curso.": "A payment is already in progress.",
+    "Indica entre 1 y 20 productos con su SKU y cantidad.": "Specify 1 to 20 products with their SKUs and quantities.",
+    "Revisa el SKU y la cantidad de cada producto.": "Check the SKU and quantity for each product.",
+    "No hay suficientes existencias de {0}.": "There isn’t enough stock for {0}.",
+    "Revisa el carrito actualizado antes de generar el código.": "Review the updated cart before generating the code.",
+    "Vincula PayPal Business en Ajustes → Cobros para generar un código.": "Link PayPal Business in Settings → Payments to generate a code.",
     "¡Pagaste {0}!": "You paid {0}!",
     "¡Pago confirmado!": "Payment confirmed!",
     "No se pudo consultar el pedido": "Could not check the order",

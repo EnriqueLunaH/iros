@@ -35,7 +35,7 @@ function fixture() {
       } };
     },
   };
-  const api = runInNewContext(`${theme}\n${assistant}\n;({businessIntent, runBusinessIntent, changeBusinessTheme})`, globals);
+  const api = runInNewContext(`${theme}\n${assistant}\n;({businessIntent, runBusinessIntent, changeBusinessTheme, setBusinessOwner})`, globals);
   document.dispatchEvent(new window.Event('DOMContentLoaded'));
   return { ...api, document, window, device, values, requests, navigator };
 }
@@ -83,4 +83,31 @@ test('sales use confirmed data from the authenticated application endpoint', asy
   f.navigator.onLine = false;
   assert.match(await f.runBusinessIntent(f.businessIntent('Mis ventas')), /Conéctate/);
   assert.deepEqual(f.requests, ['/sales-insights?period=today', '/sales-insights?period=latest']);
+});
+
+test('offline reads use only a labeled snapshot for the current account and period', async () => {
+  const f = fixture();
+  f.setBusinessOwner('a');
+  await f.runBusinessIntent({ kind: 'sales', period: 'today' });
+  f.document.documentElement.dataset.internetState = 'offline';
+  assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'today' }), /Copia.*sin actualizar.*55\.50/);
+  assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'week' }), /Conéctate/);
+  f.setBusinessOwner('b');
+  assert.match(await f.runBusinessIntent({ kind: 'sales', period: 'today' }), /Conéctate/);
+  assert.equal(f.requests.length, 1);
+});
+
+test('PayPal guidance works offline and a store name waits for a verified save', async () => {
+  const f = fixture();
+  const names = [];
+  const saveStoreName = async name => { names.push(name); return name; };
+  f.navigator.onLine = false;
+  const guide = await f.runBusinessIntent(f.businessIntent('¿Cómo conecto PayPal?'));
+  assert.match(guide, /Vincular PayPal Business.*cuenta Business de Sandbox.*propia app REST/);
+  const rename = f.businessIntent('Cambia el nombre de mi tienda a Café Azul');
+  assert.match(await f.runBusinessIntent(rename, { saveStoreName }), /Conéctate/);
+  assert.deepEqual(names, []);
+  f.navigator.onLine = true;
+  assert.match(await f.runBusinessIntent(rename, { saveStoreName }), /guardado como Café Azul/);
+  assert.deepEqual(names, ['Café Azul']);
 });

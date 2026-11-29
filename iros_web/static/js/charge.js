@@ -34,6 +34,8 @@ let pulse, paymentTimer;
 let activeOrder = null, activeOrderTotal = null;
 let account = null, accountVersion = 0;
 let gatewayReady = false;
+let catalogVerified = false;
+let voiceReview;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function updatePulse() {
@@ -196,7 +198,9 @@ cancel.addEventListener('click', async () => {
   }
 });
 
-generate.addEventListener('click', async () => {
+generate.addEventListener('click', () => void generateOrder());
+
+async function generateOrder() {
   if (!gatewayReady || phase !== 'review' || !count()) return;
   const version = accountVersion;
   const items = products.flatMap((product, index) => quantities[index] ? [{ sku: product.sku, quantity: quantities[index] }] : []);
@@ -259,11 +263,92 @@ generate.addEventListener('click', async () => {
         }
       } finally { checkingPayment = false; }
     }, 3000);
+    return { status: 'code_ready', code: order.code, digits: order.code.split('').join(' '), totalCents: order.total, expiresAt: order.codeExpiresAt };
   } catch (error) {
     if (version !== accountVersion) return;
     returnToReview(error.message);
     notifyPaymentIssue(t('No se pudo crear el cobro'));
+    return { status: 'error', message: error.message };
   }
+}
+
+const cartSignature = () => JSON.stringify([account, catalogFingerprint, quantities]);
+
+function voiceCart(action, items, session) {
+  if (!catalogVerified || document.documentElement.dataset.internetState !== 'online') {
+    throw Error(t('Conéctate y espera a que se sincronice el catálogo para preparar un cobro.'));
+  }
+  if (phase === 'creating' || phase === 'waiting') throw Error(t('Ya hay un cobro en curso.'));
+  if (action === 'add' || action === 'set') {
+    if (!Array.isArray(items) || !items.length || items.length > 20) throw Error(t('Indica entre 1 y 20 productos con su SKU y cantidad.'));
+    const next = [...quantities];
+    const seen = new Set();
+    for (const item of items) {
+      const { sku, quantity } = item;
+      const index = products.findIndex(product => product.sku === sku);
+      if (index < 0 || seen.has(sku) || !Number.isInteger(quantity) || quantity < (action === 'add' ? 1 : 0) || quantity > 999) {
+        throw Error(t('Revisa el SKU y la cantidad de cada producto.'));
+      }
+      const amount = action === 'add' ? next[index] + quantity : quantity;
+      if (amount > Math.min(products[index].stock, 999)) throw Error(t('No hay suficientes existencias de {0}.', products[index].name));
+      next[index] = amount;
+      seen.add(sku);
+    }
+    if (next.filter(Boolean).length > 20) throw Error(t('Indica entre 1 y 20 productos con su SKU y cantidad.'));
+    quantities = next;
+  } else if (action === 'clear') {
+    quantities.fill(0);
+  } else if (action !== 'review') {
+    throw Error(t('Esa acción no está disponible.'));
+  }
+  voiceReview = undefined;
+  if (!count()) {
+    phase = 'products';
+    render();
+    return { status: 'empty', message: t('Carrito vacío.') };
+  }
+  phase = 'review';
+  status.textContent = '';
+  render();
+  const summary = {
+    status: 'review', totalCents: total(),
+    items: products.flatMap(({ sku, name }, index) => quantities[index] ? [{ sku, name, quantity: quantities[index] }] : []),
+  };
+  if (action === 'review') {
+    const token = crypto.randomUUID();
+    voiceReview = { token, session, signature: cartSignature() };
+    summary.reviewToken = token;
+  }
+  return summary;
+}
+
+async function voiceGenerate(token, session, isCurrent) {
+  const review = voiceReview;
+  const valid = () => isCurrent() && review && voiceReview === review && review.session === session &&
+    review.token === token && review.signature === cartSignature() && phase === 'review' && catalogVerified &&
+    document.documentElement.dataset.internetState === 'online';
+  if (!valid()) throw Error(t('Revisa el carrito actualizado antes de generar el código.'));
+  const ready = gatewayReady || (await window.irosPayments.request('/account')).ready;
+  if (!valid()) throw Error(t('Revisa el carrito actualizado antes de generar el código.'));
+  if (!ready) throw Error(t('Vincula PayPal Business en Ajustes → Cobros para generar un código.'));
+  gatewayReady = true;
+  voiceReview = undefined;
+  const order = await generateOrder();
+  if (order?.status === 'code_ready' && isCurrent() && chargePanel.hidden) {
+    [...document.querySelectorAll('#admin-panel [data-spa-link]')]
+      .find(link => link.getAttribute('href') === chargePanel.dataset.routePath)?.click();
+  }
+  return order;
+}
+
+document.addEventListener('iros:voice-cart', ({ detail }) => {
+  const { name, args, session, isCurrent } = detail;
+  if (!isCurrent()) return;
+  if (name === 'generar_codigo_pago') detail.result = voiceGenerate(args.reviewToken, session, isCurrent);
+  else detail.result = Promise.resolve().then(() => {
+    if (!isCurrent()) throw Error(t('La cuenta cambió.'));
+    return voiceCart(args.action, args.items, session);
+  });
 });
 
 function refreshCatalog(next) {
@@ -309,6 +394,7 @@ document.addEventListener('iros:payment-account', event => {
   generate.disabled = !gatewayReady || phase !== 'review' || !count();
 });
 document.addEventListener('iros:catalog', ({ detail }) => {
+  catalogVerified = detail.ready && !detail.fromCache && !detail.error;
   catalogMessage = detail.error ? t('No se pudo cargar el inventario.') : detail.ready ? '' : t('Cargando tu catálogo…');
   refreshCatalog(detail.ready ? detail.products.filter(product => !product._pending) : []);
 });
@@ -320,6 +406,8 @@ document.addEventListener('iros:auth', ({ detail }) => {
   activeOrder = activeOrderTotal = null;
   deferredCatalog = undefined;
   gatewayReady = false;
+  catalogVerified = false;
+  voiceReview = undefined;
   phase = 'products';
   catalogMessage = t('Cargando tu catálogo…');
   search.value = '';

@@ -16,7 +16,7 @@ function relayError(code) {
   return { code: `voice/${code}`, userMessage: messages[code] || t('No se pudo mantener la conexión con Roni. Vuelve a conectar; si continúa, revisa Firebase AI Logic y la conexión a internet.') };
 }
 
-export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onTheme, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
+export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onTheme, onAction, onSales, location = globalThis.location, WebSocketClass = globalThis.WebSocket }) {
   const url = new URL('/business/voice/live', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return new Promise((resolve, reject) => {
@@ -24,6 +24,7 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onThem
     let settled = false;
     let incoming = Promise.resolve();
     const proposals = new Set();
+    const actions = new Map();
     const session = new RelaySession(socket);
     const timer = setTimeout(() => session.finish(relayError('connection-failed')), 25000);
     session.onFinish = error => {
@@ -61,6 +62,25 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onThem
           let applied = false;
           try { applied = onTheme?.(theme, session) === true; } catch { /* Report an unsuccessful change. */ }
           socket.send(JSON.stringify({ themeResult: { id, applied } }));
+        } else if (message.actionRequest) {
+          const { id, name, args } = message.actionRequest;
+          if (typeof id !== 'string' || !id || id.length > 128 || actions.has(id) || actions.size >= 60) return;
+          actions.set(id, true);
+          const isPending = () => !session.isClosed && actions.get(id) === true;
+          const reply = result => {
+            if (!isPending()) return;
+            actions.set(id, false);
+            socket.send(JSON.stringify({ actionResult: { id, result } }));
+          };
+          void Promise.resolve()
+            .then(() => isPending() && onAction?.(name, args, session, isPending))
+            .then(result => reply(result || { status: 'unavailable' }), error => reply({
+              status: 'error', message: error instanceof Error ? error.message : t('No se pudo completar la operación.'),
+            })).catch(() => session.finish(relayError('connection-failed')));
+        } else if (message.salesSnapshot) {
+          onSales?.(message.salesSnapshot, session);
+        } else if (message.toolCallCancellation) {
+          for (const id of message.toolCallCancellation.ids || []) if (actions.has(id)) actions.set(id, false);
         } else if (message.serverContent) {
           const content = { ...message.serverContent };
           delete content.inputTranscription;

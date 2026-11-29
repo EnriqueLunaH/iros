@@ -57,7 +57,7 @@ test('voice stays separate from written messages and hides when internet is unav
       },
     }),
     initRoniChat: (context, onBusy) => mountChat(document, context, onBusy),
-    businessIntent: () => null,
+    businessIntent: () => null, setBusinessOwner() {},
     async connectVoiceRelay(options) {
       relayOptions = options;
       const session = { sent: [], send(text) { this.sent.push(text); }, close() { this.isClosed = true; } };
@@ -82,6 +82,9 @@ test('voice stays separate from written messages and hides when internet is unav
   assert.equal(relayOptions.onContent, undefined);
   assert.match(sessions[0].sent[0], /Saluda/);
   assert.equal(get('roni-chat-messages').children.length, 0);
+  document.dispatchEvent(new window.CustomEvent('iros:receipt-visible', { detail: { total: 45000 } }));
+  await settle();
+  assert.match(sessions[0].sent[1], /AVISO_PAGO_IROS.*"totalMXN":"450\.00"/);
 
   async function submit(text) {
     get('roni-command').value = text;
@@ -89,7 +92,7 @@ test('voice stays separate from written messages and hides when internet is unav
     await settle();
   }
   await submit('¿Hay café?');
-  assert.equal(sessions[0].sent.length, 1);
+  assert.equal(sessions[0].sent.length, 2);
   assert.match(get('roni-chat-messages').textContent, /Gemini en la nube.*Respuesta escrita/);
 
   setInternet('offline');

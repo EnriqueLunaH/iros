@@ -25,14 +25,20 @@ export function prepareOperation(raw, records, makeSku = () => `PRD-${crypto.ran
   const input = proposal.product;
   let matches = active;
   if (input.sku) matches = matches.filter(p => p.sku === input.sku.toUpperCase());
-  if (input.name) matches = matches.filter(p => normalize(p.name) === normalize(input.name));
   if (proposal.action === 'read') {
+    if (input.name) {
+      const words = normalize(input.name).split(/\s+/);
+      matches = matches.filter(p => words.every(word => normalize(p.name).includes(word)));
+    }
     if (input.category) {
       const category = normalize(input.category);
       matches = matches.filter(p => normalize(p.category) === category || normalize(catalogCategory(p.category)) === category);
     }
+    if (input.availability === 'available') matches = matches.filter(p => p.stock > 0);
+    if (input.availability === 'out_of_stock') matches = matches.filter(p => p.stock === 0);
     return { action: 'read', products: structuredClone(matches) };
   }
+  if (input.name) matches = matches.filter(p => normalize(p.name) === normalize(input.name));
   if (proposal.action === 'create') {
     if (input.newName) throw new Error(t('Usa nombre para crear y nuevo nombre solo para editar.'));
     const sku = input.sku ? input.sku.toUpperCase() : makeSku();

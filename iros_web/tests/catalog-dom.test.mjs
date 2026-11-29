@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
@@ -30,7 +31,7 @@ print(client.get('${path}').text)
   Object.defineProperty(document, 'activeElement', { value: document.body });
   const intervals = [];
   const context = vm.createContext({ window, document, MutationObserver: window.MutationObserver,
-    CustomEvent: window.CustomEvent, matchMedia: () => media, console, setTimeout, clearTimeout,
+    CustomEvent: window.CustomEvent, crypto: { randomUUID }, matchMedia: () => media, console, setTimeout, clearTimeout,
     setInterval(callback) { intervals.push(callback); return intervals.length; }, clearInterval() {},
     Drawer: class { init() { return [{ close() {} }]; } }, BREAKPOINTS: { xl: 1280 },
     catalogCategory, locale, t });
@@ -459,4 +460,42 @@ test('checkout distinguishes an outstanding payment, a verification problem and 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(notices.at(-1), 'No se pudo crear el cobro');
   assert.match(get('charge-status').textContent, /No se pudo generar el código/);
+});
+
+test('Live reviews the same checkout cart and a reviewed token creates one server-priced order', async () => {
+  const { document, window, snapshot } = page('/business/charge', 'static/js/charge.js');
+  const session = {};
+  const dispatch = (name, args) => {
+    const detail = { name, args, session, isCurrent: () => true };
+    document.dispatchEvent(new window.CustomEvent('iros:voice-cart', { detail }));
+    return detail.result;
+  };
+  const cart = (action, items) => dispatch('gestionar_carrito', { action, items });
+  const generate = reviewToken => dispatch('generar_codigo_pago', { reviewToken });
+  const orders = [];
+  window.irosPayments = {
+    async request(path, body) {
+      if (path === '/account') return { ready: true };
+      assert.equal(path, '/orders');
+      orders.push(JSON.parse(JSON.stringify(body)));
+      return { id: 'order-fixture', total: 9000, code: '01234', codeExpiresAt: Date.now() / 1000 + 300 };
+    },
+  };
+  document.documentElement.dataset.internetState = 'online';
+  snapshot([coffee]);
+  const selection = await cart('add', [{ sku: coffee.sku, quantity: 1 }]);
+  assert.equal(selection.totalCents, 4500);
+  const old = await cart('review');
+  await cart('add', [{ sku: coffee.sku, quantity: 1 }]);
+  await assert.rejects(generate(old.reviewToken), /Revisa el carrito/);
+  const review = await cart('review');
+  assert.equal(review.totalCents, 9000);
+  assert.equal(document.querySelector('#charge-cart').hidden, false);
+  const code = await generate(review.reviewToken);
+  assert.equal(code.digits, '0 1 2 3 4');
+  assert.equal(document.querySelector('#charge-code').textContent, '01234');
+  await assert.rejects(generate(review.reviewToken), /Revisa el carrito/);
+  assert.deepEqual(orders, [{ items: [{ sku: coffee.sku, quantity: 2 }] }]);
+  document.documentElement.dataset.internetState = 'offline';
+  await assert.rejects(cart('review'), /Conéctate/);
 });
