@@ -40,7 +40,7 @@ print(client.get('${path}').text)
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
 
-test('Business keeps one writer and the offline conversation in the independent Roni sidebar', () => {
+test('Business keeps one visible textarea and the offline conversation in the Roni sidebar', () => {
   const { document, window } = page('/business/charge', 'static/js/business.js');
   const sidebar = document.querySelector('#roni-sidebar');
   const toggle = document.querySelector('#roni-panel-open');
@@ -52,10 +52,12 @@ test('Business keeps one writer and the offline conversation in the independent 
   assert.ok(document.querySelector('#admin-panel [data-network-status]'));
   assert.equal(writer.querySelector('form [data-network-icon]'), null);
   assert.equal(document.querySelectorAll('#roni-command-form').length, 1);
-  assert.ok(writer.querySelector('#roni-command-form'));
+  const command = writer.querySelector('#roni-command-form textarea#roni-command');
+  assert.ok(command);
+  assert.equal(command.getAttribute('maxlength'), '500');
+  assert.equal(command.closest('details,[hidden]'), null);
   assert.ok(sidebar.querySelector('#roni-local-messages'));
   assert.ok(sidebar.querySelector('#nano-result'));
-  assert.equal(writer.hasAttribute('open'), false);
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   toggle.click();
@@ -66,7 +68,7 @@ test('Business keeps one writer and the offline conversation in the independent 
   document.dispatchEvent(new window.CustomEvent('iros:roni-local'));
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   assert.equal(sidebar.classList.contains('is-open'), true);
-  assert.equal(writer.hasAttribute('open'), true);
+  assert.equal(command.closest('details,[hidden]'), null);
 });
 
 test('sidebar shows the current account after Firebase restores it', () => {
@@ -128,37 +130,40 @@ test('Business HTML has an empty catalog and no sample store, sales or activity'
   }
 });
 
-test('overview replaces demo products and metrics with the authenticated snapshot', () => {
-  const { document, snapshot } = page('/business', 'static/js/business.js');
-  assert.equal(document.querySelectorAll('#overview-products article').length, 0);
+test('the authenticated catalog still dispatches stock controls from My store', () => {
+  const { document, snapshot } = page('/business/my-store', 'static/js/business.js');
   snapshot([coffee]);
-  assert.equal(document.querySelectorAll('#overview-products article').length, 1);
-  assert.equal(document.querySelector('#overview-products h3').textContent, coffee.name);
-  assert.equal(document.querySelector('#metric-units').textContent, '20');
   let intent;
   document.addEventListener('iros:stock-change', event => { intent = event.detail; });
   document.querySelector('[data-stock-delta="1"]').click();
   assert.equal(intent.sku, 'REAL'); assert.equal(intent.delta, 1);
-  snapshot([]);
-  assert.equal(document.querySelector('#metric-products').textContent, '0');
 });
 
 test('stock attention lists exhausted products first and updates as inventory changes', () => {
   const { document, snapshot } = page('/business', 'static/js/business.js');
+  const attention = document.querySelector('#overview-attention');
   const alertNames = () => [...document.querySelectorAll('#overview-stock-alerts [data-alert-name]')].map(node => node.textContent);
+  assert.equal(attention.hidden, true);
+  assert.equal(document.querySelector('#inventory-title, #overview-products, #overview-product-template'), null);
+  snapshot([]);
+  assert.equal(attention.hidden, true);
   snapshot([
     coffee,
     { ...coffee, name: 'Té', sku: 'TE', stock: 5 },
     { ...coffee, name: 'Pan', sku: 'PAN', stock: 0 },
     { ...coffee, name: 'Leche', sku: 'LECHE', stock: 1 },
   ]);
+  assert.equal(attention.hidden, false);
   assert.equal(document.querySelector('#metric-low').textContent, '3');
   assert.deepEqual(alertNames(), ['Pan', 'Leche', 'Té']);
   assert.equal(document.querySelector('#overview-stock-alerts [data-alert-stock]').textContent, 'Agotado');
+  const links = [...attention.querySelectorAll('a')];
+  assert.equal(links.length, 3);
+  assert.ok(links.every(link => link.getAttribute('href') === '/business/my-store'
+    && link.querySelector('[data-alert-name]') && link.querySelector('[data-alert-stock]')));
   snapshot([coffee]);
-  assert.equal(document.querySelector('#metric-low').textContent, '0');
-  assert.equal(document.querySelector('#overview-stock-alerts').hidden, true);
-  assert.match(document.querySelector('#overview-stock-status').textContent, /Ningún producto requiere reposición/);
+  assert.equal(attention.hidden, true);
+  assert.deepEqual(alertNames(), []);
 });
 
 test('store renders current rows, handles searches and prepares instructions for new products', () => {
@@ -184,7 +189,7 @@ test('store renders current rows, handles searches and prepares instructions for
   assert.equal(rows[2].querySelector('[data-product-status]').textContent, 'Pendiente');
   document.querySelector('#catalog-create').click();
   assert.equal(document.querySelector('#roni-command').value, 'Crear un producto');
-  assert.equal(document.querySelector('#roni-writer').hasAttribute('open'), true);
+  assert.equal(document.querySelector('#roni-sidebar').classList.contains('is-open'), true);
   document.querySelector('[data-catalog-action="delete"][data-product="1"]').click();
   assert.match(document.querySelector('#roni-command').value, /Té verde \(SKU TE\)/);
   const search = document.querySelector('#catalog-search'); search.value = 'REAL';

@@ -9,7 +9,6 @@ const panel = document.querySelector('#admin-panel');
 const content = document.querySelector('#business-content');
 const assistant = document.querySelector('#roni-sidebar');
 const assistantTrigger = document.querySelector('#roni-panel-open');
-const writer = document.querySelector('#roni-writer');
 const command = document.querySelector('#roni-command');
 const localPanel = document.querySelector('#roni-local-panel');
 const proposal = document.querySelector('#nano-result');
@@ -21,7 +20,6 @@ function setAssistantOpen(open) {
 
 function openWriter() {
   setAssistantOpen(true);
-  writer.setAttribute('open', '');
   command.focus();
 }
 
@@ -38,7 +36,6 @@ assistant.addEventListener('keydown', event => {
 });
 document.addEventListener('iros:roni-local', () => {
   setAssistantOpen(true);
-  writer.setAttribute('open', '');
   localPanel.scrollIntoView?.({ block: 'nearest' });
 });
 document.addEventListener('iros:roni-proposal', () => {
@@ -82,8 +79,6 @@ document.addEventListener('iros:route', event => {
 
 // Firebase snapshots are the shared catalog source; templates provide the row design.
 let products = JSON.parse(document.querySelector('#business-products').textContent);
-const overview = document.querySelector('#overview-products');
-const overviewTemplate = document.querySelector('#overview-product-template')?.content.querySelector('article')?.cloneNode(true);
 const catalogBody = document.querySelector('#catalog-body');
 const catalogTemplate = document.querySelector('#catalog-row-template')?.content.querySelector('[data-catalog-row]')?.cloneNode(true);
 const catalogEmpty = document.querySelector('#catalog-empty');
@@ -96,7 +91,6 @@ const catalogAccountStatus = document.querySelector('#catalog-account-status');
 const priceFormat = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' });
 const stockFormat = new Intl.NumberFormat(locale);
 let catalogReady = false;
-let catalogFailed = false;
 function bindProductControls(element, product, index) {
   element.querySelectorAll('[data-product]').forEach(control => { control.dataset.product = index; });
   element.querySelectorAll('[data-stock]').forEach(label => { label.dataset.stock = index; label.textContent = stockFormat.format(product.stock); });
@@ -112,22 +106,6 @@ function bindProductControls(element, product, index) {
   });
 }
 function renderCatalog() {
-  if (overview && overviewTemplate) {
-    overview.replaceChildren();
-    products.slice(0, 4).forEach((product, index) => {
-      const card = overviewTemplate.cloneNode(true);
-      card.querySelector('.product-letter').textContent = product.name[0];
-      const title = card.querySelector('h3'); title.textContent = product.name; title.title = product.name;
-      card.querySelector('p').textContent = `$${product.price.toFixed(2)} · ${catalogCategory(product.category)}${product._pending ? t(' · Pendiente') : ''}`;
-      bindProductControls(card, product, index); overview.append(card);
-    });
-    if (!products.length) {
-      const empty = document.createElement('p');
-      empty.textContent = catalogFailed ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
-        catalogReady ? t('Tu catálogo está vacío. Inicia sesión y crea tu primer producto con Nano.') : t('Cargando tu catálogo…');
-      overview.append(empty);
-    }
-  }
   if (catalogBody && catalogTemplate) {
     catalogBody.replaceChildren();
     products.forEach((product, index) => {
@@ -147,20 +125,17 @@ function renderCatalog() {
     if (!products.length) catalogSearch.value = '';
     filterCatalog();
   }
-  for (const [id, value] of [['metric-products', products.length], ['metric-units', products.reduce((sum, p) => sum + p.stock, 0)]]) {
-    document.getElementById(id).textContent = catalogReady ? stockFormat.format(value) : '—';
-  }
   renderStockAlerts();
 }
+const attention = document.querySelector('#overview-attention');
 const alertList = document.querySelector('#overview-stock-alerts');
 const alertExtra = document.querySelector('#overview-stock-extra');
 const alertMore = document.querySelector('#overview-stock-more');
-const alertStatus = document.querySelector('#overview-stock-status');
 const alertTemplate = document.querySelector('#overview-stock-template').content.querySelector('li');
 function renderStockAlerts() {
   const low = catalogReady ? products.filter(product => product.stock <= 5)
     .sort((a, b) => a.stock - b.stock || a.name.localeCompare(b.name, locale)) : [];
-  document.getElementById('metric-low').textContent = catalogReady ? stockFormat.format(low.length) : '—';
+  document.getElementById('metric-low').textContent = stockFormat.format(low.length);
   const rows = low.map(product => {
     const row = alertTemplate.cloneNode(true);
     row.querySelector('[data-alert-name]').textContent = product.name;
@@ -174,16 +149,9 @@ function renderStockAlerts() {
   });
   alertList.replaceChildren(...rows.slice(0, 5));
   alertExtra.replaceChildren(...rows.slice(5));
-  alertList.hidden = !rows.length;
   alertMore.hidden = rows.length <= 5;
   if (alertMore.hidden) alertMore.open = false;
-  alertStatus.hidden = Boolean(rows.length);
-  if (!rows.length) {
-    const message = catalogFailed ? t('No se pudo abrir el catálogo. Revisa la configuración de Firestore.') :
-      !catalogReady ? t('Cargando tu catálogo…') : !products.length ? t('Aún no hay productos.') :
-      t('Ningún producto requiere reposición.');
-    if (message !== alertStatus.textContent) alertStatus.textContent = message;
-  }
+  attention.hidden = rows.length === 0;
 }
 function filterCatalog() {
   const query = normalize(catalogSearch.value); let count = 0;
@@ -206,7 +174,6 @@ const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 document.addEventListener('iros:catalog', event => {
   products = event.detail.products;
   catalogReady = event.detail.ready;
-  catalogFailed = event.detail.error;
   renderCatalog();
 });
 document.addEventListener('click', event => {

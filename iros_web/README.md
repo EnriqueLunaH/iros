@@ -88,7 +88,7 @@ The current development project now has its default Standard/Native Firestore da
 2. Create the project's **Cloud Firestore default database**, using Standard edition / Native mode. Keep access restricted; do not use open test rules.
 3. Review `firestore.rules` and deploy it to the intended Firebase project. From `iros_web`, run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`. If the project already has other Firestore collections, merge the product rules into its existing policy first: this file grants only the catalog path and denies everything else. No cloud rules are deployed automatically by the app.
 4. From the landing page, open **Ingresar → Business** and choose **Iniciar sesión con Google**. Flask verifies the Firebase ID token before serving any Business dashboard page. A direct link opens the requested section after sign-in. An active Google session in Personal also works for Business. **Cerrar sesión** returns to the Business sign-in page. A new account starts with an empty catalog and needs a store name entered by the owner.
-5. Open **Escribe a Roni** in the right sidebar, review the result and click **Crear producto**, **Guardar cambios**, or **Confirmar eliminación**. **Descartar** never writes to Firestore. The same panel contains the voice controls and product proposals. On smaller screens, open it with **Roni** in the header.
+5. Enter an instruction in **Escribe a Roni** in the right sidebar, review the result and click **Crear producto**, **Guardar cambios**, or **Confirmar eliminación**. **Descartar** never writes to Firestore. The same panel contains the voice controls and product proposals. On smaller screens, open it with **Roni** in the header.
 
 Examples:
 

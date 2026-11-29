@@ -12,18 +12,6 @@
   ('settings', url_for('business_extra', page='settings'), 'sliders'),
 ] %}
 {% macro money(value) %}${{ '{:,.2f}'.format(value) }}{% endmacro %}
-{% macro products_list() %}
-<div id="overview-products" class="d-grid grid-cols-1 md-grid-cols-2 gap-lg"></div>
-<template id="overview-product-template">
-{% for product in [product_template] %}
-<article class="inventory-product d-flex fwx-wrap sm-fwx-nowrap ai-center gap-lg px-lg py-xl rounded-xl border-2 border-solid border-subtle bg-white min-w-0">
-  <span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span>
-  <div class="fg-1 min-w-0"><h3 class="m-0 fs-lg fw-600 lh-1-25 overflow-hidden whitespace-nowrap text-ellipsis" title="{{ product.name }}">{{ product.name }}</h3><p class="m-0 mt-xs fs-sm text-muted whitespace-nowrap">{{ money(product.price) }} · {{ product.category }}</p></div>
-  <div class="d-flex ai-center gap-md fsh-0"><button type="button" data-stock-delta="-1" data-product="{{ loop.index0 }}" aria-label="{{ t('Restar {product}', product=product.name) }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('minus') }}</button><span data-stock="{{ loop.index0 }}" class="fw-600 fv-tabular-nums">{{ product.stock }}</span><button type="button" data-stock-delta="1" data-product="{{ loop.index0 }}" aria-label="{{ t('Sumar {product}', product=product.name) }}" class="stock-control d-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer {{ focus }}">{{ icon('plus') }}</button></div>
-</article>
-{% endfor %}
-</template>
-{% endmacro %}
 {% block title %}{{ titles[section] }} · IROS Business{% endblock %}
 {% block body_class %}business-app m-0 h-100dvh overflow-hidden bg-base text-main lh-1-5{% endblock %}
 {% block head %}
@@ -97,18 +85,17 @@
   <p data-sidebar-authenticated hidden class="mt-sm mb-lg fs-xs text-muted">{{ t('Animación') }} <a href="https://iconscout.com/free-lottie-animation/free-bar-loader-animation_6280588" target="_blank" rel="noopener noreferrer" class="text-muted {{ focus }}">{{ t('Bar Loader de Lemon Studio · IconScout') }}</a></p>
   {% include '_business_roni_result.html' %}
   </div>
-  <details id="roni-writer" class="p-lg border-t-2 border-t-solid border-subtle">
-   <summary class="fw-600 cursor-pointer {{ focus }}">{{ t('Escribe a Roni') }}</summary>
-   <form id="roni-command-form" class="seller-command d-flex ai-center gap-sm border-2 border-solid border-subtle rounded-lg bg-white px-md py-sm mt-md">
+  <div id="roni-writer" class="p-lg border-t-2 border-t-solid border-subtle">
+   <form id="roni-command-form" class="seller-command d-flex fd-col ai-end gap-sm border-2 border-solid border-subtle rounded-lg bg-white px-md py-sm">
     <label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Roni') }}</label>
-    <input id="roni-command" autocomplete="off" class="fg-1 min-w-0 border-0 bg-transparent text-main fs-base outline-none" placeholder="{{ t('Escribe a Roni') }}" maxlength="500">
+    <textarea id="roni-command" rows="3" autocomplete="off" class="d-block w-p100 border-0 bg-transparent text-main outline-none" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
     <button id="roni-command-send" type="submit" disabled aria-label="{{ t('Enviar') }}" class="position-relative px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">
      <span class="roni-send-label">{{ t('Enviar') }}</span>
      <span class="roni-send-spinner" aria-hidden="true"></span>
     </button>
    </form>
    <a id="roni-processing-mode" href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="d-inline-block mt-md fs-sm text-main underline-offset-4 {{ focus }}">{{ t('Procesamiento de texto') }} <span aria-hidden="true">·</span> <span id="roni-current-mode">{{ t('Automático') }}</span></a>
-  </details>
+  </div>
  </aside>
 </main>
 </div>

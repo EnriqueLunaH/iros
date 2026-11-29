@@ -48,36 +48,24 @@
     </details>
   </section>
 
-  <section class="seller-card min-w-0 p-lg sm-p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="overview-attention-title">
+  <section id="overview-attention" hidden class="seller-card min-w-0 p-lg sm-p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="overview-attention-title">
     <header class="d-flex ai-center jc-between gap-md mb-xs">
       <h2 data-workspace-heading id="overview-attention-title" class="m-0 fs-2xl fw-600 tracking-tight lh-1-25">{{ t('Necesitan atención') }}</h2>
-      <span id="metric-low" class="px-sm rounded-full border-2 border-solid border-subtle tone-coral text-main business-mono fw-600">—</span>
+      <span id="metric-low" class="px-sm rounded-full border-2 border-solid border-subtle tone-coral text-main business-mono fw-600"></span>
     </header>
     <p class="m-0 mb-md fs-sm text-muted">{{ t('Productos con 5 unidades o menos.') }}</p>
-    <p id="overview-stock-status" class="m-0 mt-md text-muted" role="status">{{ t('Cargando tu catálogo…') }}</p>
-    <ul id="overview-stock-alerts" class="overview-stock-list list-none m-0 p-0" hidden></ul>
+    <ul id="overview-stock-alerts" class="overview-stock-list list-none m-0 p-0"></ul>
     <details id="overview-stock-more" class="mt-md" hidden>
       <summary class="text-main fw-600 cursor-pointer {{ focus }}">{{ t('Ver más productos') }}</summary>
       <ul id="overview-stock-extra" class="overview-stock-list list-none m-0 p-0"></ul>
     </details>
     <template id="overview-stock-template">
-      <li class="overview-stock-row d-flex ai-center jc-between gap-md py-md border-t-1 border-t-solid border-subtle">
-        <div class="min-w-0"><strong data-alert-name class="d-block fw-600"></strong><span data-alert-sku class="d-block fs-xs text-muted business-mono"></span></div>
-        <span data-alert-stock class="overview-stock-badge px-sm py-xs rounded-lg fs-xs fw-600 text-main"></span>
+      <li class="overview-stock-row border-t-1 border-t-solid border-subtle">
+        <a href="{{ url_for('business_store') }}" class="d-flex ai-center jc-between gap-md py-md rounded-lg text-main decoration-none hover-bg-surface {{ focus }}">
+          <span class="min-w-0"><strong data-alert-name class="d-block fw-600 decoration-underline underline-offset-4"></strong><span data-alert-sku class="d-block fs-xs text-muted business-mono"></span></span>
+          <span data-alert-stock class="overview-stock-badge px-sm py-xs rounded-lg fs-xs fw-600 text-main"></span>
+        </a>
       </li>
     </template>
-    <a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-xs mt-lg text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ir a Mi tienda') }} {{ icon('arrow') }}</a>
   </section>
 </div>
-
-<section class="seller-card p-lg sm-p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="inventory-title">
-  <header class="d-flex fwx-wrap ai-center jc-between gap-md mb-lg">
-    <div><h2 data-workspace-heading id="inventory-title" class="m-0 fs-2xl fw-600 tracking-tight">{{ t('Lo que hay en tienda') }}</h2>
-    <div id="inventory-summary" class="d-flex fwx-wrap gap-md mt-xs fs-sm text-muted">
-      <span><strong id="metric-products">—</strong> {{ t('productos activos') }}</span>
-      <span><strong id="metric-units">—</strong> {{ t('unidades en inventario') }}</span>
-    </div></div>
-    <a href="{{ url_for('business_store') }}" class="d-inline-flex ai-center gap-xs text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ver catálogo') }} {{ icon('arrow') }}</a>
-  </header>
-  {{ products_list() }}
-</section>
