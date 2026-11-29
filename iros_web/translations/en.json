@@ -1,5 +1,17 @@
 {
   "templates": {
+    "IROS — Tu tienda, a tu manera": "IROS — Your shop, your way",
+    "Tu tienda,": "Your shop,",
+    "a tu manera.": "your way.",
+    "Gestiona tu catálogo con Roni y cobra con un código de cinco dígitos.": "Manage your catalog with Roni and take payments with a five-digit code.",
+    "Probar la demo": "Try the demo",
+    "Código de ejemplo": "Sample code",
+    "Ejemplo": "Example",
+    "De una frase a tu catálogo.": "From a sentence to your shelf.",
+    "Dile a Roni qué producto quieres agregar. Revisa el precio y las existencias antes de guardar el cambio.": "Tell Roni which product to add. Review the price and stock before saving it to your catalog.",
+    "Del mostrador al celular.": "From the counter to your phone.",
+    "Pruébalo desde ambos lados del mostrador.": "Try both sides of the counter.",
+    "Arma el pedido como vendedor y revisa la compra como cliente, sin registro ni cargos.": "Build the order as a seller and review it as a customer, without signing up or making a payment.",
     "IROS — Tu tienda. Solo dilo.": "IROS — Your shop. Just say it.",
     "Para comercios locales": "For local shops",
     "Solo dilo.": "Just say it.",

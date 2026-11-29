@@ -2,41 +2,68 @@ import { t, locale } from './i18n.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 import Dropdown from '../vendor/osbi-dropdown.js';
-import { animate, emphasize, reveal, revealOnScroll } from './motion.mjs';
+import { animate, emphasize, reveal } from './motion.mjs';
 import { showLanDebugToken } from './app-check-debug.mjs';
 
 const lanAppCheck = document.querySelector('[data-landing-app-check]');
 if (lanAppCheck) void showLanDebugToken(lanAppCheck.dataset.landingAppCheck).catch(() => {});
 
 const hero = document.querySelector('.site-hero');
-if (window.scrollY === 0 && (!location.hash || location.hash === '#inicio')) {
-  animate(timeline => {
-    timeline.fromTo('[data-hero-reveal]', { opacity: .86, y: 15 }, {
-      opacity: 1, y: 0, stagger: .08, duration: .58, clearProps: 'opacity,transform',
-    }).fromTo('.hero-photo-frame', { opacity: .82, y: 22, scale: .975 }, {
-      opacity: 1, y: 0, scale: 1, duration: .72, clearProps: 'opacity,transform',
-    }, .08).fromTo('.hero-tag', { opacity: .65, y: 12 }, {
-      opacity: 1, y: 0, duration: .45, stagger: .12, clearProps: 'opacity,transform',
-    }, .36);
+const gsap = window.gsap;
+const scroll = window.ScrollTrigger;
+if (gsap && scroll) {
+  gsap.registerPlugin(scroll);
+  const motion = gsap.matchMedia();
+  motion.add('(prefers-reduced-motion: no-preference)', () => {
+    const atTop = window.scrollY < 10 && (!location.hash || location.hash === '#inicio');
+    if (atTop) {
+      gsap.timeline({ defaults: { ease: 'power3.out', clearProps: 'opacity,transform' } })
+        .from('[data-hero-line]', { yPercent: 110, duration: .67, stagger: .11 }, 0)
+        .from('[data-hero-intro]', { opacity: 0, y: 12, duration: .45, stagger: .095 }, .2)
+        .from('[data-hero-object]', {
+          x: (_, tile) => Number(tile.dataset.heroObject) * 105,
+          y: (_, tile) => Number(tile.dataset.heroObject) * -24,
+          rotation: (_, tile) => Number(tile.dataset.heroObject) * 23,
+          opacity: 0, scale: .88, duration: .83, stagger: .07, ease: 'back.out(1.4)',
+        }, .12)
+        .from('[data-hero-portrait]', { y: 100, scale: .94, duration: .78 }, .31)
+        .from('[data-hero-detail]', { y: 28, opacity: 0, scale: .84, duration: .5, stagger: .09, ease: 'back.out(1.6)' }, .62)
+        .fromTo('.hero-wave i', { scaleY: .42 }, { scaleY: 1, ease: 'sine.inOut', duration: .24, stagger: .045, repeat: 4, yoyo: true }, .99);
+    }
+
+    for (const section of document.querySelectorAll('.story-section, .site-hybrid, .site-demo, .closing-section, .site-faq')) {
+      const copy = section.querySelectorAll('[data-site-reveal]');
+      const details = section.querySelectorAll('[data-scene-detail], .site-stack-item');
+      const scene = section.querySelector('.story-photo, .checkout-card');
+      const enter = gsap.timeline({
+        defaults: { ease: 'power3.out', clearProps: 'opacity,transform' },
+        scrollTrigger: { trigger: section, start: 'top 80%', once: true },
+      });
+      if (copy.length) enter.from(copy, { opacity: 0, y: 23, duration: .55, stagger: .095 }, 0);
+      if (scene) enter.from(scene, { opacity: .25, y: 37, scale: .97, duration: .72 }, .13);
+      if (details.length) enter.from(details, { opacity: 0, y: 19, duration: .47, stagger: .105 }, .27);
+    }
+
+    gsap.timeline({
+      defaults: { ease: 'power2.out', clearProps: 'opacity,transform' },
+      scrollTrigger: { trigger: '.hybrid-graph', start: 'top 82%', once: true },
+    })
+      .from('.flow-request', { opacity: 0, x: -19, duration: .34 })
+      .from('.flow-bridge:not(.flow-bridge--join) > span', { opacity: 0, duration: .24 }, '-=.08')
+      .from('.flow-engine', { opacity: 0, y: 12, duration: .35, stagger: .07 }, '-=.12')
+      .from('.flow-bridge--join > span', { opacity: 0, duration: .24 }, '-=.13')
+      .from('.flow-result', { opacity: 0, x: 19, duration: .36 }, '-=.09');
   });
-}
-
-revealOnScroll(Array.from(document.querySelectorAll('[data-site-reveal]'), target => ({
-  trigger: target, targets: [target],
-})), { layout: document.querySelector('#contenido') });
-
-if (window.gsap && window.ScrollTrigger) {
-  const media = window.gsap.matchMedia();
-  media.add('(min-width: 64rem) and (prefers-reduced-motion: no-preference)', () => {
-    window.gsap.to('.hero-photo-frame img', {
-      yPercent: 5,
+  motion.add('(min-width: 64rem) and (prefers-reduced-motion: no-preference)', () => {
+    gsap.to('.hero-object', {
+      x: (_, tile) => tile.matches('.hero-object--market, .hero-object--coffee') ? -48 : 48,
+      y: index => index < 2 ? 54 : -31,
       ease: 'none',
-      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: .5 },
     });
-    window.gsap.to('.hero-orbit', {
-      rotate: 17,
-      ease: 'none',
-      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+    gsap.to('.hero-shopkeeper', {
+      y: -33, ease: 'none',
+      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: .55 },
     });
   });
 }

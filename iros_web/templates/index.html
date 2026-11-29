@@ -9,11 +9,11 @@
 {% macro action(href, label, variant='primary', glyph='arrow') -%}
   <a href="{{ href }}" class="site-button site-button--{{ variant }} {{ focus }}">{{ label }}{{ icon(glyph) }}</a>
 {%- endmacro %}
-{% block title %}{{ t('IROS — Tu tienda. Solo dilo.') }}{% endblock %}
+{% block title %}{{ t('IROS — Tu tienda, a tu manera') }}{% endblock %}
 {% block body_class %}landing-app iros-landing m-0{% endblock %}
 {% block head %}
 <meta name="description" content="{{ t('Gestiona tu catálogo con Roni y prueba los cobros por código en IROS.') }}">
-<meta property="og:title" content="{{ t('IROS — Tu tienda. Solo dilo.') }}">
+<meta property="og:title" content="{{ t('IROS — Tu tienda, a tu manera') }}">
 <meta property="og:description" content="{{ t('Gestiona tu catálogo con Roni y prueba los cobros por código en IROS.') }}">
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
@@ -49,29 +49,47 @@
 
 <main id="contenido" tabindex="-1">
   <section id="inicio" class="site-hero" aria-labelledby="hero-title">
-    <div class="site-shell hero-layout">
-      <div class="hero-copy">
-        <p class="site-eyebrow" data-hero-reveal><span></span>{{ t('Para comercios locales') }}</p>
-        <h1 id="hero-title" data-hero-reveal>{{ t('Tu tienda.') }}<br><em>{{ t('Solo dilo.') }}</em></h1>
-        <p class="hero-description" data-hero-reveal>{{ t('Gestiona tu catálogo con Roni por voz o texto. Cobra con un código de cinco dígitos que tu cliente puede usar desde su celular.') }}</p>
-        <div class="site-actions" data-hero-reveal>
-          {{ action('#experiencia', t('Explorar el flujo híbrido')) }}
-          {{ action('#demo', t('Probar una compra'), 'outline', 'play') }}
-        </div>
-      </div>
+    <div class="hero-collage" aria-hidden="true">
+      {% for name, direction in [('market', '-1'), ('phone', '1'), ('coffee', '-1'), ('receipt', '1')] %}
+      <div class="hero-object hero-object--{{ name }}"><div class="hero-object-motion" data-hero-object="{{ direction }}">
+        <img src="{{ url_for('static', filename='images/landing-' ~ name ~ '.webp') }}" width="640" height="428" alt="">
+      </div></div>
+      {% endfor %}
+      <div class="hero-shopkeeper"><div class="hero-shopkeeper-photo" data-hero-portrait>
+        <img src="{{ url_for('static', filename='images/iros-shopkeeper.webp') }}" width="1040" height="1300" fetchpriority="high" alt="">
+      </div></div>
+      <div class="hero-tile hero-tile--voice" data-hero-detail><span class="hero-tile-icon">{{ icon('mic') }}</span><div><strong>Roni</strong><small>Gemini Live</small></div><span class="hero-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="hero-tile hero-tile--code" data-hero-detail><span class="hero-tile-icon">{{ icon('keypad') }}</span><div><small>{{ t('Código de ejemplo') }}</small><strong>04831</strong></div></div>
+    </div>
 
-      <figure class="hero-visual" aria-label="{{ t('Comercio local con IROS') }}">
-        <div class="hero-orbit" aria-hidden="true"></div>
-        <div class="hero-photo-frame">
-          <img src="{{ url_for('static', filename='images/iros-shopkeeper.webp') }}" width="1040" height="1300" fetchpriority="high" alt="{{ t('Una comerciante usa su celular en el mostrador de su tienda.') }}">
-        </div>
-        <div class="hero-tag hero-tag--voice" aria-hidden="true">{{ icon('mic') }}<span>Gemini Live</span></div>
-        <div class="hero-tag hero-tag--proposal" aria-hidden="true">
-          <span class="hero-tag-icon">{{ icon('spark') }}</span>
-          <div><small>{{ t('Propuesta de Roni') }}</small><strong>{{ t('Café de olla') }}</strong><small>{{ t('12 unidades · $65 MXN') }}</small></div>
-          {{ icon('check', 'hero-tag-check') }}
-        </div>
-      </figure>
+    <div class="site-shell hero-copy">
+      <p class="site-eyebrow hero-eyebrow" data-hero-intro><span></span>{{ t('Para comercios locales') }}</p>
+      <h1 id="hero-title">
+        <span class="hero-line"><span data-hero-line>{{ t('Tu tienda,') }}</span></span>
+        <span class="hero-line"><em data-hero-line>{{ t('a tu manera.') }}</em></span>
+      </h1>
+      <p class="hero-description" data-hero-intro>{{ t('Gestiona tu catálogo con Roni y cobra con un código de cinco dígitos.') }}</p>
+      <div class="site-actions hero-actions" data-hero-intro>
+        {{ action('#demo', t('Probar la demo')) }}
+        {{ action('#experiencia', t('Cómo funciona'), 'outline') }}
+      </div>
+    </div>
+  </section>
+
+  <section id="negocios" class="site-shell site-section story-section" aria-labelledby="business-title">
+    <div class="story-visual">
+      <div class="story-photo" aria-hidden="true"><img src="{{ url_for('static', filename='images/iros-shopkeeper.webp') }}" width="1040" height="1300" alt="" loading="lazy" decoding="async"></div>
+      <div class="story-example" data-scene-detail>
+        <div class="story-example-header">{{ icon('spark') }}<strong>Roni</strong><span>{{ t('Ejemplo') }}</span></div>
+        <p>«{{ t('Agrega café de olla a $65 MXN. Tenemos 12 unidades.') }}»</p>
+        <div class="story-proposal" data-scene-detail>{{ icon('box') }}<div><strong>{{ t('Café de olla') }}</strong><small>{{ t('12 unidades · $65 MXN') }}</small></div></div>
+      </div>
+    </div>
+    <div class="story-copy">
+      <p class="site-eyebrow" data-site-reveal><span></span>IROS Business</p>
+      <h2 id="business-title" class="site-heading" data-site-reveal>{{ t('De una frase a tu catálogo.') }}</h2>
+      <p data-site-reveal>{{ t('Dile a Roni qué producto quieres agregar. Revisa el precio y las existencias antes de guardar el cambio.') }}</p>
+      <a href="{{ url_for('business_overview') }}" class="story-link {{ focus }}">{{ t('Entrar a Business') }}{{ icon('north-east') }}</a>
     </div>
   </section>
 
@@ -81,7 +99,7 @@
     <div class="site-shell demo-layout">
       <div class="site-demo-copy">
         <p class="site-eyebrow site-eyebrow--inverse" data-site-reveal><span></span>{{ t('Demo interactiva') }}</p>
-        <h2 id="demo-title" class="site-heading" data-site-reveal>{{ t('Del mostrador a tu celular.') }}</h2>
+        <h2 id="demo-title" class="site-heading" data-site-reveal>{{ t('Del mostrador al celular.') }}</h2>
         <p data-site-reveal>{{ t('Simula una venta desde ambos lados. Arma el pedido, comparte el código y revísalo como cliente.') }}</p>
         <ol class="checkout-stages" aria-label="{{ t('Progreso de la compra de ejemplo') }}">
           {% for key, name, detail in [('cart',t('Prepara la orden'),t('Elige productos y cantidades.')),('code',t('Comparte el código'),t('El negocio muestra el código.')),('pay',t('Revisa la compra'),t('El cliente comprueba el detalle.')),('success',t('Confirma'),t('Ambos reciben el resultado.'))] %}
@@ -96,23 +114,16 @@
     </div>
   </section>
 
-  <section id="negocios" class="site-shell site-section site-use" aria-labelledby="business-title">
-    <header class="site-section-intro">
-      <h2 id="business-title" class="site-heading" data-site-reveal>{{ t('Una tienda. Dos formas de usar IROS.') }}</h2>
-    </header>
-    <div class="use-grid">
-      <article class="use-card use-card--business" data-site-reveal>
-        <div class="use-card-icon">{{ icon('bag') }}</div>
-        <h3>IROS Business</h3>
-        <p>{{ t('Administra productos, revisa alertas de inventario y prepara cobros por código en PayPal Sandbox.') }}</p>
-        {{ action(url_for('business_overview'), t('Entrar a Business'), 'dark', 'north-east') }}
-      </article>
-      <article class="use-card use-card--personal" data-site-reveal>
-        <div class="use-card-icon">{{ icon('receipt') }}</div>
-        <h3>IROS Personal</h3>
-        <p>{{ t('Ingresa el código del comercio, revisa el pedido antes de pagar y consulta tu historial de compras.') }}</p>
-        {{ action(url_for('personal_access'), t('Entrar a Personal'), 'outline', 'north-east') }}
-      </article>
+  <section class="site-shell site-section closing-section" aria-labelledby="closing-title">
+    <div class="closing-panel">
+      <div>
+        <h2 id="closing-title" class="site-heading" data-site-reveal>{{ t('Pruébalo desde ambos lados del mostrador.') }}</h2>
+        <p data-site-reveal>{{ t('Arma el pedido como vendedor y revisa la compra como cliente, sin registro ni cargos.') }}</p>
+      </div>
+      <div class="site-actions" data-scene-detail>
+        {{ action('#demo', t('Probar la demo')) }}
+        <a href="{{ url_for('personal_access') }}" class="story-link {{ focus }}">{{ t('Entrar a Personal') }}{{ icon('north-east') }}</a>
+      </div>
     </div>
   </section>
 
