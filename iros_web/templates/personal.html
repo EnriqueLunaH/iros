@@ -55,10 +55,7 @@
       <p id="payment-status" class="mt-md mb-lg text-muted" role="status">{{ t('Comprobando tu sesión…') }}</p>
       <button id="buyer-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
       <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
-      <p class="mt-xl d-flex fwx-wrap gap-lg">
-        <a href="{{ url_for('business_extra', page='charge') }}" class="workspace-link {{ focus }}">{{ t('Ir a Business') }} {{ icon('north-east') }}</a>
-        {% if is_workspace %}<a id="personal-signin-settings-link" href="{{ url_for('personal_section', section='settings') }}" {% if section != 'overview' %}hidden{% endif %} class="workspace-link {{ focus }}">{{ icon('sliders') }} {{ t('Ajustes') }}</a>{% endif %}
-      </p>
+      <p class="mt-xl"><a href="{{ url_for('index') }}" class="workspace-link {{ focus }}">{{ t('Regresar') }}</a></p>
     </section>
   </div>
   {% if not is_workspace %}{% include '_app_check_debug.html' %}{% endif %}
@@ -128,6 +125,7 @@
 {% if is_workspace %}{% include '_payment_history_table.html' %}{% endif %}
 {% endblock %}
 {% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/navigation-menus.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/network-status.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/personal-navigation.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/payments-personal.js') }}"></script>

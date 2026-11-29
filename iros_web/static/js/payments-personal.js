@@ -210,7 +210,6 @@ document.addEventListener('iros:route', event => {
   const settings = section === 'settings';
   $('#personal-signin-title').textContent = settings ? t('Ajustes') : t('Inicia sesión');
   $('#personal-signin-settings').hidden = !settings;
-  $('#personal-signin-settings-link').hidden = section !== 'overview';
   $('#personal-signin-media').hidden = settings;
   for (const name of ['lg-d-grid', 'lg-grid-cols-2']) access.classList.toggle(name, !settings);
   syncSignInVideo?.();

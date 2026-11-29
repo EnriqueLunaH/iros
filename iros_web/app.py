@@ -109,8 +109,7 @@ def create_app(test_config=None):
         language = request.args.get("lang")
         if language in SUPPORTED_LANGUAGES:
             return language_redirect(url_for("index"), language)
-        _, lan_debug = app_check_debug_mode()
-        return render_template("index.html", lan_app_check_id=app.config["FIREBASE_APP_ID"] if lan_debug else "")
+        return render_template("index.html")
 
     @app.get("/offline-worker.js")
     def business_offline_worker():

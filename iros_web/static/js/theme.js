@@ -8,6 +8,8 @@
   const darkThemeColor = themeColor.dataset.darkColor || '#211f1b';
   let preference = 'device';
   let controls = [];
+  let options = [];
+  let labels = [];
 
   function applyTheme() {
     const dark = preference === 'night' || (preference === 'device' && device.matches);
@@ -18,6 +20,11 @@
       window.dispatchEvent(new Event('iros:themechange'));
     }
     controls.forEach(control => { control.value = preference; });
+    for (const option of options) {
+      const selected = option.dataset.themeOption === preference;
+      option.setAttribute('aria-pressed', String(selected));
+      if (selected) labels.forEach(label => { label.textContent = option.querySelector('span').textContent; });
+    }
   }
 
   function restoreTheme() {
@@ -58,5 +65,9 @@
       control.closest('.theme-picker').hidden = false;
       control.addEventListener('change', () => setTheme(control.value));
     });
+    options = document.querySelectorAll('[data-theme-option]');
+    labels = document.querySelectorAll('[data-theme-current]');
+    options.forEach(option => option.addEventListener('click', () => setTheme(option.dataset.themeOption)));
+    applyTheme();
   });
 })();

@@ -1,7 +1,7 @@
 {% extends '_base.html' %}
 {% from '_icons.html' import icon, mark %}
 {% from '_ui.html' import focus %}
-{% from '_theme_picker.html' import theme_picker %}
+{% from '_nav_menu.html' import nav_menu %}
 {% from 'osbi/components.html' import accordion, accordion_item %}
 {% set light_theme_color = '#fafafa' %}
 {% set dark_theme_color = '#101010' %}
@@ -24,25 +24,33 @@
   <div id="site-nav-inner" class="site-shell site-nav-inner p-xs bg-base border-1 border-solid border-subtle rounded-lg shadow-md pointer-events-auto">
     <a href="#inicio" class="site-brand {{ focus }}">{{ mark() }}IROS</a>
     <div data-drawer-backdrop class="position-fixed lg-position-static inset-0 w-p100 lg-w-auto h-100dvh lg-h-p100 lg-fg-1 bg-black lg-bg-transparent bg-opacity-50 lg-bg-opacity-100 opacity-0 lg-opacity-100 visibility-hidden lg-visibility-visible pointer-events-none lg-pointer-events-auto z-50">
-      <div id="site-nav-panel" data-drawer class="w-p80 sm-w-p50 lg-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 lg-translate-x-none overflow-y-auto lg-overflow-visible overscroll-contain d-flex fd-col lg-fd-row lg-ai-center">
+      <div id="site-nav-panel" data-drawer aria-labelledby="site-nav-title" class="w-p80 sm-w-p50 lg-w-p100 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 lg-translate-x-none overflow-y-auto lg-overflow-visible overscroll-contain d-flex fd-col lg-fd-row lg-ai-center">
         <header class="lg-d-none site-mobile-nav-head">
-          <strong>{{ t('Explora IROS') }}</strong>
+          <strong id="site-nav-title">{{ t('Explora IROS') }}</strong>
           <button type="button" data-drawer-close aria-label="{{ t('Cerrar menú') }}" class="site-icon-button {{ focus }}">{{ icon('close') }}</button>
         </header>
         <ul class="site-nav-links">
           {% for href, label in menu_links %}<li><a href="{{ href }}" class="{{ focus }}">{{ label }}</a></li>{% endfor %}
         </ul>
-        {{ theme_picker('landing-theme', compact=true) }}
+        {% set theme_trigger %}<span class="sr-only">{{ t('Tema') }} </span><span data-theme-current>{{ t('Sistema') }}</span>{% endset %}
+        {% call nav_menu('landing-theme', t('Tema'), theme_trigger, drawer=true, nested=true) %}
+          <div class="nav-menu-options">
+            {% for value, label in [('day', t('Día')), ('night', t('Noche')), ('device', t('Sistema'))] %}
+            <button type="button" data-theme-option="{{ value }}" aria-pressed="{{ 'true' if value == 'device' else 'false' }}" class="nav-menu-option">
+              <span>{{ label }}</span>{{ icon('check', 'nav-menu-check') }}
+            </button>
+            {% endfor %}
+          </div>
+        {% endcall %}
       </div>
     </div>
     {% include '_language_switch.html' %}
-    <div id="signin-dropdown" class="position-relative d-inline-flex">
-      <button id="signin-open" type="button" data-dropdown-trigger aria-controls="signin-popup" aria-expanded="false" class="site-button site-button--dark {{ focus }}">{{ t('Ingresar') }}{{ icon('north-east') }}</button>
-      <div id="signin-popup" aria-labelledby="signin-open" class="site-signin-popup position-absolute min-w-2xs z-50 transform opacity-0 visibility-hidden pointer-events-none translate-y--2 transition-dropdown duration-150">
-        <a href="{{ url_for('business_overview') }}" class="{{ focus }}">{{ icon('box') }}Business</a>
-        <a href="{{ url_for('personal_access') }}" class="{{ focus }}">{{ icon('bag') }}Personal</a>
+    {% call nav_menu('signin', t('Ingresar'), t('Ingresar'), drawer=true, variant='signin') %}
+      <div class="nav-menu-options">
+        <a href="{{ url_for('business_overview') }}" class="nav-menu-option">{{ icon('box') }}Business</a>
+        <a href="{{ url_for('personal_access') }}" class="nav-menu-option">{{ icon('bag') }}Personal</a>
       </div>
-    </div>
+    {% endcall %}
     <button id="site-nav-open" type="button" data-drawer-trigger aria-label="{{ t('Abrir menú') }}" aria-controls="site-nav-panel" aria-expanded="false" class="site-icon-button lg-d-none {{ focus }}">{{ icon('menu') }}</button>
   </div>
 </nav>
@@ -122,8 +130,8 @@
         <p data-site-reveal>{{ t('Arma el pedido como vendedor y revisa la compra como cliente, sin registro ni cargos.') }}</p>
       </div>
       <div class="site-actions" data-scene-detail>
-        {{ action('#demo', t('Probar la demo')) }}
-        <a href="{{ url_for('personal_access') }}" class="story-link {{ focus }}">{{ t('Entrar a Personal') }}{{ icon('north-east') }}</a>
+        {{ action(url_for('business_overview'), t('Entrar a Business')) }}
+        {{ action(url_for('personal_access'), t('Entrar a Personal'), 'outline') }}
       </div>
     </div>
   </section>
@@ -140,11 +148,6 @@
       {% endfor %}
     {% endcall %}
   </section>
-  {% if lan_app_check_id %}
-  <div class="site-shell landing-debug" data-landing-app-check="{{ lan_app_check_id }}">
-    {% include '_app_check_debug.html' %}
-  </div>
-  {% endif %}
 </main>
 <footer class="site-footer">
   <div class="site-shell site-footer-inner">

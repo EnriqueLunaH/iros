@@ -1,12 +1,8 @@
 import { t, locale } from './i18n.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
-import Dropdown from '../vendor/osbi-dropdown.js';
 import { animate, emphasize, reveal } from './motion.mjs';
-import { showLanDebugToken } from './app-check-debug.mjs';
-
-const lanAppCheck = document.querySelector('[data-landing-app-check]');
-if (lanAppCheck) void showLanDebugToken(lanAppCheck.dataset.landingAppCheck).catch(() => {});
+import './navigation-menus.mjs';
 
 const hero = document.querySelector('.site-hero');
 const gsap = window.gsap;
@@ -68,30 +64,72 @@ if (gsap && scroll) {
   });
 }
 
-// OSBI Dropdown uses Floating UI computePosition/autoUpdate/offset/flip/shift.
-const [signinDropdown] = new Dropdown('#signin-open', {
-  trigger: 'click', placement: 'bottom-end', offset: 8,
-}).init();
+const desktop = window.matchMedia(`(min-width: ${BREAKPOINTS.lg})`);
+const drawerTriggers = '#site-nav [data-drawer-trigger]';
+const drawers = new Drawer(drawerTriggers, { unlockCondition: BREAKPOINTS.lg }).init();
+const navigationPanels = [...document.querySelectorAll(drawerTriggers)].map((trigger, index) => ({
+  trigger, drawer: drawers[index], panel: drawers[index].getDrawerElement(),
+}));
+let activeDrawer;
+const inertRegions = new Set();
 
-// OSBI handles the mobile drawer and the FAQ accordion.
-const [navigation] = new Drawer('#site-nav-open', { unlockCondition: BREAKPOINTS.lg }).init();
-const navTrigger = document.querySelector('#site-nav-open');
-const navPanel = document.querySelector('#site-nav-panel');
-navPanel.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', () => navigation.close()));
-
-// OSBI Drawer deliberately does not isolate focus. This page adapter supplies
-// inert backgrounds and a keyboard loop while its mobile navigation is open.
-const backgroundRegions = [...document.querySelectorAll('main, footer, #site-nav-inner > a, #site-nav-inner > form, #signin-dropdown')];
-function syncNavigation() {
-  const open = navTrigger.getAttribute('aria-expanded') === 'true';
-  if (open) signinDropdown.close();
-  backgroundRegions.forEach(region => { region.inert = open; });
+function drawerControls(panel) {
+  return [...panel.querySelectorAll('button:not(:disabled), a[href]')]
+    .filter(item => item.getClientRects().length && !item.closest('[inert]'));
 }
-new MutationObserver(syncNavigation).observe(navTrigger, { attributes: true, attributeFilter: ['aria-expanded'] });
-navPanel.addEventListener('keydown', event => {
-  if (event.key !== 'Tab' || navTrigger.getAttribute('aria-expanded') !== 'true') return;
-  const items = [...navPanel.querySelectorAll('button, a[href], select')].filter(item => item.getClientRects().length);
+
+function syncDrawers() {
+  const previous = activeDrawer;
+  const open = navigationPanels.filter(({ trigger }) => !desktop.matches && trigger.getAttribute('aria-expanded') === 'true');
+  activeDrawer = open.find(({ panel }) => !open.some(other => panel !== other.panel && panel.contains(other.panel)));
+
+  for (const region of inertRegions) region.inert = false;
+  inertRegions.clear();
+  for (const entry of navigationPanels) {
+    entry.panel.inert = !desktop.matches && !open.includes(entry);
+    if (activeDrawer === entry) {
+      entry.panel.setAttribute('role', 'dialog');
+      entry.panel.setAttribute('aria-modal', 'true');
+    } else {
+      entry.panel.removeAttribute('role');
+      entry.panel.removeAttribute('aria-modal');
+    }
+  }
+
+  // Keep the current drawer and its backdrop interactive, including when a submenu covers its parent.
+  for (let branch = activeDrawer?.panel; branch && branch !== document.body; branch = branch.parentElement) {
+    for (const sibling of branch.parentElement.children) {
+      if (sibling === branch || sibling.inert) continue;
+      sibling.inert = true;
+      inertRegions.add(sibling);
+    }
+  }
+
+  if (activeDrawer === previous) return;
+  if (previous && (!activeDrawer || activeDrawer.panel.contains(previous.trigger))) {
+    previous.trigger.focus({ preventScroll: true });
+  } else if (activeDrawer) {
+    drawerControls(activeDrawer.panel)[0]?.focus({ preventScroll: true });
+  }
+}
+
+const drawerObserver = new MutationObserver(syncDrawers);
+for (const { trigger, panel, drawer } of navigationPanels) {
+  drawerObserver.observe(trigger, { attributes: true, attributeFilter: ['aria-expanded'] });
+  panel.addEventListener('click', event => {
+    const item = event.target.closest('.nav-menu-option, a[href^="#"]');
+    if (item?.closest('[data-drawer]') === panel) drawer.close();
+  });
+}
+desktop.addEventListener('change', syncDrawers);
+window.addEventListener('pagehide', () => navigationPanels.forEach(({ drawer }) => drawer.reset()));
+syncDrawers();
+
+document.querySelector('#site-nav').addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || !activeDrawer) return;
+  const items = drawerControls(activeDrawer.panel);
   const first = items[0], last = items.at(-1);
+  if (!first) return;
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 });

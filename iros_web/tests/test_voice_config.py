@@ -76,11 +76,10 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertTrue(settings.split('>', 1)[0].endswith('hidden'))
         self.assertIn('id="app-check-debug" hidden', settings)
 
-    def test_landing_renders_the_copy_control_on_the_configured_lan_address(self):
+    def test_landing_omits_the_copy_control_on_the_configured_lan_address(self):
         self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'
         lan = self.client.get('/', base_url='http://192.168.1.10:5001')
-        self.assertIn('data-landing-app-check="public-app-id"', lan.text)
-        self.assertIn('id="app-check-debug-token"', lan.text)
+        self.assertNotIn('id="app-check-debug-token"', lan.text)
         self.assertNotIn('id="app-check-debug-token"', self.client.get('/').text)
 
     def test_missing_firebase_fields_are_reported(self):

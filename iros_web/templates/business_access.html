@@ -27,13 +27,14 @@
     <div id="business-login-options" hidden>
       <p class="mt-md mb-lg text-muted">{{ t('Accede a tu tienda con tu cuenta de Google.') }}</p>
       <button id="business-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
-      <p class="mt-xl"><a href="{{ url_for('personal_access') }}" class="workspace-link {{ focus }}">{{ t('Ir a Personal') }} {{ icon('north-east') }}</a></p>
     </div>
     <p id="business-login-status" class="m-0 mt-sm text-muted" role="status" aria-atomic="true">{{ t('Comprobando tu sesión…') }}</p>
+    <p class="mt-xl"><a href="{{ url_for('index') }}" class="workspace-link {{ focus }}">{{ t('Regresar') }}</a></p>
     <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
   </section>
 </main>
 {% endblock %}
 {% block scripts %}
+<script type="module" src="{{ url_for('static', filename='js/navigation-menus.mjs') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/business-access.js') }}"></script>
 {% endblock %}

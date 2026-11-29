@@ -71,6 +71,18 @@ class LocaleTests(unittest.TestCase):
         valid = self.client.post('/language', data={'language': 'en', 'next': '/pay/demo?paid=1'})
         self.assertEqual(valid.location, '/pay/demo?paid=1')
 
+    def test_access_and_landing_menus_show_the_active_language(self):
+        for code, label in (('es', 'Idioma (ES)'), ('en', 'Language (EN)')):
+            self.client.set_cookie(LANGUAGE_COOKIE, code)
+            for path in ('/', '/business/access?next=/business/history', '/personal/access'):
+                with self.subTest(code=code, path=path):
+                    page = self.client.get(path).text
+                    self.assertIn(label, page)
+                    self.assertIn(f'value="{code}" lang="{code}" aria-pressed="true"', page)
+                    other = 'en' if code == 'es' else 'es'
+                    self.assertIn(f'value="{other}" lang="{other}" aria-pressed="false"', page)
+                    self.assertIn(f'data-spa-return value="{path}"', page)
+
     def test_voice_instruction_uses_the_request_language(self):
         for language, instruction in (('es', 'Habla en español de México'),
                                       ('en', 'Habla en inglés de Estados Unidos')):

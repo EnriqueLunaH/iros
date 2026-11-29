@@ -1,0 +1,29 @@
+{% from '_icons.html' import icon %}
+{% from '_ui.html' import focus %}
+
+{% macro nav_menu(id, label, trigger_label, drawer=false, nested=false, variant='') -%}
+  <div class="nav-menu {{ 'nav-menu--' ~ variant if variant }}{{ ' nav-menu--nested' if nested }}">
+    <div class="nav-menu-anchor{{ ' d-none lg-d-inline-flex' if drawer }}">
+      <button id="{{ id }}-open" type="button" data-nav-dropdown="{{ 'responsive' if drawer else '' }}" aria-controls="{{ id }}-menu" aria-expanded="false" class="{{ 'site-button site-button--dark' if variant == 'signin' else 'nav-menu-button' }} {{ focus }}">
+        {{ trigger_label }}{{ icon('chevron-down') }}
+      </button>
+      <div id="{{ id }}-menu" class="nav-menu-dropdown transform opacity-0 visibility-hidden pointer-events-none translate-y--2 transition-dropdown duration-150" role="group" aria-label="{{ label }}">
+        {{ caller() }}
+      </div>
+    </div>
+    {% if drawer %}
+    <button id="{{ id }}-drawer-open" type="button" data-drawer-trigger aria-controls="{{ id }}-drawer" aria-expanded="false" class="lg-d-none {{ 'site-button site-button--dark' if variant == 'signin' else 'nav-menu-button' }} {{ focus }}">
+      {{ trigger_label }}{{ icon('chevron') }}
+    </button>
+    {% if not nested %}<div data-drawer-backdrop class="position-fixed inset-0 w-p100 h-100dvh bg-black bg-opacity-50 opacity-0 visibility-hidden pointer-events-none z-50 lg-d-none">{% endif %}
+      <section id="{{ id }}-drawer" data-drawer inert aria-labelledby="{{ id }}-drawer-title" class="nav-menu-drawer w-p80 sm-w-p50 h-p100 bg-base bg-opacity-100 pointer-events-auto transform translate-x--100 overflow-y-auto overscroll-contain lg-d-none">
+        <header class="site-mobile-nav-head">
+          <strong id="{{ id }}-drawer-title">{{ label }}</strong>
+          <button type="button" data-drawer-close aria-label="{{ t('Regresar') if nested else t('Cerrar menú') }}" class="site-icon-button {{ focus }}">{{ icon('arrow-left' if nested else 'close') }}</button>
+        </header>
+        <div class="nav-menu-drawer-options">{{ caller() }}</div>
+      </section>
+    {% if not nested %}</div>{% endif %}
+    {% endif %}
+  </div>
+{%- endmacro %}
