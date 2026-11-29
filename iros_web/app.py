@@ -62,6 +62,9 @@ def create_app(test_config=None):
         if (not target.startswith('/') or target.startswith('//') or '\\' in target
                 or any(ord(character) < 32 for character in target) or urlsplit(target).netloc):
             target = url_for('index')
+        return language_redirect(target, language)
+
+    def language_redirect(target, language):
         response = redirect(target, code=303)
         response.set_cookie(LANGUAGE_COOKIE, language, max_age=365 * 24 * 60 * 60,
                             httponly=True, samesite='Lax', secure=request.is_secure)
@@ -103,6 +106,9 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
+        language = request.args.get("lang")
+        if language in SUPPORTED_LANGUAGES:
+            return language_redirect(url_for("index"), language)
         _, lan_debug = app_check_debug_mode()
         return render_template("index.html", lan_app_check_id=app.config["FIREBASE_APP_ID"] if lan_debug else "")
 

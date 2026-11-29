@@ -1,6 +1,5 @@
 import { t, locale } from './i18n.mjs';
 import Drawer from '../vendor/osbi-components/modules/Drawer/Drawer.js';
-import Tabs from '../vendor/osbi-components/modules/Tabs/Tabs.js';
 import { BREAKPOINTS } from '../vendor/osbi-components/constants/breakpoints.js';
 import Dropdown from '../vendor/osbi-dropdown.js';
 import { animate, emphasize, reveal, revealOnScroll } from './motion.mjs';
@@ -9,30 +8,45 @@ import { showLanDebugToken } from './app-check-debug.mjs';
 const lanAppCheck = document.querySelector('[data-landing-app-check]');
 if (lanAppCheck) void showLanDebugToken(lanAppCheck.dataset.landingAppCheck).catch(() => {});
 
+const hero = document.querySelector('.site-hero');
 if (window.scrollY === 0 && (!location.hash || location.hash === '#inicio')) {
   animate(timeline => {
-    timeline.fromTo('[data-hero-line]', { opacity: .68, y: 12 }, {
-      opacity: 1, y: 0, stagger: .055, duration: .34, clearProps: 'opacity,transform',
-    }).fromTo('#hero-code-title', { scale: .96, rotation: -3 }, {
-      scale: 1, rotation: 0, duration: .32, clearProps: 'transform',
-    }, .09).fromTo('#hero-preview', { opacity: .72, y: 10 }, {
-      opacity: 1, y: 0, duration: .33, clearProps: 'opacity,transform',
-    }, .09);
+    timeline.fromTo('[data-hero-reveal]', { opacity: .86, y: 15 }, {
+      opacity: 1, y: 0, stagger: .08, duration: .58, clearProps: 'opacity,transform',
+    }).fromTo('.hero-photo-frame', { opacity: .82, y: 22, scale: .975 }, {
+      opacity: 1, y: 0, scale: 1, duration: .72, clearProps: 'opacity,transform',
+    }, .08).fromTo('.hero-tag', { opacity: .65, y: 12 }, {
+      opacity: 1, y: 0, duration: .45, stagger: .12, clearProps: 'opacity,transform',
+    }, .36);
   });
 }
 
-const steps = document.querySelector('#experiencia ol');
-revealOnScroll([
-  ...Array.from(document.querySelectorAll('[data-scroll-heading] h2'), heading => ({ trigger: heading, targets: [heading] })),
-  { trigger: steps, targets: steps.children, stagger: .06 },
-], { layout: document.querySelector('#contenido') });
+revealOnScroll(Array.from(document.querySelectorAll('[data-site-reveal]'), target => ({
+  trigger: target, targets: [target],
+})), { layout: document.querySelector('#contenido') });
+
+if (window.gsap && window.ScrollTrigger) {
+  const media = window.gsap.matchMedia();
+  media.add('(min-width: 64rem) and (prefers-reduced-motion: no-preference)', () => {
+    window.gsap.to('.hero-photo-frame img', {
+      yPercent: 5,
+      ease: 'none',
+      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+    });
+    window.gsap.to('.hero-orbit', {
+      rotate: 17,
+      ease: 'none',
+      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
+    });
+  });
+}
 
 // OSBI Dropdown uses Floating UI computePosition/autoUpdate/offset/flip/shift.
 const [signinDropdown] = new Dropdown('#signin-open', {
   trigger: 'click', placement: 'bottom-end', offset: 8,
 }).init();
 
-// OSBI controllers own navigation, tabs and Accordion (Flask auto-initializes it).
+// OSBI handles the mobile drawer and the FAQ accordion.
 const [navigation] = new Drawer('#site-nav-open', { unlockCondition: BREAKPOINTS.lg }).init();
 const navTrigger = document.querySelector('#site-nav-open');
 const navPanel = document.querySelector('#site-nav-panel');
@@ -55,47 +69,41 @@ navPanel.addEventListener('keydown', event => {
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 });
 
-const tabGroup = document.querySelector('#assistant-tabs');
-const tabs = [...tabGroup.querySelectorAll('[role="tab"]')];
-let selectedTab = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
-function syncTabStops() {
-  tabs.forEach(tab => { tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1; });
-}
-new Tabs('#assistant-tabs', {
-  ui: { tab: { active: ['tone-lime'], inactive: ['bg-base'] } },
-  onTabChange(tab, panel) {
-    syncTabStops();
-    const next = tabs.indexOf(tab);
-    reveal(panel?.querySelector('[data-assistant-content]'), { x: next > selectedTab ? 12 : -12, y: 0, duration: .22 });
-    selectedTab = next;
-  },
-}).init();
-syncTabStops();
-tabGroup.addEventListener('keydown', event => {
-  const index = tabs.indexOf(event.target);
-  if (index < 0) return;
-  let next;
-  if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-  else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
-  else if (event.key === 'Home') next = 0;
-  else if (event.key === 'End') next = tabs.length - 1;
-  else return;
-  event.preventDefault(); tabs[next].click(); tabs[next].focus();
-});
+const flow = document.querySelector('#hybrid-flow');
+const scenarios = JSON.parse(document.querySelector('#hybrid-scenarios').textContent);
+const flowModes = [...flow.querySelectorAll('[data-flow-mode]')];
+const flowDescription = flow.querySelector('#flow-description');
+const flowDelivery = flow.querySelector('#flow-delivery');
+const confirmFlow = flow.querySelector('#confirm-flow');
 
-const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-const motionButton = document.querySelector('.motion-toggle');
-function setMotion(paused) {
-  document.body.classList.toggle('motion-paused', paused);
-  motionButton.setAttribute('aria-pressed', String(paused));
-  motionButton.setAttribute('aria-label', paused ? t('Reanudar animación') : t('Pausar animación'));
-  motionButton.querySelector('[data-motion-pause]').hidden = paused;
-  motionButton.querySelector('[data-motion-play]').hidden = !paused;
-  window.dispatchEvent(new CustomEvent('iros:motion', { detail: { paused } }));
+function showScenario(mode) {
+  const scenario = scenarios[mode];
+  flow.dataset.mode = mode;
+  flow.removeAttribute('data-confirmed');
+  flowModes.forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.flowMode === mode));
+  });
+  flowDescription.textContent = scenario.description;
+  flowDelivery.textContent = scenario.delivery;
+  confirmFlow.disabled = mode === 'offline';
+  const branches = flow.querySelectorAll(`[data-branch="${scenario.engine}"]`);
+  animate(timeline => {
+    timeline.fromTo(branches, { opacity: .15 }, { opacity: 1, duration: .38, stagger: .11, clearProps: 'opacity' })
+      .fromTo(flow.querySelector('[data-engine="' + scenario.engine + '"]'), { y: 5 }, { y: 0, duration: .27, clearProps: 'transform' }, .12)
+      .fromTo(flow.querySelector('.flow-result'), { y: 5 }, { y: 0, duration: .27, clearProps: 'transform' }, .24);
+  });
 }
-motionButton.addEventListener('click', () => setMotion(motionButton.getAttribute('aria-pressed') !== 'true'));
-motionPreference.addEventListener('change', event => setMotion(event.matches));
-setMotion(motionPreference.matches);
+flowModes.forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.flowMode !== flow.dataset.mode) showScenario(button.dataset.flowMode);
+}));
+confirmFlow.addEventListener('click', () => {
+  if (confirmFlow.disabled) return;
+  flow.setAttribute('data-confirmed', '');
+  flowDelivery.textContent = confirmFlow.dataset.saved;
+  flowDescription.textContent = t('En este ejemplo, la propuesta se guarda en Firestore después de tu confirmación.');
+  confirmFlow.disabled = true;
+  emphasize(flow.querySelector('.flow-delivery'));
+});
 
 // Illustrative application behavior. No account, payment SDK or network request.
 const products = { coffee: { quantity: 1, price: 65 }, pastry: { quantity: 1, price: 60 } };
@@ -152,8 +160,6 @@ function showView(name) {
   stages.forEach(step => {
     const active = step.dataset.stage === name;
     if (active) step.setAttribute('aria-current', 'step'); else step.removeAttribute('aria-current');
-    step.classList.toggle('tone-lime', active);
-    step.classList.toggle('bg-base', !active);
   });
   document.querySelector('#demo-perspective').textContent = name === 'pay' ? t('IROS · CLIENTE') : name === 'success' ? t('IROS · AMBOS CONECTADOS') : 'IROS BUSINESS';
   if (name === 'pay') {

@@ -1,0 +1,67 @@
+{% from '_ui.html' import summary %}
+{% from 'osbi/components.html' import button %}
+<div id="demo-preview" class="checkout-card bg-base overflow-clip min-w-0">
+  <header class="checkout-header">
+    <span id="demo-perspective" class="business-mono fs-sm">IROS BUSINESS</span>
+    <span class="checkout-badge">{{ t('SIN CARGOS') }}</span>
+  </header>
+  <div class="demo-view p-lg sm-p-xl" id="view-cart">
+    <p class="m-0 mb-xs business-mono fs-xs text-muted text-uppercase">{{ t('Café de la esquina') }}</p>
+    <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Prepara la orden') }}</h3>
+    <p class="m-0 mt-sm mb-lg text-muted">{{ t('Elige entre 0 y 9 unidades por producto.') }}</p>
+    <div class="d-flex fd-col gap-sm">
+      {% for key, title, price, glyph, color in [('coffee',t('Café de especialidad'),65,'coffee','tone-yellow'),('pastry',t('Croissant de almendra'),60,'bag','tone-pink')] %}
+      <article data-product-card class="d-flex fwx-wrap ai-center gap-sm border-2 border-solid border-subtle bg-white rounded-xl p-md">
+        <div data-product-media class="w-3 h-3 fsh-0 d-flex ai-center jc-center {{ color }} border-2 border-solid border-subtle rounded-lg">{{ icon(glyph) }}</div>
+        <div data-product-info class="fg-1 fb-half min-w-0"><h4 class="m-0 fs-base fw-600">{{ title }}</h4><p class="m-0 text-muted fs-sm">${{ price }}{{ t('.00 MXN / unidad') }}</p></div>
+        <div data-product-actions class="d-flex ai-center gap-xs ms-auto" role="group" aria-label="{{ t('Cantidad de {product}', product=title|lower) }}">
+          {% call button(variant='outline', size='sm', class_name='border-2 w-3 h-3 hover-bg-surface disabled-opacity-50', attrs={'data-quantity':key, 'data-delta':'-1', 'aria-label':t('Quitar {product}', product=title|lower)}) %}{{ icon('minus') }}{% endcall %}
+          <output id="{{ key }}-quantity" class="w-1-5 text-center fw-600 fv-tabular-nums" aria-label="{{ t('Cantidad de {product}', product=title|lower) }}">1</output>
+          {% call button(variant='outline', size='sm', class_name='border-2 w-3 h-3 hover-bg-surface disabled-opacity-50', attrs={'data-quantity':key, 'data-delta':'1', 'aria-label':t('Agregar {product}', product=title|lower)}) %}{{ icon('plus') }}{% endcall %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="d-flex ai-center jc-between gap-md my-lg pt-lg border-t-2 border-t-solid border-subtle"><span class="business-mono fs-sm">Total · MXN</span><strong data-total class="fs-3xl fw-800 fv-tabular-nums">$125.00</strong></div>
+    <p id="cart-feedback" class="m-0 mb-md fs-sm text-danger" hidden role="status">{{ t('Agrega al menos un producto para crear el código.') }}</p>
+    {% call button(id='create-code', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3', attrs={'aria-describedby':'cart-feedback'}) %}{{ t('Crear código de ejemplo') }} {{ icon('keypad') }}{% endcall %}
+  </div>
+  <div class="demo-view p-lg sm-p-xl" id="view-code" hidden>
+    <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Muestra el código al cliente') }}</h3>
+    <p class="mt-sm mb-lg text-muted">{{ t('La orden está lista para revisarse desde IROS.') }}</p>
+    <div class="d-flex fd-col ai-center gap-sm mb-lg p-lg tone-yellow border-2 border-solid border-subtle rounded-xl">
+      <span id="demo-code" class="business-mono fw-800 fs-5xl">04831</span>
+      <span class="business-mono fs-xs text-center">{{ t('CÓDIGO DE EJEMPLO') }}</span>
+    </div>
+    {{ summary() }}
+    {% call button(id='view-customer', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3 mt-lg') %}{{ t('Ver como cliente') }} {{ icon('arrow') }}{% endcall %}
+    {{ button(t('Editar productos'), variant='outline', class_name='border-2 w-p100 h-3 mt-md hover-bg-surface', attrs={'data-view':'cart'}) }}
+  </div>
+  <div class="demo-view p-lg sm-p-xl" id="view-pay" hidden>
+    <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Revisa antes de confirmar') }}</h3>
+    <form id="demo-code-form" class="d-grid gap-md mt-lg">
+      <label for="demo-code-input" class="fw-600">{{ t('Código de cinco dígitos') }}</label>
+      <input id="demo-code-input" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{5}" maxlength="5" required aria-describedby="demo-code-feedback" class="landing-action business-mono w-p100 min-w-0 px-md py-sm rounded-lg border-2 border-solid border-subtle {{ focus }}">
+      <p id="demo-code-feedback" class="m-0 fs-sm text-danger" role="status" hidden></p>
+      <div>{{ button(t('Revisar pedido'), variant='outline', class_name='border-2 tone-lime h-3', type='submit') }}</div>
+      <div>{{ button(t('Volver al código'), variant='outline', class_name='border-2 h-3', attrs={'data-view':'code'}) }}</div>
+    </form>
+    <div id="demo-order-review" hidden>
+    <p class="mt-sm mb-lg text-muted">{{ t('Comprueba el negocio, los productos y el total.') }}</p>
+    {{ summary() }}
+    <p class="my-lg fs-sm text-muted d-flex ai-start gap-sm">{{ icon('shield') }}<span>{{ t('Esta confirmación es de ejemplo. En IROS Personal, el cliente autoriza el pago en PayPal Sandbox.') }}</span></p>
+    {% call button(id='simulate-pay', variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3') %}{{ t('Simular confirmación') }} {{ icon('check') }}{% endcall %}
+    <div class="d-grid grid-cols-1 sm-grid-cols-2 gap-sm mt-md">
+      {{ button(t('Editar productos'), variant='outline', class_name='border-2 h-3 hover-bg-surface', attrs={'data-view':'cart'}) }}
+      {{ button(t('Volver al código'), variant='outline', class_name='border-2 h-3 hover-bg-surface', attrs={'data-view':'code'}) }}
+    </div>
+  </div>
+  </div>
+  <div class="demo-view p-lg sm-p-xl" id="view-success" hidden>
+    <div class="w-3 h-3 rounded-full tone-lime border-2 border-solid border-subtle d-flex ai-center jc-center mb-md">{{ icon('check') }}</div>
+    <h3 tabindex="-1" class="m-0 fs-3xl fw-800 tracking-tight lh-1-25">{{ t('Compra confirmada') }}</h3>
+    <p class="mt-sm mb-lg text-muted">{{ t('Así reciben el resultado el negocio y el cliente. La simulación terminó sin cargos.') }}</p>
+    {{ summary() }}
+    {{ button(t('Probar otra compra'), variant='outline', class_name='landing-action border-2 tone-lime w-p100 h-3 mt-lg', attrs={'data-view':'cart'}) }}
+  </div>
+</div>

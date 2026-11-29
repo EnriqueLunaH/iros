@@ -1,0 +1,82 @@
+{% set scenarios = {
+  'online': {
+    'label': t('En línea'),
+    'engine': 'cloud',
+    'description': t('Firebase AI Logic envía el texto a Gemini en la nube. Roni prepara una propuesta para que la revises.'),
+    'delivery': t('Pendiente de tu confirmación')
+  },
+  'offline': {
+    'label': t('Sin conexión'),
+    'engine': 'device',
+    'description': t('Con Nano instalado y Business abierto, Gemini interpreta el texto en el dispositivo. La propuesta queda pendiente en la pestaña.'),
+    'delivery': t('En espera de conexión')
+  },
+  'reconnected': {
+    'label': t('Al reconectar'),
+    'engine': 'device',
+    'description': t('IROS vuelve a comprobar el catálogo y te muestra la propuesta actualizada. Tú decides si se guarda.'),
+    'delivery': t('Pendiente de tu confirmación')
+  }
+} %}
+<section id="experiencia" class="site-shell site-section site-hybrid" aria-labelledby="experience-title">
+  <header class="site-section-intro">
+    <p class="site-eyebrow" data-site-reveal><span></span>{{ t('IA híbrida') }}</p>
+    <h2 id="experience-title" class="site-heading" data-site-reveal>{{ t('La misma tarea, en la nube o en tu dispositivo.') }}</h2>
+    <p data-site-reveal>{{ t('Cambia el estado de la conexión y sigue la propuesta de un producto desde Roni hasta el catálogo de tu tienda.') }}</p>
+  </header>
+
+  <div id="hybrid-flow" class="hybrid-board" data-mode="online" data-site-reveal>
+    <header class="hybrid-toolbar">
+      <h3>{{ icon('connection') }}{{ t('Ruta de una instrucción') }}</h3>
+      <div class="hybrid-switch" role="group" aria-label="{{ t('Escenario del ejemplo') }}">
+        {% for key, scenario in scenarios.items() %}
+        <button type="button" data-flow-mode="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" class="{{ focus }}">{{ scenario.label }}</button>
+        {% endfor %}
+      </div>
+    </header>
+
+    <div class="hybrid-graph">
+      <div class="flow-node flow-request">
+        <span class="flow-icon">{{ icon('spark') }}</span>
+        <strong>Roni</strong>
+        <p>{{ t('Agrega café de olla a $65 MXN. Tenemos 12 unidades.') }}</p>
+      </div>
+      <div class="flow-bridge" aria-hidden="true"><span data-branch="cloud"></span><span data-branch="device"></span></div>
+      <div class="flow-models">
+        <div class="flow-node flow-engine" data-engine="cloud">
+          <span class="flow-icon">{{ icon('cloud') }}</span>
+          <div><strong>{{ t('Gemini en la nube') }}</strong><small>Firebase AI Logic</small></div>
+        </div>
+        <div class="flow-node flow-engine" data-engine="device">
+          <span class="flow-icon">{{ icon('keypad') }}</span>
+          <div><strong>Gemini Nano</strong><small>{{ t('En el dispositivo') }}</small></div>
+        </div>
+      </div>
+      <div class="flow-bridge flow-bridge--join" aria-hidden="true"><span data-branch="cloud"></span><span data-branch="device"></span></div>
+      <div class="flow-node flow-result">
+        <span class="flow-icon">{{ icon('check') }}</span>
+        <strong>{{ t('Revisas la propuesta') }}</strong>
+        <p>{{ t('Café de olla') }}<br><small>{{ t('12 unidades · $65 MXN') }}</small></p>
+        <div class="flow-delivery"><strong>Firestore</strong><small id="flow-delivery">{{ scenarios.online.delivery }}</small></div>
+      </div>
+    </div>
+
+    <footer class="hybrid-footer">
+      <p id="flow-description" role="status" aria-live="polite">{{ scenarios.online.description }}</p>
+      <button type="button" id="confirm-flow" class="site-button site-button--outline {{ focus }}" data-saved="{{ t('Guardado de ejemplo') }}">{{ t('Simular confirmación') }}{{ icon('check') }}</button>
+    </footer>
+  </div>
+  <script type="application/json" id="hybrid-scenarios">{{ scenarios|tojson }}</script>
+
+  <div id="asistentes" class="site-stack" aria-label="{{ t('Tecnología detrás de IROS') }}">
+    {% for glyph, name, description in [
+      ('mic', 'Gemini Live', t('Conversación por voz en tiempo real cuando hay internet.')),
+      ('spark', 'Firebase AI Logic', t('Enruta el chat escrito a Gemini en la nube o a Nano, según la conexión.')),
+      ('shield', 'Cloud Firestore', t('Guarda cambios del catálogo después de tu revisión y confirmación.'))
+    ] %}
+    <div class="site-stack-item" data-site-reveal>
+      {{ icon(glyph) }}<div><strong>{{ name }}</strong><p>{{ description }}</p></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>

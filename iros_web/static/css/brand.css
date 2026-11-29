@@ -60,6 +60,71 @@
   --iros-scroll-thumb: rgb(var(--border-subtle));
 }
 
+/* Business and the public landing use the same theme colors. */
+.business-workspace-theme, .iros-landing {
+  --bg-base: 255 255 255;
+  --bg-surface: 250 250 250;
+  --text-main: 27 28 36;
+  --text-muted: 94 98 113;
+  --border-subtle: 230 230 230;
+  --primary-base: 62 105 29;
+  --iros-raised: var(--bg-base);
+  --iros-lime: #ecf6e2;
+  --iros-blue: #e9efff;
+  --iros-pink: #f4ecff;
+  --iros-yellow: #fff2d8;
+  --iros-coral: #ffe8e7;
+  --iros-cream: var(--text-main);
+  --iros-selection: var(--iros-lime);
+  --iros-hover: rgb(var(--bg-surface));
+  --iros-shadow: transparent;
+  --iros-scroll-thumb: rgb(var(--text-muted) / .3);
+  --dashboard-chrome: var(--bg-base);
+  --dashboard-accent: #b8ea79;
+  --dashboard-accent-hover: #acdf69;
+  --dashboard-on-accent: #18230f;
+  --dashboard-accent-ink: #375f1e;
+  --dashboard-tint: var(--iros-lime);
+  --dashboard-blue-ink: #235bb8;
+  --dashboard-green: #e8f7ef;
+  --dashboard-green-ink: #167149;
+  --dashboard-danger: #ffebed;
+  --dashboard-danger-ink: #a22638;
+  --dashboard-warning: #fff2dc;
+  --dashboard-warning-ink: #815219;
+  --dashboard-chart: #36c988;
+  --dashboard-chart-line: #167c51;
+}
+:root[data-color-scheme='dark'] :is(.business-workspace-theme, .iros-landing) {
+  --bg-base: 24 24 24;
+  --bg-surface: 20 20 20;
+  --text-main: 247 247 247;
+  --text-muted: 177 177 177;
+  --border-subtle: 47 47 47;
+  --primary-base: 184 234 121;
+  --primary-hover: 172 223 105;
+  --danger-base: 255 122 126;
+  --success-base: 94 217 136;
+  --iros-raised: 33 33 33;
+  --iros-hover: #252525;
+  --iros-lime: #283420;
+  --iros-blue: #19263c;
+  --iros-pink: #2a2234;
+  --iros-yellow: #332617;
+  --iros-coral: #382123;
+  --dashboard-chrome: 16 16 16;
+  --dashboard-accent-ink: #c1e99a;
+  --dashboard-blue-ink: #8fb5ff;
+  --dashboard-green: #1b2d22;
+  --dashboard-green-ink: #67d892;
+  --dashboard-danger: #342022;
+  --dashboard-danger-ink: #ff9296;
+  --dashboard-warning: #332819;
+  --dashboard-warning-ink: #ffc06d;
+  --dashboard-chart: #1da857;
+  --dashboard-chart-line: #56d583;
+}
+
 :where(:root[data-color-scheme='dark']) .bg-white,
 :where(:root[data-color-scheme='dark']) .hover-bg-surface:hover {
   background-color: rgb(var(--iros-raised) / var(--bg-opacity, 1));
