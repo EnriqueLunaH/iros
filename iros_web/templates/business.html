@@ -1,7 +1,6 @@
 {% extends '_base.html' %}
 {% from '_ui.html' import focus %}
 {% from '_icons.html' import icon, mark %}
-{% from '_connection_status.html' import connection_status %}
 {% set light_theme_color = '#fafafa' %}
 {% set dark_theme_color = '#101010' %}
 {% set titles = {'overview':t('Resumen'), 'store':t('Mi tienda'), 'history':t('Ventas'), 'charge':t('Cobrar'), 'privacy':t('Privacidad'), 'settings':t('Ajustes')} %}
@@ -19,6 +18,7 @@
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business-workspace.css') }}">
+<script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
 {% endblock %}
 {% block body %}
 <a href="#workspace" class="sr-only sr-only-focusable position-fixed inset-t-0 inset-s-0 z-50 bg-base text-main p-lg">{{ t('Saltar al contenido') }}</a>
@@ -46,7 +46,6 @@
     <span class="business-sandbox-icon">{{ icon('card') }}</span>
     <span><strong>PayPal Sandbox</strong><small>{{ t('Modo de prueba') }}</small></span>
    </a>
-   {{ connection_status() }}
   </div>
  </div>
 </aside>
@@ -58,7 +57,6 @@
    <p data-store-name dir="auto" class="store-name-display" hidden></p>
   </div>
   <a href="{{ url_for('business_store') }}#catalog-search" class="workspace-search {{ focus }}" aria-label="{{ t('Buscar productos') }}">{{ icon('search') }}<span>{{ t('Buscar productos') }}</span></a>
-  {{ connection_status(compact=true) }}
   <button id="roni-panel-open" data-open-roni type="button" aria-label="{{ t('Abrir Roni') }}" aria-controls="roni-sidebar" aria-expanded="false" class="workspace-icon workspace-roni-toggle {{ focus }}">{{ icon('spark') }}<span>Roni</span></button>
   <div data-sidebar-authenticated id="sidebar-account" hidden class="seller-identity">
    {% include '_workspace_account.html' %}
@@ -111,6 +109,16 @@
   </div>
  </aside>
 </main>
+<div id="network-island" class="network-island" hidden aria-hidden="true">
+  <div class="network-island-pill">
+    <div class="network-island-content">
+      <span data-island-icon="offline" hidden>{{ icon('wifi-off') }}</span>
+      <span data-island-icon="online" hidden>{{ icon('wifi') }}</span>
+      <span data-island-label></span>
+    </div>
+  </div>
+</div>
+<p id="network-announcement" class="sr-only" role="status" aria-atomic="true"></p>
 </div>
 <aside id="roni-toast" class="roni-toast d-flex ai-center gap-lg p-lg border-2 border-solid border-subtle rounded-xl bg-base" aria-label="{{ t('Notificación de Roni') }}" inert>
  <p id="command-feedback" class="fg-1 m-0 fs-base" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -119,7 +127,6 @@
 <script type="application/json" id="business-products">{{ products|tojson }}</script>
 {% endblock %}
 {% block scripts %}
-<script defer src="{{ url_for('static', filename='vendor/gsap.min.js') }}"></script>
 <script defer src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='vendor/business-overview.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/business-sales.mjs') }}"></script>

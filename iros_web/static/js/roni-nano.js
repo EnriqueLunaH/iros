@@ -21,7 +21,7 @@ export function initNano({ catalog }) {
     if (account !== event.detail.uid) { account = event.detail.uid; generation++; }
   });
 
-  const online = () => navigator.onLine !== false && !document.querySelector('[data-network-status="offline"]');
+  const online = () => navigator.onLine !== false && document.documentElement.dataset.internetState !== 'offline';
   const model = () => window.isSecureContext ? window.LanguageModel : undefined;
 
   function updateControls() {

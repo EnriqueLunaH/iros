@@ -12,9 +12,8 @@ const i18n = readFileSync('static/js/i18n.mjs', 'utf8').replace(/^export /gm, ''
 async function fixture(interpret, { settings = false, offline = true, availability = () => 'available', download = async () => ({ destroy() {} }), language = 'es' } = {}) {
   const ids=['roni-command-send'];
   if (settings) ids.push('nano-status');
-  const {document,window}=parseHTML(`<html lang="${language}"><body>${ids.map(id=>`<div id="${id}"></div>`).join('')}
+  const {document,window}=parseHTML(`<html lang="${language}" data-internet-state="checking"><body>${ids.map(id=>`<div id="${id}"></div>`).join('')}
     ${settings ? '<button id="nano-prepare" hidden disabled>Download Nano</button>' : ''}
-    <div data-network-status="checking"></div>
     <script id="iros-translations" type="application/json">${JSON.stringify(language === 'en' ? browserMessages : {})}</script></body></html>`);
   window.isSecureContext = true;
   window.LanguageModel = { availability: async () => availability(), create: download };
@@ -41,7 +40,7 @@ async function fixture(interpret, { settings = false, offline = true, availabili
     window.dispatchEvent(new window.Event(online ? 'online' : 'offline'));
   }
   function verifyNetwork(state) {
-    document.querySelector('[data-network-status]').dataset.networkStatus = state;
+    document.documentElement.dataset.internetState = state;
     document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state } }));
   }
   return {nano,document,auth,reviews,reads,setOnline,verifyNetwork};

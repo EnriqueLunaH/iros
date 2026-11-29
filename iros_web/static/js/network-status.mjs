@@ -1,6 +1,9 @@
 import { t } from './i18n.mjs';
+import { createNetworkIsland } from './network-island.mjs';
 
 const indicators = [...document.querySelectorAll('[data-network-status]')];
+const island = document.getElementById('network-island');
+const announce = island && createNetworkIsland(island, document.getElementById('network-announcement'));
 const labels = {
   checking: t('Verificando conexión…'),
   online: t('Con conexión'),
@@ -16,6 +19,7 @@ let displayed;
 function display(state) {
   if (displayed === state) return;
   displayed = state;
+  document.documentElement.dataset.internetState = state;
   for (const indicator of indicators) {
     if (indicator.dataset.networkStatus === state) continue;
     indicator.dataset.networkStatus = state;
@@ -25,6 +29,7 @@ function display(state) {
       icon.hidden = icon.dataset.networkIcon !== state;
     }
   }
+  announce?.(state);
   document.dispatchEvent(new CustomEvent('iros:network', { detail: { state } }));
 }
 
@@ -59,7 +64,7 @@ function syncConnection() {
   void checkConnection();
 }
 
-if (indicators.length) {
+if (indicators.length || island) {
   window.addEventListener('offline', syncConnection);
   window.addEventListener('online', syncConnection);
   window.addEventListener('pageshow', event => { if (event.persisted) syncConnection(); });

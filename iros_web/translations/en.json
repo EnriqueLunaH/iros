@@ -497,6 +497,8 @@
     "Pregúntale a Roni cuánto vendiste hoy o pídele cambiar al tema Día, Noche o Sistema.": "Ask Roni how much you sold today or ask to switch to Day, Night, or System."
   },
   "browser": {
+    "Sin conexión a internet": "No internet connection",
+    "Vuelves a tener conexión a internet": "Your internet connection is back",
     "Gasto por hora · MXN": "Hourly spending · MXN",
     "Gasto por día · MXN": "Daily spending · MXN",
     "Sin compras en el periodo anterior equivalente": "No purchases in the equivalent previous period",

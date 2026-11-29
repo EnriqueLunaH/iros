@@ -129,8 +129,7 @@ const nano = initNano({ catalog });
 const chat = initRoniChat(context, nano.setComposerBusy);
 
 function syncVoiceAvailability() {
-  const checking = document.querySelector('[data-network-status="checking"]');
-  toggle.hidden = voiceStatus.hidden = !signedIn || !nano.online || Boolean(checking);
+  toggle.hidden = voiceStatus.hidden = !signedIn || !nano.online || document.documentElement.dataset.internetState !== 'online';
   if (toggle.hidden && ['active', 'ready', 'starting', 'connecting'].includes(voice.state)) void voice.stop();
 }
 

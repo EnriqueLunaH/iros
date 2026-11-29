@@ -36,14 +36,13 @@ test('voice stays separate from written messages and hides when internet is unav
   const ids = ['roni-voice-toggle', 'roni-voice-status', 'roni-voice-animation', 'roni-voice-fallback',
     'roni-output-status', 'roni-toast', 'command-feedback', 'roni-toast-close', 'roni-command-form',
     'roni-command', 'roni-voice-action', 'roni-sidebar-status', 'roni-mic-status', 'business-shell'];
-  const { document, window } = parseHTML(`<body>${chatHTML}${ids.map(id => `<div id="${id}"></div>`).join('')}</body>`);
+  const { document, window } = parseHTML(`<html data-internet-state="online"><body>${chatHTML}${ids.map(id => `<div id="${id}"></div>`).join('')}</body></html>`);
   const get = id => document.getElementById(id);
   const user = { uid: 'seller', getIdToken: async () => 'token' };
   const navigator = { onLine: true, mediaDevices: { getUserMedia() {} } };
   window.isSecureContext = true;
   window.AudioWorkletNode = class {};
   const sessions = [], cleanups = [], written = [];
-  let verified = true;
   let relayOptions;
   const dependencies = {
     document, window, navigator, VoiceSession, createRoniContext, t, setInterval() {}, clearTimeout, setTimeout,
@@ -51,7 +50,7 @@ test('voice stays separate from written messages and hides when internet is unav
     getToken: async () => ({ token: 'test' }), getFirebaseContext: async () => ({}), getAuth: () => ({ currentUser: user }),
     getFirebaseApp: () => new Promise(() => {}), initCatalog: () => ({ pendingProposal: null }),
     initNano: () => ({
-      get online() { return navigator.onLine && verified; },
+      get online() { return navigator.onLine && document.documentElement.dataset.internetState !== 'offline'; },
       async interpret(text, context) {
         written.push({ text, context });
         return { text: 'Respuesta escrita.', source: this.online ? 'Gemini en la nube' : 'Gemini Nano' };
@@ -69,6 +68,10 @@ test('voice stays separate from written messages and hides when internet is unav
   };
   runInNewContext(source('roni-voice.js'), dependencies);
   const auth = () => document.dispatchEvent(new window.CustomEvent('iros:auth', { detail: { uid: user.uid } }));
+  const setInternet = state => {
+    document.documentElement.dataset.internetState = state;
+    document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state } }));
+  };
   auth();
   const toggle = get('roni-voice-toggle');
   assert.equal(toggle.hidden, false);
@@ -89,8 +92,7 @@ test('voice stays separate from written messages and hides when internet is unav
   assert.equal(sessions[0].sent.length, 1);
   assert.match(get('roni-chat-messages').textContent, /Gemini en la nube.*Respuesta escrita/);
 
-  verified = false;
-  document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state: 'offline' } }));
+  setInternet('offline');
   await settle();
   auth();
   assert.equal(navigator.onLine, true);
@@ -102,8 +104,9 @@ test('voice stays separate from written messages and hides when internet is unav
   assert.match(get('roni-chat-messages').textContent, /Gemini Nano.*Respuesta escrita/);
   assert.match(written[1].context, /¿Hay café\?/);
 
-  verified = true;
-  document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state: 'online' } }));
+  setInternet('checking');
+  assert.equal(toggle.hidden, true);
+  setInternet('online');
   assert.equal(toggle.hidden, false);
   assert.equal(sessions.length, 1);
   await submit('Busca pan.');
