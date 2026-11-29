@@ -11,4 +11,8 @@
 {% block osbi_scripts %}
 {{ super() }}
 {% if browser_messages %}<script id="iros-translations" type="application/json">{{ browser_messages|tojson }}</script>{% endif %}
+{% set business_path = url_for('business_overview') %}
+{% if request.endpoint == 'index' or request.path == business_path or request.path.startswith(business_path ~ '/') %}
+<script type="module" id="iros-network" src="{{ url_for('static', filename='js/network-status.mjs') }}" data-worker-url="{{ url_for('business_offline_worker', lang=language) }}"></script>
+{% endif %}
 {% endblock %}

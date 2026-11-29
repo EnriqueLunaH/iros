@@ -1,0 +1,9 @@
+{% from '_icons.html' import icon %}
+{% macro connection_status(compact=false) -%}
+<div data-network-status="checking" class="network-status d-inline-flex ai-center fsh-0 gap-sm px-sm py-xs rounded-lg border-2 border-solid border-subtle bg-white fs-sm fw-600" role="status" aria-atomic="true" title="{{ t('Verificando conexión…') }}">
+  <span data-network-icon="checking" aria-hidden="true" class="d-flex ai-center jc-center w-1-25 h-1-25">…</span>
+  <span data-network-icon="online" hidden>{{ icon('wifi') }}</span>
+  <span data-network-icon="offline" hidden>{{ icon('wifi-off') }}</span>
+  <span data-network-label{% if compact %} class="sr-only"{% endif %}>{{ t('Verificando conexión…') }}</span>
+</div>
+{%- endmacro %}

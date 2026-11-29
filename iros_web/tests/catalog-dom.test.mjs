@@ -48,6 +48,9 @@ test('Business keeps one writer and the offline conversation in the independent 
   assert.equal(sidebar.previousElementSibling.id, 'business-content');
   assert.equal(document.querySelector('#admin-panel #roni-voice-toggle'), null);
   assert.equal(document.querySelector('#business-topbar form'), null);
+  assert.ok(document.querySelector('#business-topbar [data-network-status]'));
+  assert.ok(document.querySelector('#admin-panel [data-network-status]'));
+  assert.equal(writer.querySelector('form [data-network-icon]'), null);
   assert.equal(document.querySelectorAll('#roni-command-form').length, 1);
   assert.ok(writer.querySelector('#roni-command-form'));
   assert.ok(sidebar.querySelector('#roni-local-messages'));

@@ -20,6 +20,8 @@
  display:grid;grid-template:"topbar" auto "content" minmax(0,1fr) / minmax(0,1fr);
 }
 .seller-topbar {grid-area:topbar;}
+.network-status[data-network-status='online'] [data-network-icon] {color:rgb(var(--success-base));}
+.network-status[data-network-status='offline'] [data-network-icon] {color:rgb(var(--danger-base));}
 #business-content {grid-area:content;container-type:inline-size;}
 .roni-sidebar {
  grid-area:content;z-index:1;justify-self:end;inline-size:min(100%,26rem);

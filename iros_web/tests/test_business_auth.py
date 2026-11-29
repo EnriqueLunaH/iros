@@ -56,6 +56,19 @@ class BusinessAuthTests(unittest.TestCase):
                 self.assertIn(f'data-target="{path.replace("&", "&amp;")}"', access.text)
                 self.assertNotIn('id="workspace"', access.text)
 
+    def test_the_offline_worker_is_public_and_localized(self):
+        for language, heading in (('es', 'Sin conexi\\u00f3n con IROS'), ('en', 'IROS is offline')):
+            with self.subTest(language=language):
+                self.client.set_cookie('iros_language', language, domain='iros.example')
+                worker = self.get(f'/offline-worker.js?lang={language}')
+                self.assertEqual(worker.status_code, 200)
+                self.assertEqual(worker.mimetype, 'text/javascript')
+                self.assertEqual(worker.headers['Cache-Control'], 'no-store')
+                self.assertIn(f'const language = "{language}"', worker.text)
+                self.assertIn(heading, worker.text)
+                self.assertNotIn('id=\\"workspace\\"', worker.text)
+                self.assertIn(f'data-worker-url="/offline-worker.js?lang={language}"', self.get('/business/access').text)
+
     def test_verified_cookie_opens_every_dashboard_page_and_can_be_cleared(self):
         token = self.token()
         with patch('voice_relay.Request') as transport:

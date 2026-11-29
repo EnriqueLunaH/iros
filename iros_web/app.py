@@ -106,6 +106,12 @@ def create_app(test_config=None):
         _, lan_debug = app_check_debug_mode()
         return render_template("index.html", lan_app_check_id=app.config["FIREBASE_APP_ID"] if lan_debug else "")
 
+    @app.get("/offline-worker.js")
+    def business_offline_worker():
+        script = render_template("business_offline_worker.js", fallback=render_template("business_offline.html"))
+        return script, 200, {"Content-Type": "text/javascript; charset=utf-8",
+                             "Cache-Control": "no-store", "Vary": "Cookie"}
+
     @app.get("/business")
     def business_overview():
         return render_template("business.html", section="overview", **dashboard_data())

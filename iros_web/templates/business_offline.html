@@ -1,0 +1,31 @@
+{% from '_icons.html' import icon -%}
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t('Sin conexión con IROS') }}</title>
+  <style>
+    :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #fffaef; color: #151515; }
+    main { box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); padding: 1.5rem; border: 2px solid; border-radius: 1rem; }
+    svg { display: block; width: 2rem; height: 2rem; }
+    h1 { margin: .75rem 0 0; line-height: 1.2; }
+    button { font: inherit; font-weight: 600; padding: .5rem 1rem; border: 2px solid; border-radius: .5rem; color: #151515; background: #b9f45d; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { body { background: #211f1b; color: #f6eedc; } }
+  </style>
+</head>
+<body>
+  <main>
+    {{ icon('wifi-off') }}
+    <h1>{{ t('Sin conexión con IROS') }}</h1>
+    <p>{{ t('Revisa tu conexión a internet y vuelve a intentarlo.') }}</p>
+    <button type="button" id="offline-retry">{{ t('Reintentar') }}</button>
+  </main>
+  <script>
+    const retry = () => location.reload();
+    document.querySelector('#offline-retry').addEventListener('click', retry);
+    window.addEventListener('online', retry);
+  </script>
+</body>
+</html>

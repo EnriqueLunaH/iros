@@ -2,6 +2,7 @@
 {% from '_icons.html' import icon, mark %}
 {% from '_ui.html' import focus %}
 {% from '_signin_media.html' import signin_media %}
+{% from '_connection_status.html' import connection_status %}
 {% block title %}{{ t('Inicia sesión') }} · IROS Business{% endblock %}
 {% block body_class %}business-app m-0 bg-base text-main lh-1-5{% endblock %}
 {% block head %}
@@ -18,6 +19,7 @@
       </a>
       {% include '_language_switch.html' %}
     </header>
+    <div class="mb-lg">{{ connection_status() }}</div>
     <h1 id="business-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Inicia sesión') }}</h1>
     <div id="business-login-options" hidden>
       <p class="mt-md mb-lg text-muted">{{ t('Accede a tu tienda con tu cuenta de Google.') }}</p>

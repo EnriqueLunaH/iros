@@ -1,5 +1,9 @@
 {
   "templates": {
+    "Verificando conexión…": "Checking connection…",
+    "Sin conexión con IROS": "IROS is offline",
+    "Revisa tu conexión a internet y vuelve a intentarlo.": "Check your internet connection and try again.",
+    "Reintentar": "Retry",
     "Compartir": "Share",
     "Código de cinco dígitos": "Five-digit code",
     "Pagar un pedido": "Pay for an order",
@@ -420,7 +424,7 @@
     "{0} Referencia de PayPal: {1}.": "{0} PayPal reference: {1}.",
     "Ajustes": "Settings",
     "Automático": "Automatic",
-    "Conexión a internet sin verificar": "Internet connection unverified",
+    "Verificando conexión…": "Checking connection…",
     "Inicia sesión": "Sign in",
     "Preparar Nano": "Set up Nano",
     "Solo local": "On-device only",
