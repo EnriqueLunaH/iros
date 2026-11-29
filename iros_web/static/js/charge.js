@@ -1,20 +1,30 @@
-import { t } from './i18n.mjs';
+import { locale, t } from './i18n.mjs';
+
 // Server-priced orders and PayPal-confirmed payments use the authenticated catalog.
-let products = [];
-const cardContainer = document.querySelector('#charge-products');
-const chargePanel = cardContainer.closest('[data-route-path]');
-const cardTemplate = document.querySelector('#charge-product-template').content.querySelector('[data-charge-product]').cloneNode(true);
-cardContainer.replaceChildren();
-let quantities = [];
 const $ = selector => document.querySelector(selector);
-const money = cents => `$${(cents / 100).toFixed(2)}`;
-const total = () => products.reduce((sum, p, i) => sum + Math.round(p.price * 100) * quantities[i], 0);
-const count = () => quantities.reduce((a, b) => a + b, 0);
+const cardContainer = $('#charge-products');
+const chargePanel = cardContainer.closest('[data-route-path]');
+const cardTemplate = $('#charge-product-template').content.querySelector('[data-charge-product]').cloneNode(true);
+const lineTemplate = $('#charge-line-template').content;
+const lines = $('#charge-lines');
+const status = $('#charge-status');
+const search = $('#charge-search');
+const generate = $('#charge-generate');
+const cancel = $('#charge-cancel');
+cardContainer.replaceChildren();
+
+const pesos = new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN', currencyDisplay: 'narrowSymbol' });
+const money = cents => pesos.format(cents / 100);
+const unitPrice = product => Math.round(product.price * 100);
 const normalize = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-let phase = 'cart';
-let catalogFingerprint;
-let pulse;
-let activeOrder = null, activeOrderTotal = null, paymentTimer;
+let products = [], quantities = [];
+const count = () => quantities.reduce((a, b) => a + b, 0);
+const total = () => products.reduce((sum, product, index) => sum + unitPrice(product) * quantities[index], 0);
+let phase = 'products';
+let catalogFingerprint, deferredCatalog;
+let catalogMessage = t('Cargando tu catálogo…');
+let pulse, paymentTimer;
+let activeOrder = null, activeOrderTotal = null;
 let account = null, accountVersion = 0;
 let gatewayReady = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,148 +32,185 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function updatePulse() {
   pulse?.kill();
   window.gsap?.set($('#charge-pulse'), { clearProps: 'transform,opacity' });
-  if (!chargePanel.hidden && phase === 'code' && !reducedMotion.matches && window.gsap) {
+  if (!chargePanel.hidden && phase === 'waiting' && !reducedMotion.matches && window.gsap) {
     pulse = window.gsap.to($('#charge-pulse'), { scale: 1.6, opacity: 0.35, duration: 0.8, repeat: -1, yoyo: true, ease: 'sine.inOut' });
   }
 }
 reducedMotion.addEventListener('change', updatePulse);
 document.addEventListener('iros:route', updatePulse);
 
-function render() {
-  const amount = money(phase === 'code' ? activeOrderTotal ?? total() : total());
-  $('#charge-count').textContent = `${count()} ${count() === 1 ? t('artículo') : t('artículos')}`;
-  document.querySelectorAll('[data-charge-total]').forEach(el => { el.textContent = amount; });
-  $('#charge-empty').hidden = count() > 0;
-  $('#charge-clear').hidden = phase !== 'cart';
-  $('#charge-clear').disabled = count() === 0;
-  $('#charge-continue').disabled = count() === 0;
-  $('#charge-continue').classList.toggle('opacity-50', count() === 0);
-  $('#charge-cart').hidden = phase !== 'cart';
-  $('#charge-gateway').hidden = !['gateway', 'connecting'].includes(phase);
-  $('#charge-share').hidden = phase !== 'code';
-  $('#charge-order-heading').hidden = $('#charge-note').hidden = phase === 'paid';
-  $('#charge-success').hidden = phase !== 'paid';
-  $('#charge-generate').disabled = !gatewayReady || phase === 'connecting';
-  $('#charge-generate').textContent = phase === 'connecting' ? t('Conectando con la pasarela...') : t('Generar código');
-  document.querySelectorAll('[data-charge-step]').forEach(el => {
-    const current = phase === 'cart' ? 0 : ['code', 'paid'].includes(phase) ? 2 : 1;
-    const step = Number(el.dataset.chargeStep);
-    el.classList.toggle('tone-lime', step <= current);
-    if (step === current) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
-  });
-  $('#charge-lines').replaceChildren();
-  products.forEach((p, i) => {
-    const card = document.querySelector(`[data-charge-product="${i}"]`);
-    card.classList.toggle('charge-product-selected', quantities[i] > 0);
-    card.querySelector('[data-charge-available]').textContent = t('{0} disponibles', p.stock - quantities[i]);
-    card.querySelector('[data-charge-badge]').hidden = !quantities[i];
-    card.querySelector('[data-charge-badge]').textContent = quantities[i];
-    card.querySelector('[data-card-quantity]').hidden = !quantities[i];
-    card.querySelector('[data-card-count]').textContent = quantities[i];
-    card.querySelector('[data-add-product]').disabled = phase !== 'cart' || quantities[i] >= p.stock;
-    card.querySelectorAll('[data-charge-delta]').forEach(button => {
-      button.disabled = phase !== 'cart' || (button.dataset.chargeDelta === '1' ? quantities[i] >= p.stock : quantities[i] === 0);
-    });
-    if (!quantities[i]) return;
-    const line = $('#charge-line-template').content.cloneNode(true);
-    line.querySelector('[data-line-name]').textContent = p.name;
-    line.querySelector('[data-line-price]').textContent = t('{0} c/u', money(Math.round(p.price * 100)));
-    line.querySelector('[data-line-count]').textContent = quantities[i];
-    line.querySelector('[data-line-total]').textContent = money(Math.round(p.price * 100) * quantities[i]);
-    ['minus', 'plus'].forEach(kind => {
-      const button = line.querySelector(`[data-line-${kind}]`);
-      button.dataset.chargeDelta = kind === 'minus' ? '-1' : '1';
-      button.dataset.index = i;
-      button.setAttribute('aria-label', t('{0} {1} en la orden', kind === 'minus' ? t('Restar') : t('Sumar'), p.name));
-      button.disabled = phase !== 'cart' || (kind === 'plus' && quantities[i] >= p.stock);
-    });
-    $('#charge-lines').append(line);
-  });
+function focusHeading(selector) {
+  const scroller = chargePanel.closest('[data-spa-scroll]');
+  if (chargePanel.hidden || scroller.inert) return;
+  scroller.scrollTop = 0;
+  $(selector).focus({ preventScroll: true });
 }
 
-function changeQuantity(index, delta) {
-  if (phase !== 'cart' || !products[index]) return;
-  quantities[index] = Math.max(0, Math.min(products[index].stock, quantities[index] + delta));
-  // Preserve keyboard focus when rebuilding an order line.
-  const active = document.activeElement;
-  const fromLine = active.closest('#charge-lines');
-  const direction = active.dataset.chargeDelta;
-  render();
-  if (fromLine) {
-    const replacement = $('#charge-lines').querySelector(`[data-index="${index}"][data-charge-delta="${direction}"]`);
-    (replacement || document.querySelector(`[data-add-product="${index}"]`)).focus({ preventScroll: true });
-  }
-  $('#charge-status').textContent = t('{0} artículos. Total {1}.', count(), money(total()));
+function render() {
+  const selecting = phase === 'products';
+  const reviewing = phase === 'review' || phase === 'creating';
+  const itemCount = count();
+  const current = selecting ? 0 : reviewing ? 1 : 2;
+  $('#charge-selection').hidden = !selecting;
+  $('#charge-cart').hidden = !reviewing;
+  $('#charge-share').hidden = phase !== 'waiting';
+  $('#charge-success').hidden = phase !== 'paid';
+  $('#charge-count').textContent = itemCount === 1 ? t('1 artículo') : t('{0} artículos', itemCount);
+  $('#charge-count').hidden = itemCount === 0;
+  $('#charge-continue').disabled = !itemCount;
+  $('#charge-clear').disabled = $('#charge-back').disabled = phase === 'creating';
+  generate.disabled = !gatewayReady || phase !== 'review' || !itemCount;
+  generate.textContent = phase === 'creating' ? t('Creando orden de pago…') : t('Generar código de pago');
+  document.querySelectorAll('[data-charge-step]').forEach(step => {
+    if (Number(step.dataset.chargeStep) === current) step.setAttribute('aria-current', 'step');
+    else step.removeAttribute('aria-current');
+  });
+
+  if (phase === 'waiting') $('#charge-share [data-charge-total]').textContent = money(activeOrderTotal);
+
+  const reviewLines = [];
+  products.forEach((product, index) => {
+    const quantity = quantities[index];
+    const card = cardContainer.querySelector(`[data-charge-product="${index}"]`);
+    const add = card.querySelector('[data-add-product]');
+    card.classList.toggle('charge-product-selected', quantity > 0);
+    const available = product.stock - quantity;
+    card.querySelector('[data-charge-available]').textContent =
+      product.stock === 0 ? t('Agotado') : available === 1 ? t('1 disponible') : t('{0} disponibles', available);
+    add.hidden = quantity > 0;
+    add.disabled = product.stock === 0;
+    card.querySelector('[data-card-quantity]').hidden = quantity === 0;
+    card.querySelector('[data-card-count]').textContent = quantity;
+    card.querySelector('[data-charge-delta="-1"]').disabled = quantity === 0;
+    card.querySelector('[data-charge-delta="1"]').disabled = quantity >= product.stock;
+
+    if (!reviewing || !quantity) return;
+    const line = lineTemplate.cloneNode(true);
+    line.querySelector('[data-line-name]').textContent = product.name;
+    line.querySelector('[data-line-detail]').textContent = `${quantity} × ${money(unitPrice(product))}`;
+    line.querySelector('[data-line-total]').textContent = money(unitPrice(product) * quantity);
+    reviewLines.push(line);
+  });
+  lines.replaceChildren(...reviewLines);
+  if (reviewing) $('#charge-cart [data-charge-total]').textContent = money(total());
 }
-document.addEventListener('click', event => {
-  const add = event.target.closest('[data-add-product]');
-  const delta = event.target.closest('[data-charge-delta]');
-  if (add) changeQuantity(Number(add.dataset.addProduct), 1);
-  if (delta) changeQuantity(Number(delta.dataset.index), Number(delta.dataset.chargeDelta));
+
+cardContainer.addEventListener('click', event => {
+  const control = event.target.closest('[data-add-product], [data-charge-delta]');
+  if (!control || control.disabled || phase !== 'products') return;
+  const index = Number(control.closest('[data-charge-product]').dataset.chargeProduct);
+  const delta = Number(control.dataset.chargeDelta ?? 1);
+  const focused = document.activeElement === control;
+  quantities[index] = Math.max(0, Math.min(products[index].stock, quantities[index] + delta));
+  render();
+  if (focused && (control.disabled || control.closest('[hidden]'))) {
+    const card = control.closest('[data-charge-product]');
+    const add = card.querySelector('[data-add-product]:not([hidden])');
+    const plus = card.querySelector('[data-charge-delta="1"]:not(:disabled)');
+    (add || plus || card.querySelector('[data-charge-delta="-1"]')).focus({ preventScroll: true });
+  }
 });
+
 function filterProducts() {
+  const query = normalize(search.value);
   let visible = 0;
-  products.forEach((p, i) => {
-    const card = document.querySelector(`[data-charge-product="${i}"]`);
-    card.hidden = !normalize(`${p.name} ${p.category}`).includes(normalize($('#charge-search').value));
+  products.forEach((product, index) => {
+    const card = cardContainer.querySelector(`[data-charge-product="${index}"]`);
+    card.hidden = !normalize(`${product.name} ${product.category} ${product.sku}`).includes(query);
     if (!card.hidden) visible++;
   });
-  $('#charge-search-empty').hidden = visible > 0;
+  const empty = $('#charge-search-empty');
+  const message = visible ? '' : catalogMessage || (products.length ? t('No hay productos que coincidan con tu búsqueda.') : t('Aún no hay productos.'));
+  if (empty.textContent !== message) empty.textContent = message;
+  empty.hidden = !message;
 }
-$('#charge-search').addEventListener('input', filterProducts);
-$('#charge-clear').addEventListener('click', () => { quantities.fill(0); render(); $('#charge-status').textContent = t('Carrito vacío.'); });
-$('#charge-continue').addEventListener('click', () => {
-  if (!count()) return;
-  phase = 'gateway'; render(); $('#gateway-title').focus({ preventScroll: true });
-});
-function returnToCart() {
-  clearInterval(paymentTimer); activeOrder = null;
-  phase = 'cart'; updatePulse(); render();
-  $('#charge-status').textContent = t('Cobro cancelado. Puedes editar el carrito.');
-  if (!chargePanel.hidden) $('#charge-continue').focus({ preventScroll: true });
-}
-$('#charge-back').addEventListener('click', returnToCart);
-$('#charge-new-sale').addEventListener('click', () => {
-  phase = 'cart';
-  $('#charge-status').textContent = '';
+search.addEventListener('input', filterProducts);
+
+function showProducts(message = '') {
+  phase = 'products';
+  status.textContent = message;
   render();
-  document.querySelector('[data-add-product]:not(:disabled)')?.focus({ preventScroll: true });
+  focusHeading('#charge-products-title');
+}
+$('#charge-clear').addEventListener('click', () => {
+  if (phase !== 'review') return;
+  quantities.fill(0);
+  showProducts(t('Carrito vacío.'));
 });
-$('#charge-cancel').addEventListener('click', async () => {
-  if (!activeOrder) returnToCart();
-  else {
-    const order = activeOrder;
-    try {
-      await window.irosPayments.request('/orders/' + order + '/cancel', {});
-      if (activeOrder === order) returnToCart();
-    } catch (error) {
-      if (activeOrder === order) window.irosPayments.showFeedback(error.message);
-    }
+$('#charge-continue').addEventListener('click', () => {
+  if (phase !== 'products' || !count()) return;
+  phase = 'review';
+  status.textContent = '';
+  render();
+  focusHeading('#charge-review-title');
+});
+$('#charge-back').addEventListener('click', () => { if (phase === 'review') showProducts(); });
+$('#charge-new-sale').addEventListener('click', () => {
+  if (phase !== 'paid') return;
+  search.value = '';
+  filterProducts();
+  showProducts();
+});
+
+function applyDeferredCatalog() {
+  const next = deferredCatalog;
+  deferredCatalog = undefined;
+  if (next) refreshCatalog(next);
+}
+
+function returnToReview(message) {
+  clearInterval(paymentTimer);
+  activeOrder = null;
+  activeOrderTotal = null;
+  phase = 'review';
+  status.textContent = '';
+  applyDeferredCatalog();
+  status.textContent = [message, status.textContent].filter(Boolean).join(' ');
+  render();
+  updatePulse();
+  focusHeading(phase === 'review' ? '#charge-review-title' : '#charge-products-title');
+}
+
+cancel.addEventListener('click', async () => {
+  const order = activeOrder;
+  if (!order || cancel.disabled) return;
+  cancel.disabled = true;
+  try {
+    await window.irosPayments.request('/orders/' + order + '/cancel', {});
+    if (activeOrder === order) returnToReview(t('Cobro cancelado. Puedes editar el carrito.'));
+  } catch (error) {
+    if (activeOrder === order) window.irosPayments.showFeedback(error.message);
+  } finally {
+    if (activeOrder === order) cancel.disabled = false;
   }
 });
-$('#charge-generate').addEventListener('click', async () => {
-  if (!gatewayReady || phase !== 'gateway' || !count()) return;
+
+generate.addEventListener('click', async () => {
+  if (!gatewayReady || phase !== 'review' || !count()) return;
   const version = accountVersion;
-  phase = 'connecting'; render();
-  $('#charge-status').textContent = t('Creando orden de pago con precios verificados.');
+  const items = products.flatMap((product, index) => quantities[index] ? [{ sku: product.sku, quantity: quantities[index] }] : []);
+  phase = 'creating';
+  render();
+  status.textContent = t('Creando orden de pago con precios verificados.');
   try {
     if (!window.irosPayments) throw new Error(t('Espera a que cargue la sesión de pagos.'));
-    const order = await window.irosPayments.request('/orders', { items: products.flatMap((p, i) => quantities[i] ? [{ sku: p.sku, quantity: quantities[i] }] : []) });
-    if (version !== accountVersion || phase !== 'connecting') return;
+    const order = await window.irosPayments.request('/orders', { items });
+    if (version !== accountVersion) return;
     activeOrder = order.id;
     activeOrderTotal = order.total;
-    phase = 'code';
+    phase = 'waiting';
+    cancel.disabled = false;
     const code = $('#charge-code');
     const codeNote = $('#charge-code-note');
     code.textContent = order.code;
     codeNote.textContent = t('Válido por 5 minutos. El cliente lo ingresa en Personal → Pagar un pedido.');
-    render(); updatePulse();
-    if (!chargePanel.hidden) $('#charge-code-title').focus({ preventScroll: true });
-    $('#charge-status').textContent = '';
-    const current = activeOrder;
+    status.textContent = '';
+    render();
+    updatePulse();
+    focusHeading('#charge-code-title');
     let checkingPayment = false;
     paymentTimer = setInterval(async () => {
-      if (activeOrder !== current) return;
+      if (activeOrder !== order.id) return;
       if (code.textContent && Date.now() >= order.codeExpiresAt * 1000) {
         code.textContent = '';
         codeNote.textContent = t('El código venció. Si el cliente aún no abrió el pedido, crea una orden nueva.');
@@ -171,75 +218,105 @@ $('#charge-generate').addEventListener('click', async () => {
       if (checkingPayment) return;
       checkingPayment = true;
       try {
-        const result = await window.irosPayments.request('/orders/' + current);
-        if (activeOrder !== current) return;
+        const result = await window.irosPayments.request('/orders/' + order.id);
+        if (activeOrder !== order.id) return;
+        status.textContent = '';
         if (result.status === 'paid') {
-          clearInterval(paymentTimer); activeOrder = null; quantities.fill(0); phase = 'paid';
-          $('#charge-success-total').textContent = money(result.total ?? activeOrderTotal);
-          $('#charge-status').textContent = '';
-          updatePulse(); render();
-          if (!chargePanel.hidden) $('#charge-success-title').focus({ preventScroll: true });
-          window.irosPayments.confirmPayment(current);
+          clearInterval(paymentTimer);
+          activeOrder = null;
+          activeOrderTotal = null;
+          quantities.fill(0);
+          phase = 'paid';
+          applyDeferredCatalog();
+          $('#charge-success-total').textContent = money(result.total ?? order.total);
+          render();
+          updatePulse();
+          focusHeading('#charge-success-title');
+          window.irosPayments.confirmPayment(order.id);
         } else if (['failed', 'verification_required'].includes(result.status)) {
-          returnToCart(); window.irosPayments.showFeedback(t('PayPal no completó el pago. Genera una nueva orden.'));
+          returnToReview(t('PayPal no completó el pago. Genera una nueva orden.'));
         } else if (['expired', 'cancelled'].includes(result.status)) {
-          returnToCart(); window.irosPayments.showFeedback(t('La orden expiró o fue cancelada. Genera una nueva orden.'));
+          returnToReview(t('La orden expiró o fue cancelada. Genera una nueva orden.'));
         }
       } catch (error) {
-        if (activeOrder === current) $('#charge-status').textContent = error.message + t(' Seguiremos verificando el pago.');
-      }
-      finally { checkingPayment = false; }
+        if (activeOrder === order.id) status.textContent = error.message + t(' Seguiremos verificando el pago.');
+      } finally { checkingPayment = false; }
     }, 3000);
   } catch (error) {
     if (version !== accountVersion) return;
-    phase = 'gateway'; render(); $('#charge-status').textContent = error.message;
-    window.irosPayments?.showFeedback(error.message);
+    returnToReview(error.message);
   }
 });
+
 function refreshCatalog(next) {
-  if (activeOrder && next.length) return;
-  if (!next.length) { clearInterval(paymentTimer); activeOrder = null; }
+  if (phase === 'creating' || phase === 'waiting') {
+    deferredCatalog = next;
+    return;
+  }
   const fingerprint = JSON.stringify(next.map(({ sku, name, category, price, stock }) => ({ sku, name, category, price, stock })));
-  if (fingerprint === catalogFingerprint) return;
+  if (fingerprint === catalogFingerprint) {
+    filterProducts();
+    return;
+  }
   catalogFingerprint = fingerprint;
-  const hadItems = phase !== 'paid' && (count() > 0 || phase !== 'cart');
-  if (phase !== 'paid') phase = 'cart';
-  updatePulse();
-  products = next.map(product => ({ ...product }));
+  const hadItems = count() > 0 && phase !== 'paid';
+  const reviewFocused = $('#charge-cart').contains(document.activeElement);
+  if (phase !== 'paid') phase = 'products';
+  products = next;
   quantities = products.map(() => 0);
   cardContainer.replaceChildren();
   products.forEach((product, index) => {
-    const card = cardTemplate.cloneNode(true); card.dataset.chargeProduct = index;
-    const add = card.querySelector('[data-add-product]'); add.dataset.addProduct = index;
+    const card = cardTemplate.cloneNode(true);
+    card.dataset.chargeProduct = index;
+    const add = card.querySelector('[data-add-product]');
+    add.dataset.addProduct = index;
     add.setAttribute('aria-label', t('Agregar {0}', product.name));
-    card.querySelector('.product-letter').textContent = product.name[0];
-    add.querySelector('.fs-lg').textContent = product.name;
-    card.querySelector('.mt-auto > .business-mono').textContent = money(Math.round(product.price * 100));
+    card.querySelector('.product-letter').textContent = Array.from(product.name)[0];
+    card.querySelector('[data-charge-name]').textContent = product.name;
+    card.querySelector('[data-charge-price]').textContent = money(unitPrice(product));
     card.querySelectorAll('[data-charge-delta]').forEach(button => {
-      button.dataset.index = index;
       button.setAttribute('aria-label', `${button.dataset.chargeDelta === '1' ? t('Añadir') : t('Quitar')} ${product.name}`);
     });
     cardContainer.append(card);
   });
-  render(); filterProducts();
-  if (hadItems) $('#charge-status').textContent = t('El catálogo cambió. Revisa los productos y vuelve a preparar la orden.');
+  render();
+  filterProducts();
+  if (hadItems) {
+    status.textContent = t('El catálogo cambió. Revisa los productos y vuelve a preparar la orden.');
+    if (reviewFocused) focusHeading('#charge-products-title');
+  }
 }
 document.addEventListener('iros:payment-account', event => {
   gatewayReady = event.detail.ready;
-  $('#charge-generate').disabled = !gatewayReady || phase === 'connecting';
+  generate.disabled = !gatewayReady || phase !== 'review' || !count();
 });
-document.addEventListener('iros:catalog', event => refreshCatalog(event.detail.ready ? event.detail.products.filter(p => !p._pending) : []));
-document.addEventListener('iros:auth', event => {
-  if (event.detail.uid === account) return;
-  account = event.detail.uid;
+document.addEventListener('iros:catalog', ({ detail }) => {
+  catalogMessage = detail.error ? t('No se pudo cargar el inventario.') : detail.ready ? '' : t('Cargando tu catálogo…');
+  refreshCatalog(detail.ready ? detail.products.filter(product => !product._pending) : []);
+});
+document.addEventListener('iros:auth', ({ detail }) => {
+  if (detail.uid === account) return;
+  account = detail.uid;
   accountVersion++;
-  phase = 'cart';
+  clearInterval(paymentTimer);
+  activeOrder = activeOrderTotal = null;
+  deferredCatalog = undefined;
+  gatewayReady = false;
+  phase = 'products';
+  catalogMessage = t('Cargando tu catálogo…');
+  search.value = '';
+  quantities.fill(0);
   refreshCatalog([]);
-  render();
-  $('#charge-status').textContent = '';
+  status.textContent = '';
   $('#charge-code').textContent = '';
   $('#charge-code-note').textContent = '';
+  render();
+  updatePulse();
 });
-if (document.querySelector('#business-products').dataset.ready === 'true') refreshCatalog(JSON.parse(document.querySelector('#business-products').textContent).filter(p => !p._pending));
+const initialCatalog = $('#business-products');
+if (initialCatalog.dataset.ready === 'true') {
+  catalogMessage = '';
+  refreshCatalog(JSON.parse(initialCatalog.textContent).filter(product => !product._pending));
+}
 window.addEventListener('pagehide', () => { clearInterval(paymentTimer); pulse?.kill(); });
 render();

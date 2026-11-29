@@ -7,12 +7,16 @@
   <title>{{ t('Sin conexión con IROS') }}</title>
   <style>
     :root { color-scheme: light dark; font: 1rem/1.5 system-ui, sans-serif; }
-    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #fffaef; color: #151515; }
-    main { box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); padding: 1.5rem; border: 2px solid; border-radius: 1rem; }
-    svg { display: block; width: 2rem; height: 2rem; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #fafafa; color: #1b1c24; }
+    main { box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid #e6e6e6; border-radius: .85rem; background: #fff; }
+    svg { display: block; width: 2rem; height: 2rem; color: #375f1e; }
     h1 { margin: .75rem 0 0; line-height: 1.2; }
-    button { font: inherit; font-weight: 600; padding: .5rem 1rem; border: 2px solid; border-radius: .5rem; color: #151515; background: #b9f45d; cursor: pointer; }
-    @media (prefers-color-scheme: dark) { body { background: #211f1b; color: #f6eedc; } }
+    button { font: inherit; font-weight: 600; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .55rem; color: #18230f; background: #b8ea79; cursor: pointer; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #141414; color: #f7f7f7; }
+      main { background: #181818; border-color: #2f2f2f; }
+      svg { color: #c1e99a; }
+    }
   </style>
 </head>
 <body>

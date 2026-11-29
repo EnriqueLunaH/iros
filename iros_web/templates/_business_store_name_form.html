@@ -3,7 +3,7 @@
   <label id="{{ prefix }}store-name-label" for="{{ prefix }}store-name" class="{{ 'd-block mb-sm fs-lg fw-600' if inline_profile else 'sr-only' }}">{{ t('Nombre de la tienda') }}</label>
   <div class="d-flex fwx-wrap ai-center gap-md">
     <input id="{{ prefix }}store-name" name="store-name" placeholder="{{ t('Escribe el nombre de tu tienda') }}" required maxlength="80" disabled class="store-name-input fg-1 min-w-0 w-p100 p-md rounded-lg border-2 border-solid border-subtle bg-white text-main {{ focus }}">
-    <button id="{{ prefix }}save-store-name" type="submit" disabled class="px-lg py-md rounded-lg border-2 border-solid border-subtle {{ 'tone-lime' if inline_profile else 'bg-white' }} text-main fw-600 opacity-50 cursor-not-allowed {{ focus }}">{{ t('Guardar') }}</button>
+    <button id="{{ prefix }}save-store-name" type="submit" disabled class="{{ 'px-lg py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600' if inline_profile else 'workspace-primary' }} opacity-50 cursor-not-allowed {{ focus }}">{{ t('Guardar') }}</button>
     {% if inline_profile %}
     <button id="cancel-store-name" type="button" hidden class="px-sm py-md rounded-lg border-0 bg-transparent text-main fw-600 cursor-pointer {{ focus }}">{{ t('Cancelar') }}</button>
     {% endif %}

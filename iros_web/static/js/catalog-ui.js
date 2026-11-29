@@ -56,7 +56,9 @@ export function initCatalog({ showFeedback, onProposalStatus = () => {} }) {
       const products = state.records.filter(p => !p.deleted).map(p => ({ ...p, price: p.priceCents / 100 }));
       document.querySelector('#business-products').textContent = JSON.stringify(products);
       document.querySelector('#business-products').dataset.ready = String(state.ready);
-      document.dispatchEvent(new CustomEvent('iros:catalog', { detail: { products, ready: state.ready, pending: state.pending, error: state.error } }));
+      document.dispatchEvent(new CustomEvent('iros:catalog', {
+        detail: { products, ready: state.ready, pending: state.pending, fromCache: state.fromCache, error: state.error },
+      }));
       if (draft && !inFlight && !fresh(state)) {
         waiting = true;
         note.textContent = t('Espera a que el catálogo se sincronice para confirmar.');

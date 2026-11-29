@@ -1,36 +1,55 @@
 {% from '_theme_picker.html' import theme_picker %}
-<section id="store-profile" aria-labelledby="store-name-title" class="mb-3xl">
-  <h2 data-workspace-heading id="store-name-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Nombre de la tienda') }}</h2>
-  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
-    {% include '_business_store_name_form.html' %}
-    <p id="settings-store-name-status" hidden class="m-0 mt-sm fs-sm text-muted" role="status"></p>
-  </div>
-</section>
-<section aria-labelledby="business-appearance-title" class="mb-3xl">
-  <h2 data-workspace-heading id="business-appearance-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Apariencia') }}</h2>
-  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
-    {{ theme_picker('business-theme') }}
-  </div>
-</section>
-{% include '_app_check_debug.html' %}
-<section id="paypal-payments" aria-labelledby="paypal-settings-title" class="mb-3xl">
-  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('PAGOS') }}</p><h2 data-workspace-heading id="paypal-settings-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">PayPal Sandbox</h2></header>
-  <div class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 lg-grid-cols-2 gap-xl ai-center">
-    <div><h3 class="m-0 fs-2xl fw-600">{{ t('Prueba los cobros con código') }}</h3><p class="m-0 mt-md fs-lg text-muted">{{ t('Autoriza a IROS en PayPal Sandbox para recibir los pagos de tus órdenes.') }}</p></div>
-    <div class="min-w-0">
-      <p id="paypal-account-status" role="status" aria-live="polite" class="m-0 fs-lg">{{ t('Inicia sesión para verificar la configuración de PayPal.') }}</p>
-      <button id="paypal-seller-link" type="button" disabled class="store-action mt-md px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Vincular PayPal Business') }}</button>
-      <div id="paypal-merchant" hidden class="p-md mt-md rounded-xl border-2 border-solid border-subtle bg-white"><p class="m-0 mb-xs fs-sm text-muted">{{ t('ID de comercio PayPal') }}</p><code id="paypal-merchant-id" class="business-mono d-block overflow-x-auto fs-sm"></code></div>
+<div class="settings-grid">
+  <section class="seller-card settings-card" aria-labelledby="settings-general-title">
+    <header class="settings-card-header">
+      <span class="settings-card-icon">{{ icon('sliders') }}</span>
+      <h2 id="settings-general-title">{{ t('General') }}</h2>
+    </header>
+
+    <section id="store-profile" class="settings-row" aria-labelledby="store-name-title">
+      <h3 id="store-name-title">{{ t('Nombre de la tienda') }}</h3>
+      <p>{{ t('Se muestra en el encabezado de Business.') }}</p>
+      {% include '_business_store_name_form.html' %}
+      <p id="settings-store-name-status" hidden role="status"></p>
+    </section>
+
+    <div id="business-appearance-title" class="settings-row settings-theme">
+      {{ theme_picker('business-theme') }}
     </div>
+
+    <section class="settings-row" aria-labelledby="language-title">
+      <h3 id="language-title">{{ t('Idioma de la plataforma y Roni') }}</h3>
+      <form method="post" action="{{ url_for('set_language') }}" aria-labelledby="language-title" class="settings-language">
+        <input type="hidden" name="next" value="{{ url_for('business_extra', page='settings') }}#language-title">
+        {% for code, name in languages %}
+        <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if language == code else 'false' }}" class="workspace-secondary {{ focus }}">{{ name }}{% if language == code %}{{ icon('check') }}{% endif %}</button>
+        {% endfor %}
+      </form>
+    </section>
+  </section>
+
+  <div class="settings-services">
+    <section id="paypal-payments" class="seller-card settings-card" aria-labelledby="settings-payments-title">
+      <header class="settings-card-header">
+        <span class="settings-card-icon">{{ icon('card') }}</span>
+        <h2 id="settings-payments-title">{{ t('Cobros') }}</h2>
+        <span class="workspace-badge" data-tone="warning">{{ t('Modo de prueba') }}</span>
+      </header>
+      <div class="settings-row">
+        <h3 id="paypal-settings-title">PayPal Sandbox</h3>
+        <p>{{ t('Recibe pagos de prueba de las órdenes que creas en Cobrar.') }}</p>
+        <div class="settings-service-state">
+          <p id="paypal-account-status" role="status" aria-live="polite">{{ t('Inicia sesión para verificar la configuración de PayPal.') }}</p>
+          <button id="paypal-seller-link" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Vincular PayPal Business') }}</button>
+          <dl id="paypal-merchant" class="settings-merchant" hidden>
+            <dt>{{ t('ID de comercio PayPal') }}</dt>
+            <dd><code id="paypal-merchant-id"></code></dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    {% include '_business_nano.html' %}
+    {% include '_app_check_debug.html' %}
   </div>
-</section>
-<section aria-labelledby="language-title">
-  <header class="mb-xl"><p class="business-mono m-0 fs-sm">{{ t('IDIOMA') }}</p><h2 data-workspace-heading id="language-title" class="m-0 fs-3xl fw-400 tracking-tight lh-1-25">{{ t('Idioma de la plataforma y Roni') }}</h2></header>
-  <form method="post" action="{{ url_for('set_language') }}" aria-labelledby="language-title" class="seller-card p-xl reference-border border-solid border-subtle bg-base d-grid grid-cols-1 sm-grid-cols-2 gap-lg">
-    <input type="hidden" name="next" value="{{ url_for('business_extra', page='settings') }}#language-title">
-    {% for code, name in languages %}
-    <button type="submit" name="language" value="{{ code }}" lang="{{ code }}" aria-pressed="{{ 'true' if language == code else 'false' }}" class="d-flex ai-center jc-between gap-lg px-lg py-lg rounded-xl border-2 border-solid border-subtle text-main fs-xl fw-600 cursor-pointer {{ 'tone-lime language-selected' if language == code else 'bg-white' }} {{ focus }}">{{ name }}{% if language == code %}<span aria-hidden="true">{{ icon('check') }}</span>{% endif %}</button>
-    {% endfor %}
-  </form>
-</section>
-{% include '_business_nano.html' %}
+</div>

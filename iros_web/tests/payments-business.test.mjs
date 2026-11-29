@@ -28,7 +28,9 @@ function businessPage({ search = '', attested = true } = {}) {
   `);
   const config = { firebase: { appId: 'app-id', projectId: 'iros-test' }, appCheckDebug: true, appCheckDebugLan: true };
   const user = { uid: 'seller', getIdToken: async () => 'auth-token' };
-  const paths = [], historyChanges = [], navigations = [];
+  const paths = [], historyChanges = [], navigations = [], sales = [];
+  const order = { id: 'order-test', status: 'paid', paid: 1732800000, total: 1200, items: [] };
+  document.addEventListener('iros:sales-history', event => sales.push(event.detail));
   const merchantId = 'TESTMERCHANT1';
   const paypal = 'https://www.sandbox.paypal.com/merchantonboarding';
   let linked = false, poll;
@@ -55,7 +57,7 @@ function businessPage({ search = '', attested = true } = {}) {
           result = { ready: linked, merchantId: linked ? merchantId : null, canLink: !linked };
           break;
         case '/api/payments/account/link': result = { url: paypal }; break;
-        case '/api/payments/history/sales': result = { orders: [] }; break;
+        case '/api/payments/history/sales': result = { orders: [order] }; break;
         default: assert.fail(`Unexpected payment request: ${path}`);
       }
       return { ok: true, json: async () => result };
@@ -65,7 +67,7 @@ function businessPage({ search = '', attested = true } = {}) {
     setInterval: callback => { poll = callback; }, clearInterval() {},
   });
   document.dispatchEvent(new window.CustomEvent('iros:auth', { detail: { uid: user.uid } }));
-  return { get: id => document.getElementById(id), verify: () => { attested = true; }, poll, paths, historyChanges, navigations, merchantId, paypal };
+  return { get: id => document.getElementById(id), verify: () => { attested = true; }, poll, paths, historyChanges, navigations, merchantId, paypal, sales, order };
 }
 
 test('App Check rejection opens registration once and the seller can link once Firebase accepts the browser', async () => {
@@ -98,4 +100,6 @@ test('a successful Sandbox seller return clears the URL and shows the linked mer
   assert.equal(page.get('paypal-merchant-id').textContent, page.merchantId);
   assert.equal(page.get('paypal-seller-link').hidden, true);
   assert.match(page.get('paypal-account-status').textContent, /Cobros de prueba de PayPal habilitados/);
+  assert.equal(page.sales[0].message, 'Cargando ventas…');
+  assert.equal(page.sales.at(-1).orders[0], page.order);
 });

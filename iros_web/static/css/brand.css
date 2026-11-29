@@ -98,7 +98,7 @@ body { transition: none; }
 .tone-coral { background-color: var(--iros-coral); }
 .tone-yellow { background-color: var(--iros-yellow); }
 
-:root[data-color-scheme='dark'] :is(.tone-lime, .tone-blue, .tone-pink, .tone-coral, .tone-yellow, .inventory-stat, .product-letter, .avatar, [data-charge-badge], .personal-history-badge, .charge-method:has(input:checked)) {
+:root[data-color-scheme='dark'] :is(.tone-lime, .tone-blue, .tone-pink, .tone-coral, .tone-yellow, .inventory-stat, .product-letter, .avatar, .personal-history-badge, .charge-method:has(input:checked)) {
   --text-main: var(--text-inverse);
   --text-muted: 57 52 43;
   color: rgb(var(--text-main));

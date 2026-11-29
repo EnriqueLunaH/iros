@@ -1,7 +1,7 @@
 {% extends 'osbi/base.html' %}
 {% block lang %}{{ language }}{% endblock %}
 {% block osbi_styles %}
-<meta name="theme-color" content="#fffaef">
+<meta name="theme-color" content="{{ light_theme_color|default('#fffaef') }}"{% if dark_theme_color %} data-dark-color="{{ dark_theme_color }}"{% endif %}>
 <link rel="manifest" href="{{ url_for('static', filename='app.webmanifest') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/iros-192.png') }}">
 <script src="{{ url_for('static', filename='js/theme.js') }}"></script>

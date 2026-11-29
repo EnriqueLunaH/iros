@@ -4,6 +4,8 @@
   const device = window.matchMedia('(prefers-color-scheme: dark)');
   const root = document.documentElement;
   const themeColor = document.querySelector('meta[name="theme-color"]');
+  const lightThemeColor = themeColor.content || '#fffaef';
+  const darkThemeColor = themeColor.dataset.darkColor || '#211f1b';
   let preference = 'device';
   let controls = [];
 
@@ -12,7 +14,7 @@
     const scheme = dark ? 'dark' : 'light';
     if (root.dataset.colorScheme !== scheme) {
       root.dataset.colorScheme = scheme;
-      themeColor.content = dark ? '#211f1b' : '#fffaef';
+      themeColor.content = dark ? darkThemeColor : lightThemeColor;
       window.dispatchEvent(new Event('iros:themechange'));
     }
     controls.forEach(control => { control.value = preference; });

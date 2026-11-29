@@ -1,7 +1,14 @@
-<section id="roni-settings" aria-labelledby="roni-settings-title" class="mt-3xl">
- <h2 data-workspace-heading id="roni-settings-title" class="m-0 mb-xl fs-3xl fw-400 tracking-tight lh-1-25">Roni</h2>
- <div class="seller-card p-xl reference-border border-solid border-subtle bg-base">
-  <p id="nano-status" class="m-0 fs-base" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
-  <button id="nano-prepare" type="button" hidden disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Descargar Nano') }}</button>
- </div>
+<section id="roni-settings" class="seller-card settings-card" aria-labelledby="roni-settings-title">
+  <header class="settings-card-header">
+    <span class="settings-card-icon">{{ icon('spark') }}</span>
+    <h2 id="roni-settings-title">Roni</h2>
+  </header>
+  <div class="settings-row">
+    <h3>{{ t('Uso sin conexión') }}</h3>
+    <p>{{ t('Gemini Nano permite que Roni interprete instrucciones de texto sobre tu catálogo en este dispositivo sin conexión.') }}</p>
+    <div class="settings-service-state">
+      <p id="nano-status" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
+      <button id="nano-prepare" type="button" hidden disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Descargar Nano') }}</button>
+    </div>
+  </div>
 </section>

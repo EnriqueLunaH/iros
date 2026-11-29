@@ -3,19 +3,22 @@
 {% from '_ui.html' import focus %}
 {% from '_signin_media.html' import signin_media %}
 {% from '_connection_status.html' import connection_status %}
+{% set light_theme_color = '#fafafa' %}
+{% set dark_theme_color = '#101010' %}
 {% block title %}{{ t('Inicia sesión') }} · IROS Business{% endblock %}
 {% block body_class %}business-app m-0 bg-base text-main lh-1-5{% endblock %}
 {% block head %}
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/business.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/business-workspace.css') }}">
 {% endblock %}
 {% block body %}
-<main id="business-access" data-target="{{ target }}" class="lg-d-grid lg-grid-cols-2">
+<main id="business-access" data-target="{{ target }}" class="business-workspace-theme lg-d-grid lg-grid-cols-2">
   {{ signin_media('business', 'videos/video-business.mp4', 'videos/video-business.jpg') }}
-  <section class="signin-content mx-auto py-2xl sm-py-3xl" aria-labelledby="business-signin-title">
+  <section class="business-signin signin-content mx-auto" aria-labelledby="business-signin-title">
     <header class="mb-2xl d-flex ai-center jc-between gap-md">
-      <a href="{{ url_for('index') }}" class="d-inline-flex ai-center gap-md text-main decoration-none {{ focus }}">
-        {{ mark() }}<span><strong class="d-block fs-3xl fw-800 tracking-tighter lh-1">IROS</strong><span class="business-mono fs-xs">BUSINESS</span></span>
+      <a href="{{ url_for('index') }}" class="business-brand-link {{ focus }}">
+        <span class="business-brand-mark">{{ mark() }}</span><span>IROS <span class="business-brand-name">Business</span></span>
       </a>
       {% include '_language_switch.html' %}
     </header>
@@ -23,8 +26,8 @@
     <h1 id="business-signin-title" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1">{{ t('Inicia sesión') }}</h1>
     <div id="business-login-options" hidden>
       <p class="mt-md mb-lg text-muted">{{ t('Accede a tu tienda con tu cuenta de Google.') }}</p>
-      <button id="business-login" type="button" disabled class="store-action d-inline-flex ai-center gap-md px-xl py-md rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
-      <p class="mt-xl"><a href="{{ url_for('personal_access') }}" class="d-inline-flex ai-center gap-sm text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ir a Personal') }} {{ icon('north-east') }}</a></p>
+      <button id="business-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
+      <p class="mt-xl"><a href="{{ url_for('personal_access') }}" class="workspace-link {{ focus }}">{{ t('Ir a Personal') }} {{ icon('north-east') }}</a></p>
     </div>
     <p id="business-login-status" class="m-0 mt-sm text-muted" role="status" aria-atomic="true">{{ t('Comprobando tu sesión…') }}</p>
     <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>

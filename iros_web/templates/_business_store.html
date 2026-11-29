@@ -1,7 +1,7 @@
 <section aria-labelledby="catalog-title">
-  <header class="d-flex fwx-wrap ai-center jc-between gap-md mb-xl">
+  <header class="workspace-page-heading">
     <div class="min-w-0">
-      <h1 id="catalog-title" tabindex="-1" class="m-0 fs-4xl sm-fs-5xl fw-800 tracking-tighter lh-1-25">{{ t('Mi tienda') }}</h1>
+      <h1 id="catalog-title" tabindex="-1">{{ t('Mi tienda') }}</h1>
       <div id="store-name-summary" hidden class="d-flex fwx-wrap ai-center gap-sm mt-sm">
         <p data-store-name dir="auto" hidden class="store-name-display m-0 px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-blue fw-600"></p>
         <button id="edit-store-name" type="button" aria-controls="store-name-editor" aria-expanded="false" class="d-inline-flex ai-center gap-xs px-sm py-sm rounded-lg border-0 bg-transparent text-main fw-600 fs-sm cursor-pointer {{ focus }}">
@@ -9,7 +9,7 @@
         </button>
       </div>
     </div>
-    <button id="catalog-create" type="button" data-catalog-action="create" hidden class="store-action d-inline-flex ai-center jc-center gap-sm px-md py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer {{ focus }}">{{ icon('plus', 'w-1-25 h-1-25') }}{{ t('Nuevo producto') }}</button>
+    <button id="catalog-create" type="button" data-catalog-action="create" hidden class="workspace-primary {{ focus }}">{{ icon('plus') }}{{ t('Nuevo producto') }}</button>
   </header>
   <div id="store-name-editor" hidden class="store-name-editor mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-base">
     {% with inline_profile=true %}{% include '_business_store_name_form.html' %}{% endwith %}
@@ -27,7 +27,7 @@
    <div class="catalog-scroll overflow-x-auto" tabindex="0" role="region" aria-label="{{ t('Productos de tu tienda') }}">
    <table class="catalog-table w-p100">
     <caption class="sr-only">{{ t('Productos de tu tienda') }}</caption>
-    <thead class="bg-black text-inverse business-mono fs-sm">
+    <thead class="workspace-table-head fs-sm">
      <tr>
       {% for title in [t('PRODUCTO'), t('CATEGORÍA'), t('PRECIO'), 'STOCK', t('ESTADO'), t('ACCIONES')] %}
       <th scope="col" class="px-xl py-lg text-start fw-500">{{ title }}</th>

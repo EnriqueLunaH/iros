@@ -22,8 +22,10 @@ with patch('business_auth.TokenVerifier.verify_identity', return_value=claims):
 print(client.get('${path}').text)
 `], { encoding: 'utf8' });
   const { window, document } = parseHTML(html);
+  const desktop = new window.EventTarget();
+  desktop.matches = false;
   const media = { matches: true, addEventListener() {} };
-  window.matchMedia = () => media;
+  window.matchMedia = query => query === '(min-width: 64rem)' ? desktop : media;
   window.HTMLElement.prototype.focus = function () {};
   Object.defineProperty(document, 'activeElement', { value: document.body });
   const intervals = [];
@@ -36,12 +38,15 @@ print(client.get('${path}').text)
   code = code.replace(/^import .*;\r?\n/gm, '');
   vm.runInContext(code, context, { filename });
   const snapshot = products => document.dispatchEvent(new window.CustomEvent('iros:catalog', { detail: { products, ready: true, pending: false } }));
-  return { document, window, snapshot, intervals };
+  return { document, window, snapshot, intervals, setDesktop(matches) {
+    desktop.matches = matches;
+    desktop.dispatchEvent(new window.Event('change'));
+  } };
 }
 const coffee = { name: 'Café real', sku: 'REAL', category: 'Bebidas', price: 45, stock: 20, revision: 1, deleted: false };
 
 test('Business keeps one visible textarea and the offline conversation in the Roni sidebar', () => {
-  const { document, window } = page('/business/charge', 'static/js/business.js');
+  const { document, window, setDesktop } = page('/business/charge', 'static/js/business.js');
   const sidebar = document.querySelector('#roni-sidebar');
   const toggle = document.querySelector('#roni-panel-open');
   const writer = sidebar.querySelector('#roni-writer');
@@ -71,6 +76,15 @@ test('Business keeps one visible textarea and the offline conversation in the Ro
   document.dispatchEvent(new window.CustomEvent('iros:roni-proposal'));
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');
   assert.equal(sidebar.classList.contains('is-open'), true);
+  assert.equal(sidebar.getAttribute('aria-modal'), 'true');
+  assert.equal(document.querySelector('#business-content').inert, true);
+  setDesktop(true);
+  assert.equal(sidebar.classList.contains('is-open'), false);
+  assert.equal(sidebar.hasAttribute('aria-modal'), false);
+  assert.equal(document.querySelector('#business-content').inert, false);
+  document.dispatchEvent(new window.CustomEvent('iros:roni-proposal'));
+  assert.equal(sidebar.hasAttribute('role'), false);
+  assert.equal(command.value, '¿Qué productos tengo?');
   assert.equal(command.closest('details,[hidden]'), null);
 });
 
@@ -142,7 +156,7 @@ test('the authenticated catalog still dispatches stock controls from My store', 
   assert.equal(intent.sku, 'REAL'); assert.equal(intent.delta, 1);
 });
 
-test('stock attention lists exhausted products first and updates as inventory changes', () => {
+test('the inventory card appears only when a product has fewer than five units', () => {
   const { document, snapshot } = page('/business', 'static/js/business.js');
   const attention = document.querySelector('#overview-attention');
   const alertNames = () => [...document.querySelectorAll('#overview-stock-alerts [data-alert-name]')].map(node => node.textContent);
@@ -150,9 +164,12 @@ test('stock attention lists exhausted products first and updates as inventory ch
   assert.equal(document.querySelector('#inventory-title, #overview-products, #overview-product-template'), null);
   snapshot([]);
   assert.equal(attention.hidden, true);
+  snapshot([{ ...coffee, stock: 5 }]);
+  assert.equal(attention.hidden, true);
   snapshot([
     coffee,
-    { ...coffee, name: 'Té', sku: 'TE', stock: 5 },
+    { ...coffee, name: 'Té', sku: 'TE', stock: 4 },
+    { ...coffee, name: 'Arroz', sku: 'ARROZ', stock: 5 },
     { ...coffee, name: 'Pan', sku: 'PAN', stock: 0 },
     { ...coffee, name: 'Leche', sku: 'LECHE', stock: 1 },
   ]);
@@ -160,11 +177,11 @@ test('stock attention lists exhausted products first and updates as inventory ch
   assert.equal(document.querySelector('#metric-low').textContent, '3');
   assert.deepEqual(alertNames(), ['Pan', 'Leche', 'Té']);
   assert.equal(document.querySelector('#overview-stock-alerts [data-alert-stock]').textContent, 'Agotado');
-  const links = [...attention.querySelectorAll('a')];
+  const links = [...attention.querySelectorAll('.overview-stock-row a')];
   assert.equal(links.length, 3);
   assert.ok(links.every(link => link.getAttribute('href') === '/business/my-store'
     && link.querySelector('[data-alert-name]') && link.querySelector('[data-alert-stock]')));
-  snapshot([coffee]);
+  snapshot([{ ...coffee, stock: 5 }]);
   assert.equal(attention.hidden, true);
   assert.deepEqual(alertNames(), []);
 });
@@ -177,7 +194,7 @@ test('store renders current rows, handles searches and prepares instructions for
   assert.equal(document.querySelector('#catalog-empty').hidden, true);
   snapshot([]);
   assert.match(document.querySelector('#catalog-empty').textContent, /Aún no hay productos/);
-  snapshot([coffee, { ...coffee, sku: 'TE', name: 'Té verde', stock: 3 },
+  snapshot([{ ...coffee, stock: 5 }, { ...coffee, sku: 'TE', name: 'Té verde', stock: 3 },
     { ...coffee, sku: 'ES', name: 'Espresso', _pending: true }]);
   const rows = [...document.querySelectorAll('[data-catalog-row]')];
   assert.equal(rows.length, 3);
@@ -186,6 +203,7 @@ test('store renders current rows, handles searches and prepares instructions for
   assert.equal(rows[0].querySelector('.product-letter').textContent, 'C');
   assert.equal(rows[0].querySelector('[data-catalog-sku]').textContent, 'SKU REAL');
   assert.equal(rows[0].querySelector('[data-product-status]').textContent, 'Disponible');
+  assert.equal(rows[0].querySelector('[data-stock]').classList.contains('text-danger'), false);
   assert.ok(rows[0].querySelector('[data-product-status]').classList.contains('tone-lime'));
   assert.equal(rows[1].querySelector('[data-product-status]').textContent, 'Reponer');
   assert.ok(rows[1].querySelector('[data-product-status]').classList.contains('tone-coral'));
@@ -317,13 +335,31 @@ test('switching accounts closes the editor and prevents saving the previous prod
 
 test('checkout uses catalog records, keeps carts for identical snapshots, and clears on actual changes', () => {
   const { document, snapshot } = page('/business/charge', 'static/js/charge.js');
+  assert.equal(document.querySelector('#charge-selection').hidden, false);
+  assert.equal(document.querySelector('#charge-cart').hidden, true);
+  assert.equal(document.querySelector('#charge-continue').disabled, true);
   snapshot([coffee]);
   document.querySelector('[data-add-product="0"]').click();
   assert.equal(document.querySelector('#charge-count').textContent, '1 artículo');
+  assert.equal(document.querySelector('#charge-cart').hidden, true);
+  document.querySelector('[data-charge-delta="1"]').click();
+  document.querySelector('#charge-continue').click();
+  assert.equal(document.querySelector('#charge-selection').hidden, true);
+  assert.equal(document.querySelector('#charge-cart').hidden, false);
+  assert.equal(document.querySelector('[data-line-name]').textContent, coffee.name);
+  assert.equal(document.querySelector('[data-line-detail]').textContent, '2 × $45.00');
+  assert.equal(document.querySelector('[data-charge-total]').textContent, '$90.00');
+  document.querySelector('#charge-back').click();
+  assert.equal(document.querySelector('#charge-selection').hidden, false);
+  assert.equal(document.querySelector('#charge-count').textContent, '2 artículos');
+  document.querySelector('[data-charge-delta="-1"]').click();
+  document.querySelector('#charge-continue').click();
   assert.equal(document.querySelector('[data-charge-total]').textContent, '$45.00');
   snapshot([coffee]);
   assert.equal(document.querySelector('#charge-count').textContent, '1 artículo');
   snapshot([{ ...coffee, stock: 19 }]);
+  assert.equal(document.querySelector('#charge-selection').hidden, false);
+  assert.equal(document.querySelector('#charge-cart').hidden, true);
   assert.equal(document.querySelector('#charge-count').textContent, '0 artículos');
   assert.match(document.querySelector('#charge-status').textContent, /catálogo cambió/);
   snapshot([]);
@@ -352,6 +388,8 @@ test('seller shows the server code and success waits for verified payment', asyn
   ui.document.querySelector('#charge-generate').click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(ui.document.querySelector('#charge-share').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-selection').hidden, true);
+  assert.equal(ui.document.querySelector('#charge-cart').hidden, true);
   assert.equal(ui.document.querySelector('#charge-code').textContent, '01234');
   assert.equal(ui.document.querySelector('#charge-share [data-charge-total]').textContent, '$60.00');
   assert.equal(calls[0].body.items[0].sku, coffee.sku);
@@ -360,6 +398,8 @@ test('seller shows the server code and success waits for verified payment', asyn
   await ui.intervals[0]();
   assert.deepEqual(confirmations, []);
   assert.equal(ui.document.querySelector('#charge-success').hidden, true);
+  ui.snapshot([]);
+  assert.equal(ui.document.querySelector('#charge-share').hidden, false);
   paid = true;
   await ui.intervals[0]();
   assert.deepEqual(confirmations, ['order-fixture']);
@@ -368,7 +408,8 @@ test('seller shows the server code and success waits for verified payment', asyn
   assert.equal(ui.document.querySelector('#charge-success-total').textContent, '$60.00');
   ui.document.querySelector('#charge-new-sale').click();
   assert.equal(ui.document.querySelector('#charge-success').hidden, true);
-  assert.equal(ui.document.querySelector('#charge-cart').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-selection').hidden, false);
+  assert.equal(ui.document.querySelector('#charge-cart').hidden, true);
   assert.equal(ui.document.querySelector('#charge-count').textContent, '0 artículos');
   assert.equal(ui.document.querySelector('#charge-approve'), null);
 });

@@ -1,52 +1,94 @@
 {% set control = 'd-inline-flex ai-center jc-center w-2 h-2 rounded-lg border-2 border-solid border-subtle bg-base text-main cursor-pointer ' ~ focus %}
-{% set action = 'd-flex ai-center jc-center gap-md w-p100 p-lg rounded-xl reference-border border-solid border-subtle fw-600 fs-lg cursor-pointer ' ~ focus %}
-<header class="d-flex fwx-wrap ai-end jc-between gap-xl mb-2xl">
-  <div><p class="store-kicker d-inline-block business-mono bg-base px-md py-sm border-2 border-solid border-subtle rounded-full m-0 mb-xl fs-sm">{{ t('PAYPAL · MODO DE PRUEBA') }}</p><h2 data-workspace-heading class="m-0 fs-5xl sm-fs-7xl lg-fs-8xl fw-800 tracking-tighter lh-1">{{ t('Cobrar') }}</h2><p class="m-0 mt-md fs-xl fw-600">{{ t('Prepara una orden de prueba y comparte su código.') }}</p></div>
-  <ol aria-label="{{ t('Pasos del cobro') }}" class="list-none m-0 p-0 d-flex fwx-wrap gap-sm">
-    {% for label in [t('Carrito'),t('Pasarela'),t('Compartir')] %}<li data-charge-step="{{ loop.index0 }}" class="d-flex ai-center gap-sm px-sm py-xs rounded-full border-2 border-solid border-subtle bg-base fw-600"><span class="d-flex ai-center jc-center w-2 h-2 rounded-full bg-black text-inverse business-mono fs-sm">{{ loop.index }}</span>{{ label }}</li>{% endfor %}
+<header class="workspace-page-heading">
+  <div><h1 tabindex="-1">{{ t('Cobrar') }}</h1><p>{{ t('Prepara una orden de prueba y comparte su código.') }}</p></div>
+  <ol aria-label="{{ t('Pasos del cobro') }}" class="charge-steps list-none m-0 p-0 d-flex fwx-wrap gap-sm">
+    {% for label in [t('Productos'), t('Revisión'), t('Pago')] %}
+    <li data-charge-step="{{ loop.index0 }}"{% if loop.first %} aria-current="step"{% endif %}><span aria-hidden="true">{{ loop.index }}</span>{{ label }}</li>
+    {% endfor %}
   </ol>
 </header>
-<div class="charge-layout d-grid gap-2xl ai-start">
-  <section class="seller-card p-xl reference-border border-solid border-subtle bg-base min-w-0" aria-labelledby="charge-products-title">
-    <header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-lg"><div><p class="business-mono m-0 fs-sm">{{ t('PRODUCTOS DISPONIBLES') }}</p><h3 id="charge-products-title" class="m-0 fs-3xl fw-400 tracking-tight">{{ t('Agregar al carrito') }}</h3></div><label class="d-flex ai-center gap-md p-lg bg-white rounded-xl reference-border border-solid border-subtle min-w-0">{{ icon('search') }}<span class="sr-only">{{ t('Buscar producto') }}</span><input id="charge-search" type="search" placeholder="{{ t('Buscar producto') }}" class="w-p100 min-w-0 border-0 bg-transparent text-main fs-lg fw-600 {{ focus }}"></label></header>
-    <div id="charge-products" class="d-grid gap-lg">
+
+<p id="charge-status" role="status" aria-live="polite" class="charge-status"></p>
+
+<section id="charge-selection" data-order-view class="seller-card charge-stage charge-selection" aria-labelledby="charge-products-title">
+  <header class="charge-selection-toolbar">
+    <div class="charge-selection-heading">
+      <h2 id="charge-products-title" tabindex="-1">{{ t('Agregar al carrito') }}</h2>
+      <div class="charge-selection-action">
+        <span id="charge-count" class="workspace-badge" hidden>{{ t('0 artículos') }}</span>
+        <button id="charge-continue" type="button" class="workspace-primary disabled-opacity-50 {{ focus }}" disabled>{{ t('Revisar pedido') }}{{ icon('arrow') }}</button>
+      </div>
+    </div>
+    <label class="charge-search-field">
+      {{ icon('search') }}<span class="sr-only">{{ t('Buscar producto o categoría') }}</span>
+      <input id="charge-search" type="search" placeholder="{{ t('Buscar producto o categoría') }}" aria-controls="charge-products" class="w-p100 min-w-0 border-0 bg-transparent text-main {{ focus }}">
+    </label>
+  </header>
+  <div id="charge-products">
     <template id="charge-product-template">
-    {% for product in [product_template] %}
-      <article data-charge-product="{{ loop.index0 }}" class="charge-product position-relative bg-white border-2 border-solid border-subtle p-lg d-flex fd-col gap-xl">
-        <span data-charge-badge hidden class="position-absolute inset-t-0 inset-e-0 rounded-full border-2 border-solid border-subtle bg-warning px-sm py-xs business-mono fw-600"></span>
-        <button data-add-product="{{ loop.index0 }}" type="button" aria-label="{{ t('Agregar {product}', product=product.name) }}" class="d-flex ai-start gap-md p-0 border-0 bg-transparent text-start text-main cursor-pointer {{ focus }}"><span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fs-xl fw-800" aria-hidden="true">{{ product.name[0] }}</span><span><span class="d-block fs-lg fw-600 lh-1-25">{{ product.name }}</span><span data-charge-available class="d-block mt-sm fs-sm text-muted">{{ t('{quantity} disponibles', quantity=product.stock) }}</span></span></button>
-        <div class="d-flex ai-center jc-between gap-sm mt-auto"><span class="business-mono fw-600">{{ money(product.price) }}</span><div data-card-quantity hidden class="d-flex ai-center gap-sm"><button type="button" data-charge-delta="-1" data-index="{{ loop.index0 }}" aria-label="{{ t('Quitar {product}', product=product.name) }}" class="{{ control }}">{{ icon('minus') }}</button><span data-card-count class="business-mono fw-600"></span><button type="button" data-charge-delta="1" data-index="{{ loop.index0 }}" aria-label="{{ t('Añadir {product}', product=product.name) }}" class="{{ control }}">{{ icon('plus') }}</button></div></div>
+      <article data-charge-product class="charge-product">
+        <div class="charge-product-info">
+          <span class="product-letter d-flex ai-center jc-center fsh-0 rounded-xl border-2 border-solid border-subtle fw-800" aria-hidden="true"></span>
+          <div><h3 data-charge-name></h3><p data-charge-available></p></div>
+        </div>
+        <div class="charge-product-footer">
+          <strong data-charge-price></strong>
+          <button data-add-product type="button" class="charge-add workspace-secondary {{ focus }}">{{ icon('plus') }}{{ t('Agregar') }}</button>
+          <div data-card-quantity hidden class="d-flex ai-center gap-sm">
+            <button type="button" data-charge-delta="-1" class="{{ control }}">{{ icon('minus') }}</button>
+            <span data-card-count class="fw-600"></span>
+            <button type="button" data-charge-delta="1" class="{{ control }}">{{ icon('plus') }}</button>
+          </div>
+        </div>
       </article>
-    {% endfor %}
     </template>
-    </div><p id="charge-search-empty" hidden class="text-muted">{{ t('No hay productos que coincidan con tu búsqueda.') }}</p>
-  </section>
-  <section id="charge-order" class="seller-card p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="charge-order-title">
-    <header id="charge-order-heading" class="d-flex ai-center jc-between gap-md pb-xl border-b-2 border-b-dashed border-subtle"><div><p class="business-mono m-0 fs-sm">{{ t('ORDEN ACTUAL') }}</p><h3 id="charge-order-title" class="m-0 mt-sm fs-3xl fw-600"><span id="charge-count">{{ t('0 artículos') }}</span></h3></div><button id="charge-clear" type="button" class="border-0 bg-transparent text-main fs-lg fw-600 decoration-underline cursor-pointer {{ focus }}">{{ t('Vaciar') }}</button></header>
-    <div id="charge-cart" data-order-view><p id="charge-empty" class="text-muted my-xl">{{ t('Agrega productos para comenzar.') }}</p><ul id="charge-lines" class="list-none p-0 m-0"></ul><div class="d-flex ai-center jc-between gap-md pt-lg mt-xl border-t-2 border-t-solid border-subtle"><strong class="fs-xl">Total</strong><strong data-charge-total class="fs-4xl tracking-tight">$0.00</strong></div><button id="charge-continue" type="button" class="store-action tone-lime text-main mt-lg {{ action }}">{{ t('Continuar al pago') }} {{ icon('arrow') }}</button></div>
-    <div id="charge-gateway" data-order-view hidden class="pt-xl">
-      <p class="business-mono m-0 fs-xs">{{ t('PASARELA IROS PAY') }}</p><h4 id="gateway-title" tabindex="-1" class="m-0 mt-sm mb-lg fs-3xl fw-400 tracking-tight">{{ t('Cobrar con PayPal') }}</h4>
-      <p>{{ t('El cliente ingresa el código para revisar la orden y pagar.') }}</p><p id="charge-paypal-status" role="status" aria-live="polite" class="fs-sm text-muted">{{ t('Inicia sesión para verificar la configuración de PayPal.') }}</p><a id="paypal-settings-link" href="{{ url_for('business_extra', page='settings') }}#paypal-payments" class="d-inline-block text-main fw-600 {{ focus }}">{{ t('Ver PayPal en Ajustes') }} {{ icon('arrow') }}</a>
-      <div class="d-flex ai-center jc-between gap-md pt-lg mt-xl border-t-2 border-t-solid border-subtle"><strong>{{ t('Total a cobrar') }}</strong><strong data-charge-total class="fs-4xl tracking-tight"></strong></div>
-      <button id="charge-generate" type="button" disabled class="bg-black text-inverse mt-xl disabled-opacity-50 {{ action }}">{{ t('Generar código') }}</button><button id="charge-back" type="button" class="d-block mx-auto mt-lg border-0 bg-transparent text-main fs-lg fw-600 decoration-underline cursor-pointer {{ focus }}">{{ t('Volver al carrito') }}</button>
-    </div>
-    <div id="charge-share" data-order-view hidden class="pt-xl text-center">
-      <h4 id="charge-code-title" tabindex="-1" class="m-0 fs-lg fw-600" aria-describedby="charge-code charge-code-note">{{ t('Código de cinco dígitos') }}</h4>
-      <p id="charge-code" class="business-mono m-0 mt-sm fs-5xl fw-800"></p>
-      <p id="charge-code-note" class="mt-sm mb-xl text-muted fs-sm" role="status"></p>
-      <p data-charge-total class="m-0 mt-lg fs-4xl fw-800 tracking-tight"></p>
-      <p class="d-flex ai-center jc-center gap-sm fw-600 fs-lg my-xl"><span id="charge-pulse" class="d-inline-block w-0-5 h-0-5 rounded-full border-2 border-solid border-subtle tone-lime" aria-hidden="true"></span>{{ t('Esperando el pago del cliente...') }}</p>
-      <button id="charge-cancel" type="button" class="mt-lg border-0 bg-transparent text-main decoration-underline cursor-pointer {{ focus }}">{{ t('Cancelar orden y volver al carrito') }}</button>
-    </div>
-    <div id="charge-success" data-order-view hidden class="text-center">
-      <h3 id="charge-success-title" tabindex="-1" class="m-0 fs-3xl fw-800 text-main">{{ t('Pago recibido') }}</h3>
-      <p id="charge-success-total" class="m-0 mt-lg fs-5xl fw-800 tracking-tight"></p>
-      <p class="mt-md text-muted">{{ t('La venta de prueba ya aparece en el historial.') }}</p>
-      <button id="charge-new-sale" type="button" class="mt-xl tone-lime text-main {{ action }}">{{ t('Iniciar otro cobro') }}</button>
-      <a href="{{ url_for('business_extra', page='history') }}" class="d-inline-block mt-lg text-main fw-600 {{ focus }}">{{ t('Ver ventas') }}</a>
-    </div>
-    <p id="charge-note" class="m-0 mt-xl fs-sm text-muted">{{ t('Total mínimo de prueba: $10 MXN. Las ventas de prueba se registran y el inventario se ajusta manualmente.') }}</p>
-    <p id="charge-status" role="status" aria-live="polite" class="m-0 mt-lg fs-sm text-muted"></p>
-  </section>
-</div>
-<template id="charge-line-template"><li class="py-lg border-b-1 border-b-dashed border-gray-400 d-flex fwx-wrap ai-center jc-between gap-md"><div><strong data-line-name class="d-block"></strong><span data-line-price class="fs-sm text-muted"></span></div><div class="d-flex ai-center gap-md"><button type="button" data-line-minus class="{{ control }}">{{ icon('minus') }}</button><span data-line-count class="business-mono fw-600"></span><button type="button" data-line-plus class="{{ control }}">{{ icon('plus') }}</button></div><strong data-line-total class="business-mono fs-sm"></strong></li></template>
+  </div>
+  <p id="charge-search-empty" role="status" class="charge-empty">{{ t('Cargando tu catálogo…') }}</p>
+</section>
+
+<section id="charge-cart" data-order-view class="seller-card charge-stage charge-review" aria-labelledby="charge-review-title" hidden>
+  <header class="charge-review-heading">
+    <h2 id="charge-review-title" tabindex="-1">{{ t('Revisar pedido') }}</h2>
+    <button id="charge-clear" type="button" class="workspace-link border-0 p-0 bg-transparent cursor-pointer {{ focus }}">{{ t('Vaciar carrito') }}</button>
+  </header>
+  <ul id="charge-lines" class="list-none p-0 m-0"></ul>
+  <div class="charge-total">
+    <strong>{{ t('Total a cobrar') }}</strong><strong data-charge-total></strong>
+  </div>
+  <div class="charge-payment-note">
+    <p id="charge-paypal-status" role="status" aria-live="polite">{{ t('Inicia sesión para verificar la configuración de PayPal.') }}</p>
+    <a id="paypal-settings-link" href="{{ url_for('business_extra', page='settings') }}#paypal-payments" class="workspace-link {{ focus }}">{{ t('Ver PayPal en Ajustes') }} {{ icon('arrow') }}</a>
+    <p>{{ t('Total mínimo de prueba: $10 MXN. Las ventas de prueba se registran y el inventario se ajusta manualmente.') }}</p>
+  </div>
+  <footer class="charge-actions">
+    <button id="charge-back" type="button" class="workspace-secondary {{ focus }}">{{ t('Editar productos') }}</button>
+    <button id="charge-generate" type="button" class="workspace-primary disabled-opacity-50 {{ focus }}" disabled>{{ t('Generar código de pago') }}</button>
+  </footer>
+</section>
+
+<section id="charge-share" data-order-view class="seller-card charge-stage charge-result-card" aria-labelledby="charge-code-title" hidden>
+  <h2 id="charge-code-title" tabindex="-1" aria-describedby="charge-code charge-code-note">{{ t('Esperando el pago del cliente') }}</h2>
+  <p class="charge-code-label">{{ t('Código de cinco dígitos') }}</p>
+  <p id="charge-code" class="charge-code"></p>
+  <p id="charge-code-note" class="charge-result-note" role="status"></p>
+  <p data-charge-total class="charge-waiting-total"></p>
+  <p class="charge-waiting-status"><span id="charge-pulse" aria-hidden="true"></span>{{ t('Verificando el estado del pago…') }}</p>
+  <button id="charge-cancel" type="button" class="workspace-secondary disabled-opacity-50 {{ focus }}">{{ t('Cancelar orden y volver al carrito') }}</button>
+</section>
+
+<section id="charge-success" data-order-view class="seller-card charge-stage charge-result-card" aria-labelledby="charge-success-title" hidden>
+  <h2 id="charge-success-title" tabindex="-1">{{ t('Pago recibido') }}</h2>
+  <p id="charge-success-total" class="charge-waiting-total"></p>
+  <p class="charge-result-note">{{ t('La venta de prueba ya aparece en el historial.') }}</p>
+  <div class="charge-actions">
+    <a href="{{ url_for('business_history') }}" class="workspace-secondary {{ focus }}">{{ t('Ver ventas') }}</a>
+    <button id="charge-new-sale" type="button" class="workspace-primary {{ focus }}">{{ t('Iniciar otro cobro') }}</button>
+  </div>
+</section>
+
+<template id="charge-line-template">
+  <li class="charge-line">
+    <div><strong data-line-name></strong><small data-line-detail></small></div>
+    <strong data-line-total></strong>
+  </li>
+</template>

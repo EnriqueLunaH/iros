@@ -55,14 +55,16 @@ export function initBusinessPayments({ showFeedback }) {
   const notified = new Set();
   const confirmPayment = id => {
     if (notified.has(id)) return;
-    notified.add(id); showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
+    notified.add(id);
+    showFeedback(t('¡Pago confirmado! La venta quedó registrada en tu historial.'));
+    document.dispatchEvent(new CustomEvent('iros:sale-confirmed'));
   };
   window.irosPayments = { request: paymentRequest, showFeedback, confirmPayment };
   const status = document.querySelector('#paypal-account-status');
   const chargeStatus = document.querySelector('#charge-paypal-status');
   const shell = document.querySelector('#business-shell');
   const settingsLink = document.querySelector('#paypal-settings-link');
-  const salesHistory = document.querySelector('#sales-history');
+  const publishSales = detail => document.dispatchEvent(new CustomEvent('iros:sales-history', { detail }));
   const accountIdentity = document.querySelector('#paypal-merchant');
   const accountId = document.querySelector('#paypal-merchant-id');
   const connect = document.querySelector('#paypal-seller-link');
@@ -81,7 +83,7 @@ export function initBusinessPayments({ showFeedback }) {
     connect.textContent = sellerReturn ? t('Verificar vínculo de PayPal') : t('Vincular PayPal Business');
     document.dispatchEvent(new CustomEvent('iros:payment-account', { detail: { ready: Boolean(merchantId) } }));
   }
-  let account = null, timer, seen = null, refreshing, accountVersion = 0;
+  let account, timer, seen = null, refreshing, accountVersion = 0;
   async function refresh() {
     const version = accountVersion;
     if (refreshing === version || !account) return;
@@ -102,11 +104,11 @@ export function initBusinessPayments({ showFeedback }) {
       if (version !== accountVersion) return;
       if (seen) for (const order of orders) if (!seen.has(order.id)) confirmPayment(order.id);
       seen = new Set(orders.map(order => order.id));
-      if (salesHistory) renderPaymentHistory(salesHistory, orders);
+      publishSales({ orders });
     } catch (error) {
       if (version !== accountVersion) return;
       if (checkAccount && !accountVerified) renderAccount(null, error.message);
-      if (salesHistory) salesHistory.textContent = error.message;
+      publishSales({ message: error.message });
     }
     finally { if (refreshing === version) refreshing = undefined; }
   }
@@ -143,7 +145,7 @@ export function initBusinessPayments({ showFeedback }) {
     accountVersion++;
     linkBusy = false; linkFeedback = '';
     seen = null; notified.clear();
-    if (salesHistory) salesHistory.replaceChildren();
+    publishSales({ message: account ? t('Cargando ventas…') : t('Inicia sesión para consultar tus ventas.') });
     renderAccount(null, account ? t('Cargando…') : t('Inicia sesión para verificar la configuración de PayPal.'));
     if (!account) return;
     if (sellerReturn) void connectSeller();

@@ -1,71 +1,119 @@
-<header class="d-flex fwx-wrap ai-center jc-between gap-lg mb-xl">
+<header class="workspace-page-heading">
   <div>
-    <h2 class="m-0 fs-4xl fw-800 tracking-tighter lh-1-25">{{ t('Resumen del negocio') }}</h2>
-    <p class="m-0 mt-sm text-muted">{{ t('Pagos de prueba confirmados · MXN · Hora de Ciudad de México') }}</p>
+    <h1 tabindex="-1">{{ t('Resumen del negocio') }}</h1>
+    <p>{{ t('Pagos de prueba confirmados · MXN · Hora de Ciudad de México') }}</p>
   </div>
-  <a href="{{ url_for('business_extra', page='charge') }}" class="store-action d-inline-flex ai-center gap-sm px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 decoration-none {{ focus }}">{{ icon('keypad') }}{{ t('Cobrar') }}</a>
+  <a href="{{ url_for('business_extra', page='charge') }}" class="workspace-primary {{ focus }}">{{ icon('plus') }}{{ t('Nuevo cobro') }}</a>
 </header>
 
-<section aria-labelledby="overview-period-title">
-  <header class="d-flex fwx-wrap ai-center jc-between gap-md mb-lg">
-    <h2 id="overview-period-title" class="sr-only">{{ t('Periodo de ventas') }}</h2>
-    <div class="d-flex fwx-wrap gap-xs rounded-lg border-2 border-solid border-subtle bg-base p-xs" role="group" aria-labelledby="overview-period-title">
-      {% for key, label in [('today', t('Hoy')), ('week', t('Últimos 7 días')), ('month', t('Últimos 30 días'))] %}
-      <button type="button" data-overview-period="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" class="overview-period-button px-md py-xs rounded-lg border-2 border-solid text-main fw-600 cursor-pointer {{ 'tone-lime border-subtle' if loop.first else 'bg-transparent border-transparent' }} {{ focus }}">{{ label }}</button>
-      {% endfor %}
+<div class="business-dashboard">
+  <section class="seller-card overview-sales" aria-labelledby="chart-title">
+    <header class="dashboard-card-heading">
+      <h2 id="chart-title">{{ icon('card') }}{{ t('Ventas confirmadas') }}</h2>
+      <div class="overview-periods" role="group" aria-label="{{ t('Periodo de ventas') }}">
+        {% for key, label, short in [('today', t('Hoy'), t('Hoy')), ('week', t('Últimos 7 días'), t('7 días')), ('month', t('Últimos 30 días'), t('30 días'))] %}
+        <button type="button" data-overview-period="{{ key }}" aria-label="{{ label }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" class="overview-period-button {{ focus }}">{{ short }}</button>
+        {% endfor %}
+      </div>
+    </header>
+    <div class="overview-sales-body">
+      <div class="overview-revenue">
+        <p id="overview-sales-total" class="overview-sales-value">—</p>
+        <p id="overview-sales-comparison" class="overview-comparison" hidden></p>
+        <p id="overview-date-range" class="overview-range"></p>
+      </div>
+      <div class="overview-plot">
+        <p id="overview-chart-unit" class="overview-chart-unit">{{ t('Ingresos por hora · MXN') }}</p>
+        <div id="overview-chart" class="overview-chart" hidden aria-hidden="true"></div>
+        <div id="overview-chart-status" class="overview-chart-status" role="status">{{ t('Cargando ventas…') }}</div>
+        <button id="overview-sales-retry" type="button" hidden class="workspace-secondary {{ focus }}">{{ t('Volver a intentar') }}</button>
+      </div>
     </div>
-    <p id="overview-date-range" class="business-mono m-0 fs-sm text-muted"></p>
-  </header>
-  <dl class="overview-kpis d-grid gap-lg m-0 mb-2xl">
-    {% for label, id, tone in [('Ventas confirmadas', 'overview-sales-total', 'tone-lime'), ('Órdenes pagadas', 'overview-sales-orders', 'bg-base'), ('Ticket promedio', 'overview-sales-average', 'tone-blue'), ('Ganancia bruta', 'overview-sales-profit', 'bg-base')] %}
-    <div class="overview-kpi px-lg py-md rounded-xl reference-border border-solid border-subtle {{ tone }}">
-      <dt class="m-0 fs-base fw-600">{{ t(label) }}</dt>
-      <dd id="{{ id }}" class="overview-kpi-value m-0 mt-sm lh-1-25 fw-800 tracking-tight fv-tabular-nums">{{ t('Sin datos de costos') if loop.last else '—' }}</dd>
-      {% if loop.first %}<dd id="overview-sales-comparison" class="m-0 mt-xs fs-sm" hidden></dd>{% endif %}
-      {% if loop.last %}<dd class="m-0 mt-xs fs-sm text-muted">{{ t('El catálogo todavía no registra costos de compra.') }}</dd>{% endif %}
+    <footer class="overview-sales-footer">
+      <p id="overview-sales-peak" hidden></p>
+      <details id="overview-chart-details" hidden>
+        <summary class="{{ focus }}">{{ t('Ver datos de la gráfica') }}</summary>
+        <div class="overview-chart-table-wrap" tabindex="0" role="region" aria-label="{{ t('Datos de ventas por periodo') }}">
+          <table class="overview-chart-table business-table">
+            <thead><tr><th scope="col">{{ t('Periodo') }}</th><th scope="col">{{ t('Ventas en MXN') }}</th><th scope="col">{{ t('Órdenes') }}</th></tr></thead>
+            <tbody id="overview-chart-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </footer>
+  </section>
+
+  <dl class="overview-kpis">
+    {% for label, id, description, symbol, tone, link in [
+      ('Órdenes pagadas', 'overview-sales-orders', 'En el periodo', 'receipt', 'accent', url_for('business_history')),
+      ('Ticket promedio', 'overview-sales-average', 'Por orden pagada', 'card', 'blue', ''),
+      ('Productos activos', 'overview-product-count', 'En el catálogo', 'box', 'green', url_for('business_store')),
+      ('Unidades en stock', 'overview-stock-total', 'En todo el catálogo', 'bag', 'amber', '')
+    ] %}
+    <div class="seller-card overview-kpi" data-kpi-tone="{{ tone }}">
+      <dt><span class="overview-kpi-icon">{{ icon(symbol) }}</span><span>{{ t(label) }}</span></dt>
+      <dd id="{{ id }}" class="overview-kpi-value">—</dd>
+      <dd class="overview-kpi-note">{{ t(description) }}</dd>
+      {% if link %}<a href="{{ link }}" class="overview-kpi-link {{ focus }}" aria-label="{{ t('Ver ventas') if loop.first else t('Ver catálogo') }}">{{ icon('north-east') }}</a>{% endif %}
     </div>
     {% endfor %}
   </dl>
-</section>
 
-<div class="overview-panels d-grid gap-xl mb-2xl">
-  <section class="seller-card min-w-0 p-lg sm-p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="chart-title">
-    <header class="d-flex fwx-wrap ai-center jc-between gap-md mb-md">
-      <div><h2 data-workspace-heading id="chart-title" class="m-0 fs-3xl fw-600 tracking-tight lh-1-25">{{ t('Ventas de la jornada') }}</h2>
-      <p id="overview-chart-unit" class="m-0 mt-xs fs-sm text-muted">{{ t('Ingresos por hora · MXN') }}</p></div>
-      <a href="{{ url_for('business_history') }}" class="d-inline-flex ai-center gap-xs text-main fw-600 underline-offset-4 {{ focus }}">{{ t('Ver historial') }} {{ icon('arrow') }}</a>
+  <section class="seller-card overview-recent business-data-card" aria-labelledby="recent-sales-title">
+    <header class="dashboard-card-heading">
+      <h2 id="recent-sales-title">{{ icon('receipt') }}{{ t('Ventas recientes') }}</h2>
+      <a href="{{ url_for('business_history') }}" class="workspace-link {{ focus }}">{{ t('Ver historial') }} {{ icon('arrow') }}</a>
     </header>
-    <div id="overview-chart" class="overview-chart" hidden aria-hidden="true"></div>
-    <div id="overview-chart-status" class="overview-chart-status d-grid ai-center rounded-lg bg-surface p-xl text-muted" role="status">{{ t('Cargando ventas…') }}</div>
-    <button id="overview-sales-retry" type="button" hidden class="mt-md px-md py-xs rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer {{ focus }}">{{ t('Volver a intentar') }}</button>
-    <p id="overview-sales-peak" class="m-0 mt-md fs-sm fw-600" hidden></p>
-    <details id="overview-chart-details" class="mt-lg pt-md border-t-2 border-t-solid border-subtle" hidden>
-      <summary class="text-main fw-600 cursor-pointer {{ focus }}">{{ t('Ver datos de la gráfica') }}</summary>
-      <table class="overview-chart-table w-p100 mt-sm">
-        <thead><tr><th scope="col">{{ t('Periodo') }}</th><th scope="col">{{ t('Ventas en MXN') }}</th><th scope="col">{{ t('Órdenes') }}</th></tr></thead>
-        <tbody id="overview-chart-rows"></tbody>
-      </table>
-    </details>
+    <div id="overview-recent-sales" data-business-sales>{{ t('Cargando ventas…') }}</div>
   </section>
 
-  <section id="overview-attention" hidden class="seller-card min-w-0 p-lg sm-p-xl reference-border border-solid border-subtle bg-base" aria-labelledby="overview-attention-title">
-    <header class="d-flex ai-center jc-between gap-md mb-xs">
-      <h2 data-workspace-heading id="overview-attention-title" class="m-0 fs-2xl fw-600 tracking-tight lh-1-25">{{ t('Necesitan atención') }}</h2>
-      <span id="metric-low" class="px-sm rounded-full border-2 border-solid border-subtle tone-coral text-main business-mono fw-600"></span>
+  <div class="overview-side">
+  <section class="seller-card overview-assistant" aria-labelledby="overview-roni-title">
+    <header class="dashboard-card-heading">
+      <h2 id="overview-roni-title"><span class="overview-assistant-icon">{{ icon('spark') }}</span>Roni</h2>
     </header>
-    <p class="m-0 mb-md fs-sm text-muted">{{ t('Productos con 5 unidades o menos.') }}</p>
+    <p>{{ t('Consulta tus ventas y gestiona tu inventario con tu asistente de IA.') }}</p>
+    <button data-open-roni type="button" aria-controls="roni-sidebar" aria-expanded="false" class="workspace-secondary {{ focus }}">{{ t('Abrir Roni') }}{{ icon('arrow') }}</button>
+  </section>
+
+  <section id="overview-attention" class="seller-card overview-inventory" aria-labelledby="overview-inventory-title" hidden>
+    <header class="dashboard-card-heading">
+      <h2 id="overview-inventory-title">{{ icon('box') }}{{ t('Inventario') }}</h2>
+      <a href="{{ url_for('business_store') }}" class="workspace-link {{ focus }}">{{ t('Ver catálogo') }}{{ icon('arrow') }}</a>
+    </header>
+    <p id="overview-stock-status" class="overview-inventory-status" role="status" hidden></p>
+    <p class="overview-attention-label"><strong>{{ t('Productos con menos de 5 unidades') }}</strong><span id="metric-low" class="workspace-badge" data-tone="warning"></span></p>
     <ul id="overview-stock-alerts" class="overview-stock-list list-none m-0 p-0"></ul>
-    <details id="overview-stock-more" class="mt-md" hidden>
-      <summary class="text-main fw-600 cursor-pointer {{ focus }}">{{ t('Ver más productos') }}</summary>
+    <details id="overview-stock-more" hidden>
+      <summary class="{{ focus }}">{{ t('Ver más productos') }}</summary>
       <ul id="overview-stock-extra" class="overview-stock-list list-none m-0 p-0"></ul>
     </details>
     <template id="overview-stock-template">
-      <li class="overview-stock-row border-t-1 border-t-solid border-subtle">
-        <a href="{{ url_for('business_store') }}" class="d-flex ai-center jc-between gap-md py-md rounded-lg text-main decoration-none hover-bg-surface {{ focus }}">
-          <span class="min-w-0"><strong data-alert-name class="d-block fw-600 decoration-underline underline-offset-4"></strong><span data-alert-sku class="d-block fs-xs text-muted business-mono"></span></span>
-          <span data-alert-stock class="overview-stock-badge px-sm py-xs rounded-lg fs-xs fw-600 text-main"></span>
+      <li class="overview-stock-row">
+        <a href="{{ url_for('business_store') }}" class="{{ focus }}">
+          <span class="overview-stock-icon">{{ icon('box') }}</span>
+          <span class="overview-stock-item"><strong data-alert-name></strong><small data-alert-sku></small></span>
+          <span data-alert-stock class="workspace-badge overview-stock-badge"></span>
         </a>
       </li>
     </template>
   </section>
+  </div>
 </div>
+
+<template id="business-sales-template">
+  <div class="business-table-scroll" tabindex="0" role="region" aria-label="{{ t('Pagos confirmados') }}">
+    <table class="business-table">
+      <thead><tr><th scope="col">{{ t('Orden') }}</th><th scope="col">{{ t('Fecha') }}</th><th scope="col">{{ t('Estado') }}</th><th scope="col">{{ t('Importe') }}</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</template>
+<template id="business-sale-row-template">
+  <tr>
+    <th scope="row"><span data-sale-name></span><small data-sale-detail></small></th>
+    <td><time data-sale-date></time></td>
+    <td><span class="workspace-badge" data-tone="success">{{ t('Confirmado') }}</span></td>
+    <td data-sale-total></td>
+  </tr>
+</template>
