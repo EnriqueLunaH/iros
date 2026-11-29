@@ -15,6 +15,7 @@ import { getFirebaseApp } from './firebase-app.js';
 import { syncBusinessSession } from './business-session.mjs';
 import { createVoiceContext } from './voice-context.mjs';
 import { initLocalVoice } from './roni-local-voice.mjs';
+import { initRoniChat } from './roni-chat.mjs';
 import { businessIntent, changeBusinessTheme, runBusinessIntent } from './business-assistant.mjs';
 
 const toggle = document.querySelector('#roni-voice-toggle');
@@ -29,20 +30,31 @@ const showFeedback = createRoniToast(document.querySelector('#roni-toast'), feed
 initBusinessPayments({ showFeedback });
 const form = document.querySelector('#roni-command-form');
 const command = document.querySelector('#roni-command');
-const processingMode = document.querySelector('#roni-processing-mode');
 let connectionTimer;
 let readyTimer;
+let liveTextTimer;
+let liveTextSession;
+let liveTurnBusy = false;
+let writtenGeneration = 0;
 let activeSince = 0;
 let signedIn = false;
 let voiceAccount = null;
 let micRequested = false;
 let restoringLiveContext = false;
-const context = createVoiceContext();
+const context = createVoiceContext({ onChange: () => chat.render() });
 const recoverable = new Set(['voice/connection-failed', 'voice/upstream-closed', 'voice/session-expired', 'voice/quota-exceeded']);
 
 function businessAction(text, previousText) {
   const action = businessIntent(text, previousText);
   return action ? runBusinessIntent(action) : null;
+}
+
+function finishLiveText(message) {
+  if (!liveTextSession) return;
+  liveTextSession = undefined;
+  clearTimeout(liveTextTimer);
+  if (message) context.record('assistant', message, 'IROS');
+  chat.setPending();
 }
 
 function catalogResult(result, originalSession, proposalId) {
@@ -51,7 +63,8 @@ function catalogResult(result, originalSession, proposalId) {
     const text = result.product ? `${result.message} ${JSON.stringify(result.product)}` : result.message;
     context.record('catalog', text);
   }
-  if (voice.state === 'active' && (voice.session === originalSession || final)) {
+  if (!liveTextSession && voice.state === 'active' && (voice.session === originalSession || final)) {
+    liveTurnBusy = true;
     void voice.send('RESULTADO_CATALOGO ' + JSON.stringify({ proposalId, ...result }) +
       t(' Explica este estado brevemente en español. No ejecutes ni prepares otra propuesta a partir de este mensaje.'));
   }
@@ -103,7 +116,14 @@ const voice = new VoiceSession({
         if (content.turnComplete || (typeof content.inputTranscription?.text === 'string' && content.inputTranscription.text.trim())) {
           restoringLiveContext = false;
         }
-        context.live(content);
+        const written = liveTextSession === session;
+        if (content.inputTranscription?.text || content.outputTranscription?.text || content.modelTurn) liveTurnBusy = true;
+        const replied = context.live(content);
+        if (content.turnComplete) {
+          liveTurnBusy = false;
+          if (written) finishLiveText(replied ? '' : t('Gemini Live no devolvió una respuesta de texto.'));
+        }
+        if (written) return { suppressAudio: true };
       },
       onProposal(proposal, session, id) {
         if (voice.state !== 'active' || voice.session !== session || getAuth(app).currentUser?.uid !== user.uid) return;
@@ -145,9 +165,16 @@ const voice = new VoiceSession({
       const version = voice.version;
       connectionTimer = setTimeout(() => void voice.fail({ code: 'voice/connection-failed', userMessage: t('La conexión tardó demasiado. Comprueba App Check y vuelve a intentarlo.') }, version), 30000);
     }
-    if (state === 'stopping') context.discardPartial();
+    if (state === 'stopping') {
+      liveTurnBusy = false;
+      context.discardPartial();
+      finishLiveText(t('La respuesta de Gemini Live se interrumpió. Puedes continuar desde el chat.'));
+    }
     if (state === 'active') showFeedback(t('Roni está conectada. Pregunta por tu catálogo o tus ventas, o pide cambiar el tema.'));
-    if (state === 'active') activeSince = Date.now();
+    if (state === 'active') {
+      activeSince = Date.now();
+      liveTurnBusy = true;
+    }
     if (state === 'error') {
       if (signedIn && (recoverable.has(error?.code) || navigator.onLine === false)) {
         localVoice.open({ autoListen: micRequested, notice: t('Gemini Live se desconectó. Conservé los turnos completos y la propuesta abierta. Si estabas hablando durante el corte, repite solo esa frase.') });
@@ -158,8 +185,10 @@ const voice = new VoiceSession({
 
 const catalog = initCatalog({ showFeedback });
 const nano = initNano({ showFeedback, catalog });
+const chat = initRoniChat(context, nano.setComposerBusy);
 const localVoice = initLocalVoice({ nano, catalog, context, account: () => voiceAccount, onCatalogResult: catalogResult, businessAction,
-  onBusy: nano.setLocalBusy,
+  setPending: chat.setPending,
+  canSubmit: () => !chat.busy && !nano.busy,
   reconnect() { localVoice.close(); void voice.connect(); },
   onState(active) {
     const status = document.querySelector('#roni-sidebar-status');
@@ -168,7 +197,6 @@ const localVoice = initLocalVoice({ nano, catalog, context, account: () => voice
     const action = active ? t('Toca para salir del modo local') : t('Toca para conectar');
     document.querySelector('#roni-voice-action').textContent = action;
     document.querySelector('#roni-mic-status').textContent = active ? t('Respuestas en texto') : t('El micrófono está apagado.');
-    processingMode.hidden = active;
     toggle.setAttribute('aria-label', `Roni: ${action}`);
     toggle.setAttribute('aria-pressed', String(active));
     if (active) document.dispatchEvent(new CustomEvent('iros:roni-local'));
@@ -195,7 +223,10 @@ document.addEventListener('iros:auth', event => {
   if (voiceAccount !== event.detail.uid) {
     micRequested = false;
     command.value = '';
+    writtenGeneration++;
+    finishLiveText();
     localVoice.close();
+    chat.setPending();
     context.clear();
     if (voice.state !== 'idle') void voice.stop();
   }
@@ -224,20 +255,40 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const text = command.value.trim();
-  if (!text || !signedIn || nano.busy || localVoice.busy) return;
+  if (!text || !signedIn || chat.busy || nano.busy || localVoice.busy) return;
   if (localVoice.active) {
     command.value = '';
     await localVoice.submit(text);
     return;
   }
-  const account = voiceAccount;
-  const action = businessAction(text);
-  if (action) {
-    const answer = await action;
-    if (account === voiceAccount) showFeedback(answer);
+  if (voice.state === 'active' && nano.mode === 'auto' && !liveTurnBusy) {
+    command.value = '';
+    context.record('user', text);
+    liveTextSession = voice.session;
+    liveTurnBusy = true;
+    chat.setPending('Gemini Live');
+    const version = voice.version;
+    liveTextTimer = setTimeout(() => void voice.fail({ code: 'voice/connection-failed' }, version), 30000);
+    await voice.send(text);
     return;
   }
-  await nano.interpret(text);
+  const generation = writtenGeneration;
+  const previous = context.snapshot(catalog.pendingProposal);
+  const previousText = context.recent().findLast(message => message.role === 'user')?.text;
+  const action = businessAction(text, previousText);
+  command.value = '';
+  context.record('user', text);
+  const engine = action ? 'IROS' : nano.mode === 'local' || (nano.mode === 'auto' && navigator.onLine === false) ? 'Gemini Nano' :
+    nano.mode === 'cloud' ? t('Gemini en la nube') : 'Roni';
+  chat.setPending(engine);
+  try {
+    const answer = action ? { text: await action, source: 'IROS' } : await nano.interpret(text, previous, chat.setPending);
+    if (generation === writtenGeneration && answer) context.record('assistant', answer.text, answer.source);
+  } catch (error) {
+    if (generation === writtenGeneration) context.record('assistant', errorText(error), 'IROS');
+  } finally {
+    if (generation === writtenGeneration) chat.setPending();
+  }
 });
 
 // The SDK consumes receive() exclusively. Watch its public lifetime flags instead.

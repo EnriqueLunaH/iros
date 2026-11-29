@@ -121,7 +121,7 @@ The rule tests run exclusively against local Auth/Firestore emulators with a `de
 
 ## Product proposals with Gemini Nano and cloud fallback
 
-The writing controls in the Roni sidebar show the current **Text processing** mode and links directly to the Roni settings. Enter one product instruction and select **Send**. The preview shows the proposed action, extracted fields, missing required data, before and after values, and the inference source reported by Firebase. The signed-in user reviews and confirms the change before Firestore applies it. The Roni card in the same panel starts a Gemini Live voice conversation.
+Enter an instruction in the Roni sidebar and select **Send**. The chat shows the reply, its source and a waiting indicator while the request is running. In automatic mode, an active Gemini Live voice session accepts written instructions and displays their replies as text. Otherwise, hybrid inference uses the preferences under **Settings → Roni** and labels each reply using the source reported by Firebase. The signed-in user reviews and confirms product proposals before Firestore applies them.
 
 **Text processing** offers three modes. The selection is saved in the current browser.
 

@@ -1,4 +1,5 @@
 import { t, locale } from './i18n.mjs';
+import { InferenceSource } from '@firebase/ai';
 import { hybridInterpreter, deviceOptions } from './hybrid-inference.mjs';
 import { getFirebaseContext } from './firebase-client.js';
 
@@ -6,21 +7,21 @@ const fields = { name: t('Nombre'), newName: t('Nuevo nombre'), sku: 'SKU', cate
 const actions = { create: t('Crear producto'), read: t('Consultar producto'), update: t('Editar producto'), delete: t('Eliminar producto'), clarify: t('Necesito más información') };
 export const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
 const modeKey = 'iros.roni.text-mode';
-const modes = { auto: t('Automático'), local: t('Solo local'), cloud: t('Solo nube') };
+const modes = ['auto', 'local', 'cloud'];
+const modelLabel = source => source === InferenceSource.ON_DEVICE ? 'Gemini Nano' :
+  source === InferenceSource.IN_CLOUD ? t('Gemini en la nube') : 'Roni';
 
 export function initNano({ showFeedback, catalog }) {
   const prepare = document.querySelector('#nano-prepare');
   const mode = document.querySelector('#nano-mode');
-  const currentMode = document.querySelector('#roni-current-mode');
   const status = document.querySelector('#nano-status');
   const source = document.querySelector('#nano-source');
   const resultPanel = document.querySelector('#nano-result');
   const send = document.querySelector('#roni-command-send');
-  const form = document.querySelector('#roni-command-form');
   let selection = 'auto';
   let checking = true;
   let busy = false;
-  let localBusy = false;
+  let composerBusy = false;
   let interpreting = false;
   let modelTask;
   let account = null, generation = 0;
@@ -31,10 +32,8 @@ export function initNano({ showFeedback, catalog }) {
   const online = () => navigator.onLine !== false;
 
   function updateControls() {
-    send.disabled = busy || localBusy;
-    send.setAttribute('aria-busy', String(interpreting || localBusy));
-    send.setAttribute('aria-label', interpreting || localBusy ? t('Interpretando…') : t('Enviar'));
-    if (currentMode.textContent !== modes[selection]) currentMode.textContent = modes[selection];
+    send.disabled = busy || composerBusy;
+    send.setAttribute('aria-busy', String(interpreting || composerBusy));
     if (!mode) return;
     mode.value = selection;
     mode.disabled = busy;
@@ -44,7 +43,7 @@ export function initNano({ showFeedback, catalog }) {
   function restoreMode() {
     try {
       const saved = window.localStorage.getItem(modeKey);
-      selection = Object.hasOwn(modes, saved) ? saved : 'auto';
+      selection = modes.includes(saved) ? saved : 'auto';
     } catch { /* Keep the current mode when browser storage is inaccessible. */ }
     updateControls();
   }
@@ -122,9 +121,10 @@ export function initNano({ showFeedback, catalog }) {
   });
 
   return {
-    get busy() { return interpreting; },
-    setLocalBusy(value) {
-      localBusy = value;
+    get busy() { return busy; },
+    get mode() { return selection; },
+    setComposerBusy(value) {
+      composerBusy = value;
       updateControls();
     },
     async localReady() { return await globalThis.LanguageModel?.availability?.(deviceOptions) === 'available'; },
@@ -140,9 +140,9 @@ export function initNano({ showFeedback, catalog }) {
         return (await interpreter.interpret(text, 'local', context)).proposal;
       } finally { busy = interpreting = false; updateControls(); }
     },
-    async interpret(text) {
+    async interpret(text, context, onProcessing) {
       if (busy) return;
-      if (catalog.busy) { showFeedback(t('Hay un cambio pendiente de confirmar en Firestore. Espera antes de enviar otra instrucción.')); return; }
+      if (catalog.busy) return { text: t('Hay un cambio pendiente de confirmar en Firestore. Espera antes de enviar otra instrucción.'), source: 'IROS' };
       const selectedMode = selection;
       const current = generation;
       busy = interpreting = true;
@@ -153,7 +153,9 @@ export function initNano({ showFeedback, catalog }) {
       try {
         const interpreter = await getInterpreter();
         if (current !== generation) return;
-        const result = await interpreter.interpret(text, selectedMode);
+        const result = await interpreter.interpret(text, selectedMode, context, source => {
+          if (current === generation) onProcessing?.(modelLabel(source));
+        });
         if (current !== generation) return;
         source.textContent = result.label;
         const proposal = result.proposal;
@@ -172,17 +174,19 @@ export function initNano({ showFeedback, catalog }) {
           detail.textContent = key === 'price' ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'MXN' }).format(value) : String(value);
           row.append(term, detail); list.append(row);
         }
-        document.querySelector('#nano-proposal-note').textContent = proposal.action === 'clarify' ?
+        const note = document.querySelector('#nano-proposal-note');
+        note.textContent = proposal.action === 'clarify' ?
           proposal.message || t('Escribe una sola operación de producto con los datos que conozcas.') :
           proposal.missing.length ? t('Falta indicar: {0}. Envía una nueva instrucción completa.', proposal.missing.map(key => missingLabels[key]).join(', ')) :
           t('Propuesta preparada. El catálogo no se ha modificado.');
         if (proposal.action !== 'clarify' && !proposal.missing.length) catalog.review(proposal);
         resultPanel.hidden = false;
         document.dispatchEvent(new CustomEvent('iros:roni-proposal'));
-        if (form.contains(document.activeElement) || document.activeElement === document.body) resultPanel.focus();
+        return { text: proposal.action === 'read' && !proposal.missing.length ? catalog.readLocal(proposal) : note.textContent,
+          source: modelLabel(result.source) };
       } catch (error) {
         if (current !== generation) return;
-        showFeedback(failure(error));
+        return { text: failure(error), source: 'IROS' };
       } finally { busy = interpreting = false; updateControls(); }
     },
   };

@@ -63,8 +63,9 @@ export function connectVoiceRelay({ authToken, appCheckToken, onProposal, onThem
           socket.send(JSON.stringify({ themeResult: { id, applied } }));
         } else if (message.serverContent) {
           const content = message.serverContent;
-          onContent?.(content, session);
-          const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || []).map(part => ({
+          const suppressAudio = onContent?.(content, session)?.suppressAudio;
+          const modelTurn = content.modelTurn && { ...content.modelTurn, parts: (content.modelTurn.parts || [])
+            .filter(part => !suppressAudio || !part.inlineData).map(part => ({
             ...part, type: part.inlineData ? 'inlineData' : 'text',
           })) };
           session.enqueue({ ...content, ...(modelTurn && { modelTurn }), type: 'serverContent' });

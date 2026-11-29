@@ -18,18 +18,21 @@ export function hybridInterpreter(ai, textModel, { languageModel = () => globalT
   return {
     availability,
     prepare(progress) { return modelFor('local').initializeDeviceModel(progress); },
-    async interpret(text, selection, context) {
+    async interpret(text, selection, context, onProcessing) {
       const prompt = proposalPrompt(text, context);
       if (!Object.hasOwn(modes, selection)) throw Error(t('Selecciona un modo de procesamiento válido.'));
       const connected = online();
       if (!connected && selection === 'cloud') throw Error(t('Sin conexión: elige Solo local o Automático con Nano preparado.'));
       const effective = !connected && selection === 'auto' ? 'local' : selection;
+      const deviceState = effective === 'cloud' ? 'unavailable' : await availability();
       // Without a Chrome adapter, some SDK builds use the cloud request path.
       // Guard before generation: rejecting its source afterwards is too late.
-      if (effective === 'local' && await availability() === 'unavailable') throw Error(t('Nano no está disponible en este navegador. Solo local no enviará la instrucción a la nube.'));
-      if (!connected && await availability() !== 'available') throw Error(t('Nano no está preparado para usarlo sin conexión. Conéctate y pulsa Preparar Nano.'));
+      if (effective === 'local' && deviceState === 'unavailable') throw Error(t('Nano no está disponible en este navegador. Solo local no enviará la instrucción a la nube.'));
+      if (!connected && deviceState !== 'available') throw Error(t('Nano no está preparado para usarlo sin conexión. Conéctate y pulsa Preparar Nano.'));
+      const onDevice = effective === 'local' || (effective === 'auto' && deviceState === 'available');
+      onProcessing?.(onDevice ? InferenceSource.ON_DEVICE : InferenceSource.IN_CLOUD);
       const model = modelFor(effective);
-      if (effective === 'local' || effective === 'auto' && await availability() === 'available') await model.initializeDeviceModel();
+      if (onDevice) await model.initializeDeviceModel();
       const result = await model.generateContent(prompt);
       const source = result.response.inferenceSource;
       if (effective === 'local' && source !== InferenceSource.ON_DEVICE) throw Error(t('La respuesta no confirmó procesamiento local. No se mostrará como una propuesta de Nano.'));

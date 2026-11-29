@@ -86,15 +86,11 @@
   {% include '_business_roni_result.html' %}
   </div>
   <div id="roni-writer" class="p-lg border-t-2 border-t-solid border-subtle">
-   <form id="roni-command-form" class="seller-command d-flex fd-col ai-end gap-sm border-2 border-solid border-subtle rounded-lg bg-white px-md py-sm">
+   <form id="roni-command-form" class="d-flex fd-col ai-end gap-sm">
     <label for="roni-command" class="sr-only">{{ t('Instrucción escrita para Roni') }}</label>
-    <textarea id="roni-command" rows="3" autocomplete="off" class="d-block w-p100 border-0 bg-transparent text-main outline-none" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
-    <button id="roni-command-send" type="submit" disabled aria-label="{{ t('Enviar') }}" class="position-relative px-sm py-xs rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">
-     <span class="roni-send-label">{{ t('Enviar') }}</span>
-     <span class="roni-send-spinner" aria-hidden="true"></span>
-    </button>
+    <textarea id="roni-command" rows="3" autocomplete="off" class="d-block w-p100 border-2 border-solid border-subtle rounded-lg bg-white text-main px-md py-sm {{ focus }}" placeholder="{{ t('Escribe a Roni') }}" maxlength="500"></textarea>
+    <button id="roni-command-send" type="submit" disabled class="px-md py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Enviar') }}</button>
    </form>
-   <a id="roni-processing-mode" href="{{ url_for('business_extra', page='settings') }}#roni-settings" class="d-inline-block mt-md fs-sm text-main underline-offset-4 {{ focus }}">{{ t('Procesamiento de texto') }} <span aria-hidden="true">·</span> <span id="roni-current-mode">{{ t('Automático') }}</span></a>
   </div>
  </aside>
 </main>

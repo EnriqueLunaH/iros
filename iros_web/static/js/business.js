@@ -10,6 +10,7 @@ const content = document.querySelector('#business-content');
 const assistant = document.querySelector('#roni-sidebar');
 const assistantTrigger = document.querySelector('#roni-panel-open');
 const command = document.querySelector('#roni-command');
+const chatPending = document.querySelector('#roni-chat-pending');
 const localPanel = document.querySelector('#roni-local-panel');
 const proposal = document.querySelector('#nano-result');
 
@@ -39,7 +40,7 @@ document.addEventListener('iros:roni-local', () => {
   localPanel.scrollIntoView?.({ block: 'nearest' });
 });
 document.addEventListener('iros:roni-proposal', () => {
-  if (!localPanel.hidden) return;
+  if (!localPanel.hidden || !chatPending.hidden) return;
   setAssistantOpen(true);
   proposal.scrollIntoView?.({ block: 'nearest' });
 });

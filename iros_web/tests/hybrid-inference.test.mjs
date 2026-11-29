@@ -60,7 +60,9 @@ test('offline creation recovers the explicit Coca-Cola price and stock when Nano
 });
 test('automatic mode uses SDK cloud fallback with Nano unavailable or the Prompt API absent', async () => {
   for (const available of ['unavailable', null]) await fixture(async (engine, counts) => {
-    const result = await engine.interpret(demoCommand, 'auto');
+    const stages = [];
+    const result = await engine.interpret(demoCommand, 'auto', '', source => stages.push({ source, ...counts() }));
+    assert.deepEqual(stages, [{ source: InferenceSource.IN_CLOUD, requests: 0, prompts: 0 }]);
     assert.equal(result.source, InferenceSource.IN_CLOUD);
     assert.deepEqual(result.proposal.product, proposal.product);
     assert.deepEqual(counts(), { requests: 1, prompts: 0 });
@@ -68,7 +70,9 @@ test('automatic mode uses SDK cloud fallback with Nano unavailable or the Prompt
 });
 test('automatic mode prefers Nano and stays local offline',async()=>{
   for(const offline of [false,true])await fixture(async(engine,counts)=>{
-    const result=await engine.interpret('Crea un café a 45 pesos con 20 unidades','auto');
+    const stages = [];
+    const result = await engine.interpret(demoCommand, 'auto', '', source => stages.push({ source, ...counts() }));
+    assert.deepEqual(stages, [{ source: InferenceSource.ON_DEVICE, requests: 0, prompts: 0 }]);
     assert.equal(result.source,InferenceSource.ON_DEVICE);assert.equal(counts().requests,0);
   },{offline});
 });

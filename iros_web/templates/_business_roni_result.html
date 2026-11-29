@@ -1,8 +1,16 @@
+<section id="roni-chat" hidden class="mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="roni-chat-title">
+ <h2 id="roni-chat-title" class="m-0 fs-lg fw-600">{{ t('Conversación con Roni') }}</h2>
+ <ol id="roni-chat-messages" class="roni-chat-messages list-none p-0 m-0 mt-sm" role="log" aria-labelledby="roni-chat-title"></ol>
+ <div id="roni-chat-pending" class="px-sm pt-sm" role="status" hidden>
+  <strong id="roni-chat-model"></strong>
+  <span class="sr-only">{{ t('Preparando respuesta…') }}</span>
+  <span class="roni-chat-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+ </div>
+</section>
 <section id="roni-local-panel" hidden class="mb-lg p-lg rounded-xl border-2 border-solid border-subtle bg-white" aria-labelledby="roni-local-title">
  <p class="business-mono m-0 fs-sm text-muted">{{ t('En este dispositivo') }}</p>
  <h2 id="roni-local-title" class="m-0 mt-sm fs-xl fw-600">{{ t('Roni en modo local') }}</h2>
  <p id="roni-local-notice" class="mt-sm mb-0 fs-sm text-muted"></p>
- <ol id="roni-local-messages" class="roni-local-messages list-none p-0 m-0 mt-md" role="log" aria-label="{{ t('Conversación reciente con Roni') }}"></ol>
  <p id="roni-local-status" class="mt-md mb-sm fs-sm" role="status"></p>
  <div class="d-flex fwx-wrap gap-md mt-md">
   <button id="roni-local-mic" type="button" aria-pressed="false" class="px-md py-sm rounded-lg border-2 border-solid border-subtle bg-base text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Activar dictado local') }}</button>

@@ -17,11 +17,10 @@ export async function localSpeechLanguage(Recognition, { languages = defaultLang
   return null;
 }
 
-export function initLocalVoice({ nano, catalog, context, account, reconnect, onState, onBusy = () => {}, onCatalogResult, businessAction = () => null, recognition = manualRecognition }) {
+export function initLocalVoice({ nano, catalog, context, account, reconnect, onState, setPending = () => {}, canSubmit = () => true, onCatalogResult, businessAction = () => null, recognition = manualRecognition }) {
   const panel = document.querySelector('#roni-local-panel');
   const status = document.querySelector('#roni-local-status');
   const noticeText = document.querySelector('#roni-local-notice');
-  const messages = document.querySelector('#roni-local-messages');
   const mic = document.querySelector('#roni-local-mic');
   const live = document.querySelector('#roni-local-reconnect');
   const prepare = document.querySelector('#roni-dictation-prepare');
@@ -29,26 +28,10 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
   let active = false, busy = false, listening = false, adjusting = false;
   let generation = 0, micVersion = 0, speech, restart;
 
-  function renderMessages() {
-    messages.replaceChildren(...context.recent().map(({ role, text }) => {
-      const item = document.createElement('li');
-      item.className = 'p-sm border-b-1 border-b-solid border-subtle';
-      const speaker = document.createElement('strong');
-      speaker.textContent = role === 'user' ? t('Tú') : 'Roni';
-      const body = document.createElement('div');
-      body.className = 'roni-local-message';
-      body.textContent = text;
-      item.append(speaker, body);
-      return item;
-    }));
-    messages.scrollTop = messages.scrollHeight;
-  }
-
   function controls() {
     mic.disabled = adjusting;
     mic.textContent = listening ? t('Detener dictado local') : t('Activar dictado local');
     mic.setAttribute('aria-pressed', String(listening));
-    onBusy(busy);
     live.disabled = busy || navigator.onLine === false;
   }
 
@@ -132,7 +115,7 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
   }
 
   async function submit(text, resume) {
-    if (!active || busy) return;
+    if (!active || busy || !canSubmit()) return;
     if (text.length > 500) {
       status.textContent = t('Divide la instrucción en mensajes de hasta 500 caracteres.');
       return;
@@ -147,16 +130,18 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
     controls();
     status.textContent = t('Roni está preparando una respuesta…');
     context.record('user', text);
-    renderMessages();
     try {
       let answer;
       const agreement = /^(si|ok|de acuerdo|confirmo|confirma|confirmar|si confirma|guardalo|guarda|aplicalo|yes|yes confirm|confirm|save it|do it)$/i;
       const simple = text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\s]/gu, '').trim();
       const action = businessAction(text, previousText);
+      const confirming = pending && agreement.test(simple);
+      const source = action || confirming ? 'IROS' : 'Gemini Nano';
+      setPending(source);
       if (action) {
         answer = await action;
         if (version !== generation || owner !== account()) return;
-      } else if (pending && agreement.test(simple)) {
+      } else if (confirming) {
         answer = t('Para guardar el cambio, revisa la propuesta y pulsa el botón de confirmación cuando el catálogo esté sincronizado.');
       } else {
         const proposal = await nano.interpretLocal(text, previous);
@@ -175,14 +160,18 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
           } });
         }
       }
-      context.record('assistant', answer);
-      renderMessages();
+      context.record('assistant', answer, source);
       status.textContent = listening ? t('Micrófono activo. Roni responderá en texto.') : t('Modo local. Puedes escribir o activar el dictado.');
     } catch (error) {
-      if (version === generation && owner === account()) status.textContent = error?.message || t('Nano no pudo responder en este dispositivo.');
+      if (version === generation && owner === account()) {
+        const message = error?.message || t('Nano no pudo responder en este dispositivo.');
+        status.textContent = message;
+        context.record('assistant', message, 'IROS');
+      }
     } finally {
       if (version === generation) {
         busy = false;
+        setPending();
         controls();
         if (listening) {
           restart = setTimeout(() => {
@@ -219,7 +208,6 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
       if (active) return;
       active = true;
       panel.hidden = false;
-      renderMessages();
       noticeText.textContent = notice;
       status.textContent = t('Modo local. Puedes escribir o activar el dictado.');
       controls();
@@ -229,9 +217,9 @@ export function initLocalVoice({ nano, catalog, context, account, reconnect, onS
     close() {
       if (!active) return;
       generation++;
+      if (busy) setPending();
       active = busy = false;
       setListening(false);
-      messages.replaceChildren();
       panel.hidden = true;
       onState(false);
     },

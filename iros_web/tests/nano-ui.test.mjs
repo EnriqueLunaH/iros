@@ -4,12 +4,13 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { deviceOptions } from '../static/js/hybrid-inference.mjs';
+import { InferenceSource } from '@firebase/ai';
 
 const browserMessages = JSON.parse(readFileSync('translations/en.json', 'utf8')).browser;
 const i18n = readFileSync('static/js/i18n.mjs', 'utf8').replace(/^export /gm, '');
 
 async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', 'local']]), settings = false, offline = true, availability = () => 'available', prepare = async () => {}, language = 'es' } = {}) {
-  const ids=['roni-command-form','roni-current-mode','nano-source','nano-result','roni-command-send','nano-proposal-label','nano-proposal-request','nano-proposal-title','nano-proposal-fields','nano-proposal-note'];
+  const ids=['nano-source','nano-result','roni-command-send','nano-proposal-label','nano-proposal-request','nano-proposal-title','nano-proposal-fields','nano-proposal-note'];
   if (settings) ids.push('nano-prepare', 'nano-mode', 'nano-status');
   const {document,window}=parseHTML(`<html lang="${language}"><body>${ids.map(id=>`<div id="${id}"></div>`).join('')}
     <script id="iros-translations" type="application/json">${JSON.stringify(language === 'en' ? browserMessages : {})}</script></body></html>`);
@@ -17,7 +18,7 @@ async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', '
   window.isSecureContext=true;window.LanguageModel={availability:async()=> availability()};
   let reviews=[], errors=[];
   const navigator = { onLine: !offline };
-  const context=vm.createContext({document,window,navigator,deviceOptions,Intl,CustomEvent:window.CustomEvent,
+  const context=vm.createContext({document,window,navigator,deviceOptions,InferenceSource,Intl,CustomEvent:window.CustomEvent,
     getFirebaseContext:async()=>({ai:{},config:{textModel:'test'}}),
     hybridInterpreter:()=>({interpret,prepare}),
     catalog:{busy:false,clear(){},review:value=>reviews.push(value)},showFeedback:error=>errors.push(error)});
@@ -32,11 +33,18 @@ async function fixture(interpret, { storage = new Map([['iros.roni.text-mode', '
   }
   return {nano,document,auth,reviews,errors,setOnline};
 }
-const result={label:'En este dispositivo',proposal:{action:'create',product:{name:'Café',price:45,stock:20},message:'Propuesta',missing:[]}};
+const result={label:'En este dispositivo',source:InferenceSource.ON_DEVICE,proposal:{action:'create',product:{name:'Café',price:45,stock:20},message:'Propuesta',missing:[]}};
 test('offline local results render a preview with SDK-derived label and no implicit save',async()=>{
-  const f=await fixture(async()=>result);await f.nano.interpret('Crea un café a 45 pesos con 20 unidades');
+  const f=await fixture(async()=>result);
+  const answer = await f.nano.interpret('Crea un café a 45 pesos con 20 unidades');
+  assert.equal(answer.source, 'Gemini Nano');
   assert.equal(f.document.querySelector('#nano-source').textContent,'En este dispositivo');
   assert.equal(f.document.querySelector('#nano-result').hidden,false);assert.equal(f.reviews.length,1);
+});
+
+test('hybrid cloud responses are attributed to cloud Gemini instead of Gemini Live', async () => {
+  const f = await fixture(async () => ({ ...result, source: InferenceSource.IN_CLOUD }));
+  assert.equal((await f.nano.interpret('Crea un café')).source, 'Gemini en la nube');
 });
 
 test('Nano setup is disabled while the browser is offline and restored on reconnect', async () => {
@@ -63,11 +71,11 @@ test('sending toggles the loading state of the button until inference settles', 
   await pending;
   assert.equal(send.getAttribute('aria-busy'), 'false');
   assert.equal(send.disabled, false);
-  f.nano.setLocalBusy(true);
+  f.nano.setComposerBusy(true);
   f.setOnline(false);
   assert.equal(send.getAttribute('aria-busy'), 'true');
   assert.equal(send.disabled, true);
-  f.nano.setLocalBusy(false);
+  f.nano.setComposerBusy(false);
   assert.equal(send.disabled, false);
 });
 
@@ -84,17 +92,15 @@ test('changing the mode in settings takes effect on a section without setup cont
   const storage = new Map();
   const settings = await fixture(async () => result, { storage, settings: true });
   const picker = settings.document.querySelector('#nano-mode');
-  const modeLabel = settings.document.querySelector('#roni-current-mode');
   assert.equal(picker.value, 'auto');
-  assert.equal(modeLabel.textContent, 'Automático');
   picker.value = 'local';
   picker.dispatchEvent(new settings.document.defaultView.Event('change'));
-  assert.equal(modeLabel.textContent, 'Solo local');
+  assert.equal(settings.nano.mode, 'local');
 
   const calls = [];
   const section = await fixture(async (_, mode) => { calls.push(mode); return result; }, { storage });
   await section.nano.interpret('Crea un café');
-  assert.equal(section.document.querySelector('#roni-current-mode').textContent, 'Solo local');
+  assert.equal(section.nano.mode, 'local');
   assert.deepEqual(calls, ['local']);
 });
 
@@ -110,7 +116,7 @@ test('Nano setup offers a download only when needed and reports completion', asy
   const button = f.document.querySelector('#nano-prepare');
   assert.equal(button.hidden, false);
   assert.equal(button.textContent, 'Set up Nano');
-  assert.equal(f.document.querySelector('#roni-current-mode').textContent, 'On-device only');
+  assert.equal(f.nano.mode, 'local');
   button.click();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(button.hidden, true);

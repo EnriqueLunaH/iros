@@ -102,6 +102,21 @@ test('Firebase binary JSON plays as browser Blob data without closing the sessio
   session.close();
 });
 
+test('written Live replies keep their transcript and skip audio playback', async () => {
+  const { pending, socket } = fixture({ onContent: () => ({ suppressAudio: true }) });
+  await socket.message({ ready: true });
+  const session = await pending;
+  const outputTranscription = { text: 'Hola.' };
+  await socket.message({ serverContent: { outputTranscription,
+    modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAA=' } }] },
+    turnComplete: true } });
+  const { value } = await session.receive().next();
+  assert.deepEqual(value.outputTranscription, outputTranscription);
+  assert.deepEqual(value.modelTurn.parts, []);
+  assert.equal(value.turnComplete, true);
+  session.close();
+});
+
 test('slow Blob decoding preserves audio/interruption order across a socket close', async () => {
   const { pending, socket } = fixture();
   await socket.message({ ready: true });

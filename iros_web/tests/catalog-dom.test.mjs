@@ -56,7 +56,9 @@ test('Business keeps one visible textarea and the offline conversation in the Ro
   assert.ok(command);
   assert.equal(command.getAttribute('maxlength'), '500');
   assert.equal(command.closest('details,[hidden]'), null);
-  assert.ok(sidebar.querySelector('#roni-local-messages'));
+  assert.ok(sidebar.querySelector('#roni-chat-messages'));
+  assert.equal(sidebar.querySelector('#roni-processing-mode'), null);
+  assert.equal(command.nextElementSibling.id, 'roni-command-send');
   assert.ok(sidebar.querySelector('#nano-result'));
   toggle.click();
   assert.equal(toggle.getAttribute('aria-expanded'), 'true');

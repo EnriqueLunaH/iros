@@ -10,11 +10,18 @@ import { language, t } from '../static/js/i18n.mjs';
 
 const source = readFileSync(new URL('../static/js/roni-local-voice.mjs', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace(/export (async )?function/g, '$1function');
-const ids = ['notice', 'panel', 'status', 'messages', 'mic', 'reconnect'];
+const ids = ['notice', 'panel', 'status', 'mic', 'reconnect'];
+const chatHTML = '<section id="roni-chat" hidden><ol id="roni-chat-messages"></ol><div id="roni-chat-pending" hidden><strong id="roni-chat-model"></strong></div></section>';
+const chatSource = readFileSync(new URL('../static/js/roni-chat.mjs', import.meta.url), 'utf8')
+  .replace(/^import .*;\r?\n/gm, '').replace('export function', 'function');
+function mountChat(document, context, onBusy) {
+  return runInNewContext(chatSource + '\n;initRoniChat', { document, t })(context, onBusy);
+}
 function fixture() {
   const { document, window } = parseHTML(`<body>${ids.map(id => `<div id="roni-local-${id}"></div>`).join('')}
-    <button id="roni-dictation-prepare"></button><p id="roni-dictation-status"></p></body>`);
-  const context = createVoiceContext();
+    ${chatHTML}<button id="roni-dictation-prepare"></button><p id="roni-dictation-status"></p></body>`);
+  const context = createVoiceContext({ onChange: () => chat.render() });
+  const chat = mountChat(document, context);
   context.live({ inputTranscription: { text: 'Quiero registrar un café.' }, outputTranscription: { text: '¿Cuál es el precio?' }, turnComplete: true });
   const calls = [], reviews = [], recognizers = [];
   let owner = 'seller';
@@ -39,8 +46,8 @@ function fixture() {
   const { initLocalVoice, localSpeechLanguage } = runInNewContext(source + '\n;({ initLocalVoice, localSpeechLanguage })', {
     language, t, document, window, navigator: { onLine: false }, missingLabels: {}, clearTimeout, setTimeout,
   });
-  const voice = initLocalVoice({ nano, catalog, context, account: () => owner, reconnect() {}, onState() {}, onCatalogResult() {}, recognition: () => Recognition });
-  const get = id => document.getElementById('roni-local-' + id);
+  const voice = initLocalVoice({ nano, catalog, context, setPending: chat.setPending, account: () => owner, reconnect() {}, onState() {}, onCatalogResult() {}, recognition: () => Recognition });
+  const get = id => document.getElementById('roni-chat-' + id);
   return { voice, calls, reviews, context, nano, get, recognizers, localSpeechLanguage, changeAccount() { owner = 'another'; } };
 }
 
@@ -67,12 +74,16 @@ test('a final local transcript continues the cloud conversation with the same pe
   recognizer.onresult({ results: [Object.assign([{ transcript: 'cuaren' }], { isFinal: false })] });
   assert.equal(f.calls.length, 0);
   recognizer.onresult({ results: [Object.assign([{ transcript: 'Cuesta 45 pesos.' }], { isFinal: true })] });
+  assert.equal(f.get('pending').hidden, false);
+  assert.equal(f.get('model').textContent, 'Gemini Nano');
   await settle();
   assert.equal(f.calls[0].text, 'Cuesta 45 pesos.');
   assert.equal(f.calls[0].snapshot.history[0].text, 'Quiero registrar un café.');
   assert.equal(f.calls[0].snapshot.pending.product.name, 'Café');
   assert.equal(f.reviews[0].product.price, 45);
   assert.match(f.get('messages').textContent, /Revisa el precio antes de confirmar/);
+  assert.match(f.get('messages').textContent, /Gemini Nano/);
+  assert.equal(f.get('pending').hidden, true);
   f.voice.close();
   assert.equal(recognizer.aborted, true);
   assert.match(f.context.snapshot(null), /Cuesta 45 pesos/);
@@ -100,8 +111,8 @@ test('spoken agreement only points to the confirm button and stale answers canno
 test('losing the network switches from an active Live mic to local mode and returning seeds the new Live session', async () => {
   const ui = ['roni-voice-toggle', 'roni-voice-animation', 'roni-voice-fallback', 'roni-output-status', 'roni-toast',
     'command-feedback', 'roni-toast-close', 'roni-command-form', 'roni-command', 'roni-voice-action',
-    'roni-sidebar-status', 'roni-mic-status', 'roni-processing-mode', 'business-shell'];
-  const { document, window } = parseHTML(`<body>${ui.map(id => `<div id="${id}"></div>`).join('')}</body>`);
+    'roni-sidebar-status', 'roni-mic-status', 'business-shell'];
+  const { document, window } = parseHTML(`<body>${chatHTML}${ui.map(id => `<div id="${id}"></div>`).join('')}</body>`);
   const user = { uid: 'seller', getIdToken: async () => 'token' };
   const navigator = { onLine: true, mediaDevices: { getUserMedia() {} } };
   window.isSecureContext = true;
@@ -117,7 +128,8 @@ test('losing the network switches from an active Live mic to local mode and retu
     createVoiceAnimation: () => ({ setSpeaking() {} }), lottie: {}, createRoniToast: () => () => {}, initBusinessPayments() {},
     getToken: async () => ({ token: 'test' }), getFirebaseContext: async () => ({}), getAuth: () => ({ currentUser: user }),
     getFirebaseApp: () => new Promise(() => {}), initCatalog: () => ({ pendingProposal: { action: 'create', product: { name: 'Café' } }, review: proposal => reviews.push(proposal) }),
-    initNano: () => ({}),
+    initNano: () => ({ mode: 'auto' }),
+    initRoniChat: (context, onBusy) => mountChat(document, context, onBusy),
     async connectVoiceRelay(options) {
       recording = options.onContent;
       propose = options.onProposal;
@@ -153,22 +165,33 @@ test('losing the network switches from an active Live mic to local mode and retu
   await settle();
   assert.match(sessions[0].sent[0], /Café/);
   recording({ inputTranscription: { text: 'Registra un café' }, outputTranscription: { text: '¿A qué precio?' }, turnComplete: true }, sessions[0]);
+  const command = document.querySelector('#roni-command');
+  const submit = text => {
+    command.value = text;
+    document.querySelector('#roni-command-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  };
+  submit('¿Cómo reviso la propuesta?');
+  assert.equal(sessions[0].sent.at(-1), '¿Cómo reviso la propuesta?');
+  assert.equal(document.querySelector('#roni-chat-model').textContent, 'Gemini Live');
+  assert.equal(document.querySelector('#roni-chat-pending').hidden, false);
+  assert.equal(recording({ outputTranscription: { text: 'Revisa la propuesta abajo.' }, turnComplete: true }, sessions[0]).suppressAudio, true);
+  assert.match(document.querySelector('#roni-chat-messages').textContent, /Gemini LiveRevisa la propuesta abajo/);
+  assert.equal(document.querySelector('#roni-chat-pending').hidden, true);
+  submit('¿Y si hay que corregir el precio?');
   navigator.onLine = false;
   window.dispatchEvent(new window.Event('offline'));
   await settle();
   assert.equal(local.active, true);
   assert.equal(panelOpened, true);
-  assert.equal(document.querySelector('#roni-processing-mode').hidden, true);
+  assert.equal(document.querySelector('#roni-chat-pending').hidden, true);
+  assert.match(document.querySelector('#roni-chat-messages').textContent, /La respuesta de Gemini Live se interrumpió/);
   assert.match(localOptions.context.snapshot(null), /Registra un café/);
-  const command = document.querySelector('#roni-command');
-  command.value = 'Son 10 unidades';
-  document.querySelector('#roni-command-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  submit('Son 10 unidades');
   assert.deepEqual(written, ['Son 10 unidades']);
   assert.equal(command.value, '');
   navigator.onLine = true;
   localOptions.reconnect();
   await settle();
-  assert.equal(document.querySelector('#roni-processing-mode').hidden, false);
   toggle.click();
   await settle();
   assert.match(sessions[1].sent[0], /Cuesta 45 pesos/);

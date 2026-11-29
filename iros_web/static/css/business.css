@@ -39,16 +39,7 @@
  .seller-sidebar {width:264px;}
  .business-workspace {grid-template-rows:minmax(0,1fr);grid-template-areas:"content roni";}
 }
-.seller-command:focus-within {outline:2px solid rgb(var(--primary-base));outline-offset:2px;}
-.seller-command textarea {box-sizing:border-box;font:inherit;resize:vertical;max-block-size:min(28dvh,10rem);}
-.roni-send-spinner {
- display:none;position:absolute;inset:0;margin:auto;width:1em;height:1em;box-sizing:border-box;
- border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;
-}
-#roni-command-send[aria-busy='true'] .roni-send-label {visibility:hidden;}
-#roni-command-send[aria-busy='true'] .roni-send-spinner {display:block;animation:roni-spin .7s linear infinite;}
-@keyframes roni-spin {to {transform:rotate(1turn);}}
-@media(prefers-reduced-motion:reduce) {#roni-command-send[aria-busy='true'] .roni-send-spinner {animation:none;}}
+#roni-command {box-sizing:border-box;font:inherit;resize:vertical;max-block-size:min(28dvh,10rem);}
 .seller-content {max-width:1424px;}
 .seller-card {border-radius:28px;box-shadow:8px 8px 0 var(--iros-shadow);}
 .inventory-stat {border-radius:24px;box-shadow:6px 6px 0 var(--iros-shadow);}
@@ -124,8 +115,17 @@
 .product-edit-dialog::backdrop {background:#15151599;}
 .product-edit-dialog button:disabled {opacity:.5;cursor:wait;}
 .charge-result-symbol {width:96px;height:96px;box-shadow:5px 5px 0 var(--iros-shadow);}
-.roni-local-messages {max-block-size:16rem;overflow:auto;overscroll-behavior:contain;}
-.roni-local-message {white-space:pre-wrap;overflow-wrap:anywhere;}
+.roni-chat-messages {max-block-size:16rem;overflow:auto;overscroll-behavior:contain;}
+.roni-chat-message {white-space:pre-wrap;overflow-wrap:anywhere;}
+.roni-chat-dots {display:flex;gap:.25rem;margin-block:.35rem;}
+.roni-chat-dots span {
+ inline-size:.4rem;block-size:.4rem;border-radius:50%;background:currentColor;
+ animation:roni-chat-pulse 1.2s ease-in-out infinite;
+}
+.roni-chat-dots span:nth-child(2) {animation-delay:.15s;}
+.roni-chat-dots span:nth-child(3) {animation-delay:.3s;}
+@keyframes roni-chat-pulse {0%,70%,100% {opacity:.45;} 35% {opacity:1;transform:translateY(-.2rem);}}
+@media(prefers-reduced-motion:reduce) {.roni-chat-dots span {animation:none;}}
 
 /* Viewport toast: safe-area gap and entrance/exit motion have no OSBI component. */
 .roni-toast {
