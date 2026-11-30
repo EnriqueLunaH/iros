@@ -76,6 +76,15 @@ class VoiceConfigTests(unittest.TestCase):
         self.assertTrue(settings.split('>', 1)[0].endswith('hidden'))
         self.assertIn('id="app-check-debug" hidden', settings)
 
+    def test_business_and_personal_signin_render_the_copy_control(self):
+        for path in ('/business/access', '/personal'):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            panel = response.text.split('id="app-check-debug-signin" hidden open', 1)[1].split('</details>', 1)[0]
+            self.assertIn('id="app-check-debug-signin-token" type="text" readonly', panel)
+            self.assertIn('Copiar token', panel)
+            self.assertEqual(response.text.count('id="app-check-debug-signin-token"'), 1)
+
     def test_landing_omits_the_copy_control_on_the_configured_lan_address(self):
         self.app.config['FIREBASE_APP_CHECK_DEBUG_LAN_HOST'] = '192.168.1.10'
         lan = self.client.get('/', base_url='http://192.168.1.10:5001')

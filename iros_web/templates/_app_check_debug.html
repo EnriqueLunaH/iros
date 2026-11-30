@@ -1,15 +1,16 @@
 {% from '_ui.html' import disclosure_summary, focus %}
-<details id="app-check-debug" hidden class="mb-xl px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white">
+{% set debug_panel = 'app-check-debug-signin' if app_check_signin|default(false) else 'app-check-debug' %}
+<details id="{{ debug_panel }}" hidden{% if app_check_signin|default(false) %} open{% endif %} class="{{ 'mt-lg' if app_check_signin|default(false) else 'mb-xl' }} px-lg py-md rounded-xl border-2 border-solid border-subtle bg-white">
   {{ disclosure_summary(t('Firebase App Check · registrar este navegador')) }}
   <p data-app-check-local hidden class="mt-md mb-sm fs-sm text-muted">{{ t('Abre la consola del navegador (F12 → Consola), recarga esta página y copia el valor que aparece junto a «Firebase App Check debug token».') }}</p>
-  <div data-app-check-lan>
-    <label for="app-check-debug-token" class="d-block mt-md fs-sm fw-600">{{ t('Token de depuración') }}</label>
+  <div data-app-check-token hidden>
+    <label for="{{ debug_panel }}-token" class="d-block mt-md fs-sm fw-600">{{ t('Token de depuración') }}</label>
     <div class="d-flex fwx-wrap ai-center gap-sm mt-sm">
-      <input id="app-check-debug-token" type="text" readonly inputmode="none" autocomplete="off" spellcheck="false" aria-describedby="app-check-debug-help" class="fg-1 min-w-0 w-p100 sm-w-auto px-md py-sm rounded-lg border-2 border-solid border-subtle business-mono fs-sm {{ focus }}">
+      <input id="{{ debug_panel }}-token" type="text" readonly inputmode="none" autocomplete="off" spellcheck="false" aria-describedby="{{ debug_panel }}-help" class="fg-1 min-w-0 w-p100 sm-w-auto px-md py-sm rounded-lg border-2 border-solid border-subtle business-mono fs-sm {{ focus }}">
       <button type="button" disabled class="px-lg py-sm rounded-lg border-2 border-solid border-subtle tone-lime text-main fw-600 cursor-pointer disabled-opacity-50 {{ focus }}">{{ t('Copiar token') }}</button>
     </div>
-    <p class="m-0 mt-sm text-muted fs-sm" role="status"></p>
   </div>
+  <p class="m-0 mt-sm text-muted fs-sm" role="status"></p>
   <p data-app-check-registration hidden class="mt-md mb-sm fs-sm"><a data-app-check-console target="_blank" rel="noopener noreferrer" class="text-main {{ focus }}">{{ t('Abrir App Check en Firebase Console') }}</a><br>{{ t('App web') }} <code data-app-check-app-id class="break-all"></code></p>
-  <p id="app-check-debug-help" class="mt-md mb-sm fs-sm text-muted">{{ t('En Firebase Console → App Check → Aplicaciones, abre el menú de tu app web y selecciona «Administrar tokens de depuración». Registra el token, recarga esta página e intenta de nuevo.') }}</p>
+  <p id="{{ debug_panel }}-help" class="mt-md mb-sm fs-sm text-muted">{{ t('En Firebase Console → App Check → Aplicaciones, abre el menú de tu app web y selecciona «Administrar tokens de depuración». Registra el token, recarga esta página e intenta de nuevo.') }}</p>
 </details>

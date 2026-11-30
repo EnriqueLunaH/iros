@@ -29,6 +29,7 @@
       <button id="business-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
     </div>
     <p id="business-login-status" class="m-0 mt-sm text-muted" role="status" aria-atomic="true">{{ t('Comprobando tu sesión…') }}</p>
+    {% with app_check_signin = true %}{% include '_app_check_debug.html' %}{% endwith %}
     <p class="mt-xl"><a href="{{ url_for('index') }}" class="workspace-link {{ focus }}">{{ t('Regresar') }}</a></p>
     <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
   </section>

@@ -4,6 +4,7 @@ import { googleSignInError } from './google-sign-in-error.mjs';
 import { syncBusinessSession } from './business-session.mjs';
 import { initSignInVideo } from './signin-video.mjs';
 import { language, t } from './i18n.mjs';
+import { prepareDebugToken } from './app-check-debug.mjs';
 
 const page = document.querySelector('#business-access');
 initSignInVideo(page);
@@ -43,7 +44,10 @@ button.addEventListener('click', async () => {
 });
 
 async function start() {
-  const { app } = await getFirebaseApp();
+  const { app, config } = await getFirebaseApp();
+  void prepareDebugToken(config).catch(() => {
+    // The debug panel reports storage errors independently of Google sign-in.
+  });
   auth = getAuth(app);
   auth.languageCode = language;
   await auth.authStateReady();

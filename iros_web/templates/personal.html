@@ -54,6 +54,7 @@
       {% endif %}
       <p id="payment-status" class="mt-md mb-lg text-muted" role="status">{{ t('Comprobando tu sesión…') }}</p>
       <button id="buyer-login" type="button" disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Iniciar sesión con Google') }} {{ icon('arrow') }}</button>
+      {% if is_workspace %}{% with app_check_signin = true %}{% include '_app_check_debug.html' %}{% endwith %}{% endif %}
       <noscript><p>{{ t('Activa JavaScript para iniciar sesión en IROS.') }}</p></noscript>
       <p class="mt-xl"><a href="{{ url_for('index') }}" class="workspace-link {{ focus }}">{{ t('Regresar') }}</a></p>
     </section>
