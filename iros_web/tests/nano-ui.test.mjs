@@ -13,13 +13,17 @@ async function fixture(interpret, { settings = false, offline = true, availabili
   const ids=['roni-command-send'];
   if (settings) ids.push('nano-status');
   const {document,window}=parseHTML(`<html lang="${language}" data-internet-state="checking"><body>${ids.map(id=>`<div id="${id}"></div>`).join('')}
-    ${settings ? '<button id="nano-prepare" hidden disabled>Download Nano</button>' : ''}
+    ${settings ? `<button id="nano-prepare" hidden disabled>Download Nano</button>
+      <div id="nano-progress" hidden><progress id="nano-download-progress" max="100"></progress><span id="nano-download-percent" hidden></span></div>
+      <div id="nano-download-help" hidden></div><button id="nano-stop-waiting" hidden>Stop waiting</button>` : ''}
     <script id="iros-translations" type="application/json">${JSON.stringify(language === 'en' ? browserMessages : {})}</script></body></html>`);
   window.isSecureContext = true;
   window.LanguageModel = { availability: async () => availability(), create: download };
   const reviews = [], reads = [];
+  const timers = new Set();
   const navigator = { onLine: !offline };
-  const context=vm.createContext({document,window,navigator,deviceOptions,InferenceSource,Intl,CustomEvent:window.CustomEvent,
+  const context=vm.createContext({document,window,navigator,deviceOptions,InferenceSource,Intl,AbortController,CustomEvent:window.CustomEvent,
+    setTimeout(callback) { timers.add(callback); return callback; }, clearTimeout: callback => timers.delete(callback),
     getFirebaseContext:async()=>({ai:{},config:{textModel:'test'}}),
     hybridInterpreter:(_, __, { online }) => ({ interpret: (...args) => interpret(...args, online()) }),
     catalog:{busy:false,review(proposal, options) {
@@ -43,7 +47,13 @@ async function fixture(interpret, { settings = false, offline = true, availabili
     document.documentElement.dataset.internetState = state;
     document.dispatchEvent(new window.CustomEvent('iros:network', { detail: { state } }));
   }
-  return {nano,document,auth,reviews,reads,setOnline,verifyNetwork};
+  function waitForTimeout() {
+    for (const callback of [...timers]) {
+      timers.delete(callback);
+      callback();
+    }
+  }
+  return {nano,document,auth,reviews,reads,setOnline,verifyNetwork,waitForTimeout};
 }
 const result={label:'En este dispositivo',source:InferenceSource.ON_DEVICE,proposal:{action:'create',product:{name:'Café',price:45,stock:20},message:'Propuesta',missing:[]}};
 test('offline interpretations use the shared proposal review with the SDK-derived label',async()=>{
@@ -131,25 +141,114 @@ test('verified internet status controls inference even while the browser is conn
   assert.deepEqual(connections, [true, false, true]);
 });
 
-test('Nano setup offers a download only when needed and reports completion', async () => {
+test('Nano shows measured progress, then preparation, and only reports ready after the session opens', async () => {
   let destroyed = false;
+  let reportProgress, finishDownload;
   const f = await fixture(async () => result, {
     settings: true,
     offline: false,
     language: 'en',
     availability: () => 'downloadable',
-    download: async ({ monitor, expectedInputs }) => {
+    download: ({ monitor, expectedInputs }) => {
       assert.deepEqual(expectedInputs, deviceOptions.expectedInputs);
-      monitor({ addEventListener() {} });
-      return { destroy() { destroyed = true; } };
+      monitor({ addEventListener(event, callback) {
+        assert.equal(event, 'downloadprogress');
+        reportProgress = loaded => callback({ loaded });
+      } });
+      return new Promise(resolve => {
+        finishDownload = () => resolve({ destroy() { destroyed = true; } });
+      });
     },
   });
   const button = f.document.querySelector('#nano-prepare');
+  const progress = f.document.querySelector('#nano-progress');
+  const bar = f.document.querySelector('#nano-download-progress');
+  const percent = f.document.querySelector('#nano-download-percent');
+  const status = f.document.querySelector('#nano-status');
   assert.equal(button.hidden, false);
   assert.equal(button.textContent, 'Download Nano');
+  assert.equal(progress.hidden, true);
   button.click();
+  assert.equal(button.disabled, true);
+  assert.equal(progress.hidden, false);
+  assert.equal(bar.hasAttribute('value'), false);
+  assert.match(status.textContent, /Waiting for Chrome to download Nano/);
+  reportProgress(0.42);
+  assert.equal(bar.getAttribute('value'), '42');
+  assert.equal(percent.hidden, false);
+  assert.equal(percent.textContent, '42%');
+  f.setOnline(false);
+  assert.match(status.textContent, /Reconnect/);
+  assert.equal(bar.getAttribute('value'), '42');
+  f.setOnline(true);
+  reportProgress(1);
+  assert.equal(bar.hasAttribute('value'), false);
+  assert.equal(percent.hidden, true);
+  assert.match(status.textContent, /getting Nano ready/);
+  assert.equal(status.hasAttribute('data-ready'), false);
+  finishDownload();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(button.hidden, true);
+  assert.equal(progress.hidden, true);
   assert.equal(destroyed, true);
-  assert.equal(f.document.querySelector('#nano-status').textContent, 'Nano is installed.');
+  assert.equal(status.textContent, 'Nano is ready to use offline.');
+});
+
+test('Nano can follow an existing Chrome download and retry after a failure without progress events', async () => {
+  let rejectDownload;
+  const f = await fixture(async () => result, {
+    settings: true, offline: false, availability: () => 'downloading',
+    download: () => new Promise((_, reject) => { rejectDownload = reject; }),
+  });
+  const button = f.document.querySelector('#nano-prepare');
+  const progress = f.document.querySelector('#nano-progress');
+  const status = f.document.querySelector('#nano-status');
+  assert.equal(button.textContent, 'Ver progreso');
+  assert.equal(progress.hidden, false);
+  button.click();
+  assert.equal(f.document.querySelector('#nano-download-progress').hasAttribute('value'), false);
+  rejectDownload(new Error('Failed to download'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(progress.hidden, true);
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, 'Reintentar descarga');
+  assert.match(status.textContent, /No se pudo descargar Nano/);
+});
+
+test('Nano explains a stall and lets the seller stop waiting and follow a new attempt', async () => {
+  const attempts = [];
+  const f = await fixture(async () => result, {
+    settings: true, offline: false, availability: () => 'downloading',
+    download: ({ monitor, signal }) => new Promise(resolve => {
+      monitor({ addEventListener(_, callback) {
+        attempts.push({ signal, report: loaded => callback({ loaded }), resolve });
+      } });
+    }),
+  });
+  const button = f.document.querySelector('#nano-prepare');
+  const stop = f.document.querySelector('#nano-stop-waiting');
+  const help = f.document.querySelector('#nano-download-help');
+  const status = f.document.querySelector('#nano-status');
+  button.click();
+  assert.equal(help.hidden, true);
+  f.waitForTimeout();
+  assert.match(status.textContent, /no reporta nuevos avances/);
+  assert.equal(help.hidden, false);
+  assert.equal(stop.hidden, false);
+  attempts[0].report(0.4);
+  assert.equal(help.hidden, true);
+  assert.equal(stop.hidden, true);
+  attempts[0].report(1);
+  f.waitForTimeout();
+  assert.match(status.textContent, /aún no confirma que Nano esté listo/);
+  stop.click();
+  assert.equal(attempts[0].signal.aborted, true);
+  assert.equal(button.disabled, false);
+  button.click();
+  attempts[0].resolve({ destroy() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(status.hasAttribute('data-ready'), false);
+  attempts[1].resolve({ destroy() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(status.hasAttribute('data-ready'), true);
 });

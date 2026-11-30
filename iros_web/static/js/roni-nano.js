@@ -1,4 +1,4 @@
-import { t } from './i18n.mjs';
+import { locale, t } from './i18n.mjs';
 import { InferenceSource } from '@firebase/ai';
 import { hybridInterpreter, deviceOptions } from './hybrid-inference.mjs';
 import { getFirebaseContext } from './firebase-client.js';
@@ -6,13 +6,24 @@ import { getFirebaseContext } from './firebase-client.js';
 export const missingLabels = { name: t('nombre'), price: t('precio'), stock: t('existencias iniciales'), target: t('nombre o SKU del producto'), changes: t('campos que quieres modificar') };
 const modelLabel = source => source === InferenceSource.ON_DEVICE ? 'Gemini Nano' :
   source === InferenceSource.IN_CLOUD ? t('Gemini en la nube') : 'Roni';
+const NANO_PROGRESS_WAIT_MS = 60_000;
 
 export function initNano({ catalog }) {
   const prepare = document.querySelector('#nano-prepare');
   const status = document.querySelector('#nano-status');
+  const progress = document.querySelector('#nano-progress');
+  const progressBar = document.querySelector('#nano-download-progress');
+  const percentLabel = document.querySelector('#nano-download-percent');
+  const downloadHelp = document.querySelector('#nano-download-help');
+  const stopWaiting = document.querySelector('#nano-stop-waiting');
+  const formatPercent = new Intl.NumberFormat(locale, { style: 'percent' });
   const send = document.querySelector('#roni-command-send');
   let deviceState = 'checking';
-  let downloading = false;
+  let availabilityCheck = 0;
+  let downloadController;
+  let downloadFraction = null;
+  let downloadFailed = false;
+  let progressStalled = false;
   let composerBusy = false;
   let interpreting = false;
   let modelTask;
@@ -29,35 +40,74 @@ export function initNano({ catalog }) {
     send.setAttribute('aria-busy', String(interpreting || composerBusy));
     if (!prepare) return;
     const connected = online();
-    prepare.hidden = deviceState !== 'downloadable' && deviceState !== 'downloading';
+    const downloading = Boolean(downloadController);
+    const canDownload = deviceState === 'downloadable' || deviceState === 'downloading';
+    prepare.hidden = downloading || !canDownload;
     prepare.disabled = downloading || !connected;
-    if (downloading) return;
+    const buttonLabel = downloadFailed ? t('Reintentar descarga') : deviceState === 'downloading' ? t('Ver progreso') : t('Descargar Nano');
+    if (prepare.textContent !== buttonLabel) prepare.textContent = buttonLabel;
+    stopWaiting.hidden = !downloading || !progressStalled;
+    downloadHelp.hidden = !connected || !(downloading ? progressStalled : downloadFailed && deviceState !== 'available');
+
+    const finishing = downloading && downloadFraction === 1;
+    const showPercent = downloading && downloadFraction !== null && !finishing;
+    progress.hidden = !downloading && (deviceState !== 'downloading' || !connected || downloadFailed);
+    percentLabel.hidden = !showPercent;
+    if (showPercent) {
+      const percent = Math.min(99, Math.round(downloadFraction * 100));
+      progressBar.setAttribute('value', String(percent));
+      percentLabel.textContent = formatPercent.format(percent / 100);
+    } else {
+      progressBar.removeAttribute('value');
+    }
+
+    status.toggleAttribute('data-ready', deviceState === 'available');
     const descriptions = {
       checking: t('Comprobando disponibilidad de Nano…'),
-      available: t('Nano ya está instalado.'),
-      downloadable: connected ? '' : t('Conéctate a internet para descargar Nano.'),
+      available: t('Nano está listo para usar sin conexión.'),
+      downloadable: '',
       downloading: t('Chrome está descargando Nano.'),
       unavailable: t('Nano no está disponible en este navegador, dispositivo o idioma.'),
     };
-    const message = descriptions[deviceState] ?? t('No se pudo determinar la disponibilidad de Nano.');
+    let message = descriptions[deviceState] ?? t('No se pudo determinar la disponibilidad de Nano.');
+    if (finishing) message = progressStalled
+      ? t('La descarga terminó. Chrome aún no confirma que Nano esté listo.')
+      : t('Descarga completa. Chrome está preparando Nano…');
+    else if (downloading && !connected) message = t('Sin conexión. Vuelve a conectarte para continuar la descarga de Nano.');
+    else if (downloading) message = progressStalled
+      ? t('Chrome aún no reporta nuevos avances en la descarga de Nano.')
+      : showPercent ? t('Chrome está descargando Nano.') : t('Esperando la descarga de Nano en Chrome…');
+    else if (canDownload && !connected) message = t('Conéctate a internet para descargar Nano.');
+    else if (downloadFailed && canDownload) message = t('No se pudo descargar Nano. Inténtalo de nuevo.');
     if (status.textContent !== message) status.textContent = message;
   }
 
-  async function refreshAvailability() {
+  async function checkAvailability() {
     try {
-      deviceState = await model()?.availability?.(deviceOptions) ?? 'unavailable';
-    } catch { deviceState = 'unknown'; }
+      return await model()?.availability?.(deviceOptions) ?? 'unavailable';
+    } catch { return 'unknown'; }
+  }
+
+  async function refreshAvailability() {
+    const check = ++availabilityCheck;
+    const state = await checkAvailability();
+    if (check !== availabilityCheck) return;
+    if (state !== 'unknown' || !downloadFailed) deviceState = state;
+    if (state === 'available') downloadFailed = false;
     updateControls();
   }
 
   updateControls();
-  window.addEventListener('online', updateControls);
+  window.addEventListener('online', () => {
+    updateControls();
+    if (prepare && !downloadController) void refreshAvailability();
+  });
   window.addEventListener('offline', updateControls);
   document.addEventListener('iros:network', updateControls);
   if (prepare) {
     void refreshAvailability();
     document.addEventListener('iros:route', event => {
-      if (event.detail.section === 'settings' && !downloading) void refreshAvailability();
+      if (event.detail.section === 'settings' && !downloadController) void refreshAvailability();
     });
   }
 
@@ -93,30 +143,59 @@ export function initNano({ catalog }) {
       if (isCurrent()) return onFailure?.(error);
     } finally { interpreting = false; updateControls(); }
   }
+  stopWaiting?.addEventListener('click', () => {
+    const controller = downloadController;
+    if (!controller) return;
+    downloadController = undefined;
+    controller.abort();
+    updateControls();
+    if (!prepare.disabled && !prepare.hidden) prepare.focus();
+    void refreshAvailability();
+  });
   prepare?.addEventListener('click', async () => {
     if (prepare.disabled || prepare.hidden) return;
-    downloading = true;
-    updateControls();
-    status.textContent = t('Chrome está descargando Nano.');
-    let failed = false;
+    availabilityCheck++;
+    const controller = new AbortController();
+    downloadController = controller;
+    downloadFraction = null;
+    downloadFailed = false;
+    let progressTimer;
+    function waitForProgress() {
+      clearTimeout(progressTimer);
+      progressStalled = false;
+      progressTimer = setTimeout(() => {
+        if (downloadController !== controller) return;
+        progressStalled = true;
+        updateControls();
+      }, NANO_PROGRESS_WAIT_MS);
+      updateControls();
+    }
+    controller.signal.addEventListener('abort', () => clearTimeout(progressTimer), { once: true });
+    waitForProgress();
     try {
       const session = await model().create({
         ...deviceOptions,
+        signal: controller.signal,
         monitor(download) {
           download.addEventListener('downloadprogress', event => {
-            status.textContent = t('Descargando Nano: {0} %. Mantén esta pestaña abierta.', Math.round(event.loaded * 100));
+            if (downloadController !== controller || !Number.isFinite(event.loaded) ||
+                event.loaded <= (downloadFraction ?? -1) || event.loaded < 0 || event.loaded > 1) return;
+            downloadFraction = event.loaded;
+            waitForProgress();
           });
         },
       });
       session.destroy();
-      deviceState = 'available';
+      if (downloadController === controller) deviceState = 'available';
     } catch {
-      failed = true;
-      await refreshAvailability();
+      if (downloadController === controller) downloadFailed = true;
     } finally {
-      downloading = false;
-      updateControls();
-      if (failed && deviceState !== 'available') status.textContent = t('No se pudo descargar Nano. Inténtalo de nuevo.');
+      clearTimeout(progressTimer);
+      if (downloadController === controller) {
+        downloadController = undefined;
+        updateControls();
+        if (downloadFailed) void refreshAvailability();
+      }
     }
   });
 

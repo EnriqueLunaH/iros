@@ -108,6 +108,7 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertIn('vendor/roni-voice.js', response.text)
             self.assertIn('id="nano-result" hidden', response.text)
             self.assertEqual(response.text.count('id="nano-prepare"'), 1)
+            self.assertEqual(response.text.count('id="nano-download-progress"'), 1)
             self.assertIn('Descargar Nano', response.text)
             self.assertNotIn('id="nano-mode"', response.text)
             self.assertNotIn('id="roni-dictation-prepare"', response.text)

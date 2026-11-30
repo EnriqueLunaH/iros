@@ -364,6 +364,23 @@ details[open] > .workspace-disclosure .disclosure-collapse {display: block;}
 .settings-service-state p {margin: 0;}
 .settings-service-state p:empty, .settings-service-state:has(> p:empty):has(> button[hidden]) {display: none;}
 .settings-service-state:has(.settings-merchant:not([hidden])) #paypal-account-status {color: var(--dashboard-green-ink);}
+.settings-service-state #nano-status[data-ready] {color: var(--dashboard-green-ink); font-weight: 600;}
+.nano-progress:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  inline-size: 100%;
+  color: var(--dashboard-accent-ink);
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.nano-progress progress {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: .7rem;
+  accent-color: var(--dashboard-accent-ink);
+}
 .settings-merchant {
   display: grid;
   gap: .15rem;

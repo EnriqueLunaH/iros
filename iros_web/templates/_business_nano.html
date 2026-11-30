@@ -8,7 +8,15 @@
     <p>{{ t('Gemini Nano permite que Roni interprete instrucciones de texto sobre tu catálogo en este dispositivo sin conexión.') }}</p>
     <div class="settings-service-state">
       <p id="nano-status" role="status">{{ t('Comprobando disponibilidad de Nano…') }}</p>
+      <div id="nano-progress" class="nano-progress" hidden>
+        <progress id="nano-download-progress" max="100" aria-label="{{ t('Progreso de descarga de Nano') }}" aria-describedby="nano-status"></progress>
+        <span id="nano-download-percent" aria-hidden="true" hidden></span>
+      </div>
+      <div id="nano-download-help" hidden>
+        <p>{{ t('Abre chrome://on-device-internals en otra pestaña de Chrome y revisa «Model Status». Para la descarga inicial, Chrome requiere al menos 22 GB libres en la unidad de su perfil y una conexión sin límite de datos.') }}</p>
+      </div>
       <button id="nano-prepare" type="button" hidden disabled class="workspace-primary disabled-opacity-50 {{ focus }}">{{ t('Descargar Nano') }}</button>
+      <button id="nano-stop-waiting" type="button" hidden class="workspace-secondary {{ focus }}">{{ t('Dejar de esperar') }}</button>
     </div>
   </div>
 </section>
