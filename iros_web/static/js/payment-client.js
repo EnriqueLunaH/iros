@@ -11,7 +11,7 @@ export async function paymentRequest(path, body, signal) {
   const [token, attestation] = await Promise.all([user.getIdToken(), getToken(appCheck, false).catch(error => {
     if (signal?.aborted || !error?.code?.startsWith('appCheck/')) throw error;
     if (config.appCheckDebug && Number(error.customData?.httpStatus) === 403) {
-      showDebugRegistration(config);
+      showDebugRegistration();
       const registrationLocation = document.querySelector('.settings-services #app-check-debug') ? t('en Ajustes') : t('al inicio de esta página');
       throw new Error(t('Firebase App Check rechazó este navegador. Abre «Firebase App Check · registrar este navegador» {0} para ver los pasos.', registrationLocation));
     }

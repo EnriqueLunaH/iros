@@ -70,6 +70,8 @@ class VoiceConfigTests(unittest.TestCase):
             self.assertIn('id="app-check-debug" hidden', response.text)
             self.assertIn('id="app-check-debug-token" type="text" readonly', response.text)
             self.assertIn('Copiar token', response.text)
+            self.assertIn('href="https://console.firebase.google.com/"', response.text)
+            self.assertNotIn('console.firebase.google.com/project/', response.text)
 
         overview = self.client.get('/business').text
         settings = overview.split('data-route-path="/business/settings"', 1)[1]
@@ -83,6 +85,8 @@ class VoiceConfigTests(unittest.TestCase):
             panel = response.text.split('id="app-check-debug-signin" hidden open', 1)[1].split('</details>', 1)[0]
             self.assertIn('id="app-check-debug-signin-token" type="text" readonly', panel)
             self.assertIn('Copiar token', panel)
+            self.assertIn('href="https://console.firebase.google.com/"', panel)
+            self.assertNotIn('console.firebase.google.com/project/', panel)
             self.assertEqual(response.text.count('id="app-check-debug-signin-token"'), 1)
 
     def test_landing_omits_the_copy_control_on_the_configured_lan_address(self):

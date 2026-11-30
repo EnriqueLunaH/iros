@@ -17,7 +17,6 @@ function businessPage({ search = '', attested = true, inventoryPending = false }
       <div id="workspace">
         <details id="app-check-debug" hidden>
           <p data-app-check-local></p><div data-app-check-lan></div>
-          <p data-app-check-registration hidden><a data-app-check-console></a><code data-app-check-app-id></code></p>
         </details>
         <p id="paypal-account-status"></p><p id="charge-paypal-status"></p>
         <a id="paypal-settings-link"></a><div id="sales-history"></div>
@@ -36,7 +35,7 @@ function businessPage({ search = '', attested = true, inventoryPending = false }
   const merchantId = 'TESTMERCHANT1';
   const paypal = 'https://www.sandbox.paypal.com/merchantonboarding';
   let linked = false, poll, inventoryRequests = 0;
-  vm.runInNewContext(source + '\nshowDebugRegistration(config, { expand: false }); initBusinessPayments({ showFeedback() {} });', {
+  vm.runInNewContext(source + '\ninitBusinessPayments({ showFeedback() {} });', {
     window, document, t, locale, config, URLSearchParams, AbortSignal, CustomEvent: window.CustomEvent,
     getFirebaseContext: async () => ({ config }), getAuth: () => ({ currentUser: user }),
     async getToken() {
@@ -85,6 +84,7 @@ test('App Check rejection opens registration once and the seller can link once F
   const panel = page.get('app-check-debug');
   const connect = page.get('paypal-seller-link');
   await settle();
+  assert.equal(panel.hidden, false);
   assert.equal(panel.open, true);
   assert.equal(connect.disabled, true);
   assert.deepEqual(page.paths, []);

@@ -63,21 +63,11 @@ async function copyToken(input) {
   }
 }
 
-function showRegistration(panel, firebase) {
-  const registration = panel?.querySelector('[data-app-check-registration]');
-  if (!registration?.hidden) return;
-  panel.querySelector('[data-app-check-console]').href =
-    `https://console.firebase.google.com/project/${encodeURIComponent(firebase.projectId)}/appcheck/apps`;
-  panel.querySelector('[data-app-check-app-id]').textContent = firebase.appId;
-  registration.hidden = false;
-  panel.hidden = false;
-}
-
-export function showDebugRegistration({ firebase }, { expand = true } = {}) {
+export function showDebugRegistration() {
   const panel = document.querySelector('#app-check-debug');
   if (!panel) return;
-  showRegistration(panel, firebase);
-  if (expand && !openedForRejection) {
+  panel.hidden = false;
+  if (!openedForRejection) {
     panel.open = true;
     openedForRejection = true;
   }
@@ -86,7 +76,7 @@ export function showDebugRegistration({ firebase }, { expand = true } = {}) {
 export async function prepareDebugToken({ firebase, appCheckDebug, appCheckDebugLan }) {
   if (!appCheckDebug || (!appCheckDebugLan && !['localhost', '127.0.0.1'].includes(location.hostname))) return;
   const panels = document.querySelectorAll('#app-check-debug-signin, #app-check-debug');
-  for (const panel of panels) showRegistration(panel, firebase);
+  for (const panel of panels) panel.hidden = false;
   let token;
   try {
     token = await getBrowserDebugToken(firebase.appId, appCheckDebugLan);
